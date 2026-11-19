@@ -104,8 +104,8 @@ func selectChatGPTRegistration(dir string, existing *ChatGPTConnection, options 
 	}
 	switching := options.NewRegistration || (options.AccountID != "" && (existing == nil || existing.AccountID() != options.AccountID))
 	if existing != nil && !existing.SignedOut {
-		_, usable := existing.InferenceCredential()
-		if switching || (usable == nil && time.Now().Add(30*time.Second).Before(existing.expiresAt())) {
+		_, accessErr := existing.InferenceCredential()
+		if switching || (accessErr == nil && time.Now().Add(chatGPTRefreshSkew).Before(existing.expiresAt())) {
 			return nil, errors.New("a ChatGPT connection already exists; sign out before replacing it")
 		}
 	}

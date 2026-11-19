@@ -15,6 +15,8 @@ import (
 	"thrasymedes/internal/agent"
 )
 
+const chatGPTRefreshSkew = 30 * time.Second
+
 var errChatGPTAccountChanged = errors.New("session belongs to a different ChatGPT account; reconnect the original account or start a new session")
 var errChatGPTReauthorize = errors.New("ChatGPT authorization is no longer renewable; run thras accounts login openai to reconnect the same account")
 
@@ -107,7 +109,7 @@ func refreshChatGPTIfNeeded(ctx context.Context, client *http.Client, dir string
 	}
 	now := time.Now()
 	_, accessErr := conn.InferenceCredential()
-	if accessErr == nil && (now.Add(30*time.Second).Before(conn.expiresAt()) || now.Unix() < conn.EarliestRefreshAt) {
+	if accessErr == nil && (now.Add(chatGPTRefreshSkew).Before(conn.expiresAt()) || now.Unix() < conn.EarliestRefreshAt) {
 		return conn, nil
 	}
 	if conn.RefreshToken == "" {
@@ -136,10 +138,19 @@ func refreshChatGPTIfNeeded(ctx context.Context, client *http.Client, dir string
 	if res.StatusCode != http.StatusOK {
 		return nil, handleChatGPTRefreshFailure(res, dir, conn)
 	}
+	var replacement struct {
+		chatGPTTokens
+		Scope json.RawMessage `json:"scope"`
+	}
+	if json.NewDecoder(res.Body).Decode(&replacement) != nil || replacement.RefreshToken == "" {
+		return nil, abandonChatGPTRenewal(dir, conn, errChatGPTReauthorize)
+	}
 	next := *conn
-	next.chatGPTTokens = chatGPTTokens{}
+	next.chatGPTTokens = replacement.chatGPTTokens
 	next.SavedAt = time.Now().UTC()
-	if json.NewDecoder(res.Body).Decode(&next.chatGPTTokens) != nil || next.RefreshToken == "" {
+	if replacement.Scope == nil {
+		next.Scope = conn.Scope // omitted means the original grant is unchanged
+	} else if json.Unmarshal(replacement.Scope, &next.Scope) != nil {
 		return nil, abandonChatGPTRenewal(dir, conn, errChatGPTReauthorize)
 	}
 	if next.IDToken == "" {
@@ -151,9 +162,6 @@ func refreshChatGPTIfNeeded(ctx context.Context, client *http.Client, dir string
 		if err != nil || id.Subject != conn.Subject {
 			return nil, abandonChatGPTRenewal(dir, conn, errors.New("ChatGPT refresh identity could not be verified as the original account; run thras accounts login openai"))
 		}
-	}
-	if next.Scope == "" {
-		next.Scope = conn.Scope // omitted means the original grant is unchanged
 	}
 	if err := saveChatGPTConnection(dir, &next); err != nil {
 		return nil, err

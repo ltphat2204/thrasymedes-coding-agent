@@ -253,6 +253,25 @@ func TestChatGPTRevokedRefreshRequiresSameAccountReauthorization(t *testing.T) {
 	startPinnedPlan(t, c, restored.URL)
 }
 
+func TestChatGPTRefreshCannotUseAReducedPlanGrant(t *testing.T) {
+	c := newCLI(t)
+	var exchanges atomic.Int32
+	server := planServer(t, "short-access", nil, func(w http.ResponseWriter, r *http.Request) {
+		exchanges.Add(1)
+		fmt.Fprintf(w, `{"access_token":%q,"refresh_token":%q,"token_type":"Bearer","expires_in":3600,"scope":""}`, rotatedAccess, rotatedRefresh)
+	})
+	loginPlan(t, c, server.URL)
+	for range 2 {
+		out, err := c.chatGPT(server.URL, "", testKey, "models", "list", "--provider", "chatgpt").CombinedOutput()
+		if err == nil || !strings.Contains(string(out), "plan permission was not granted") || strings.Contains(string(out), rotatedAccess) || strings.Contains(string(out), rotatedRefresh) {
+			t.Fatalf("reduced grant did not stop plan requests: %s (%v)", out, err)
+		}
+	}
+	if exchanges.Load() != 1 {
+		t.Fatal("refresh did not persist the reduced grant")
+	}
+}
+
 func TestChatGPTConcurrentCatalogAndInferenceShareRotatingRefresh(t *testing.T) {
 	c := newCLI(t)
 	var exchanges, requests atomic.Int32
