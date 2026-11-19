@@ -3,7 +3,6 @@ package provider
 import (
 	"encoding/json"
 	"errors"
-	"io"
 	"strings"
 
 	"thrasymedes/internal/agent"
@@ -105,19 +104,6 @@ func (p *CustomChat) unsafeChatCall(id, name, args string) bool {
 	if textsafe.ContainsSecret(id, key) || textsafe.ContainsSecret(name, key) || textsafe.ContainsSecret(args, key) {
 		return true
 	}
-	if !strings.Contains(args, `\`) {
-		return false
-	}
-	// Inspect decoded keys and values, including overwritten duplicate keys.
-	decoder := json.NewDecoder(strings.NewReader(args))
-	decoder.UseNumber()
-	for {
-		token, err := decoder.Token()
-		if err != nil {
-			return err != io.EOF
-		}
-		if text, ok := token.(string); ok && textsafe.ContainsSecret(text, key) {
-			return true
-		}
-	}
+	secret, malformed := inspectEscapedArguments(args, func(text string) bool { return textsafe.ContainsSecret(text, key) })
+	return secret || malformed
 }

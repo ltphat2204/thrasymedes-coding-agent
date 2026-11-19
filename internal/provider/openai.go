@@ -91,26 +91,11 @@ func (p *OpenAI) Stream(ctx context.Context, request agent.ModelRequest, emit fu
 		return nil, errors.New("OpenAI Responses redirect refused")
 	}
 
-	var pending string
+	redactor := streamRedactor{secrets: p.secrets}
 	var encryptedByID map[string]string
 	displayed := false
 	push := func(chunk string, flush bool) error {
-		// Hold any suffix that could be the start of the credential, so splitting
-		// it across arbitrarily many deltas cannot bypass redaction.
-		clean := p.redact(pending + chunk)
-		pending = ""
-		if !flush {
-			hold := 0
-			for _, secret := range p.secrets {
-				for n := min(len(clean), len(secret)-1); n > hold; n-- {
-					if strings.HasSuffix(clean, secret[:n]) {
-						hold = n
-						break
-					}
-				}
-			}
-			pending, clean = clean[len(clean)-hold:], clean[:len(clean)-hold]
-		}
+		clean := redactor.push(chunk, flush)
 		if clean == "" {
 			return nil
 		}
@@ -167,7 +152,7 @@ func (p *OpenAI) Stream(ctx context.Context, request agent.ModelRequest, emit fu
 					result.StopReason = "refusal"
 				}
 			}
-			if !displayed && pending == "" {
+			if !displayed && redactor.pending == "" {
 				for _, item := range items {
 					if err := push(item.Text+item.Refusal, false); err != nil {
 						return result, err
@@ -255,12 +240,14 @@ func (p *OpenAI) items(output []responses.ResponseOutputItemUnion, encryptedByID
 	for _, item := range output {
 		switch item.Type {
 		case "message":
-			for _, part := range item.Content {
+			redactor := streamRedactor{secrets: p.secrets}
+			for i, part := range item.Content {
+				last := i == len(item.Content)-1
 				switch part.Type {
 				case "output_text":
-					items = append(items, agent.Item{Text: p.redact(part.Text)})
+					items = append(items, agent.Item{Text: redactor.push(part.Text, last)})
 				case "refusal":
-					items = append(items, agent.Item{Refusal: p.redact(part.Refusal)})
+					items = append(items, agent.Item{Refusal: redactor.push(part.Refusal, last)})
 				default:
 					return nil, errors.New("OpenAI returned unsupported assistant content; select a text Responses model")
 				}
@@ -305,29 +292,16 @@ func (p *OpenAI) items(output []responses.ResponseOutputItemUnion, encryptedByID
 	return items, nil
 }
 
-// Inspect every decoded string, including object keys and overwritten values.
-// Leave unescaped malformed arguments to the broker after the raw check.
+// Leave unescaped malformed arguments to the M0 broker after the raw check.
 func (p *OpenAI) checkEscapedArguments(args string) error {
-	if !strings.Contains(args, `\`) {
-		return nil
-	}
-	if !json.Valid([]byte(args)) {
+	secret, malformed := inspectEscapedArguments(args, p.hasSecret)
+	if malformed {
 		return errors.New("OpenAI returned malformed escaped tool arguments; no pending tools were run")
 	}
-	decoder := json.NewDecoder(strings.NewReader(args))
-	decoder.UseNumber()
-	for {
-		token, err := decoder.Token()
-		if err == io.EOF {
-			return nil
-		}
-		if err != nil {
-			return errors.New("OpenAI returned malformed escaped tool arguments; no pending tools were run")
-		}
-		if text, ok := token.(string); ok && p.hasSecret(text) {
-			return errors.New("OpenAI returned a credential in a tool call; no pending tools were run")
-		}
+	if secret {
+		return errors.New("OpenAI returned a credential in a tool call; no pending tools were run")
 	}
+	return nil
 }
 
 func (p *OpenAI) project(history []agent.Message) ([]responses.ResponseInputItemUnionParam, error) {

@@ -199,22 +199,10 @@ func (p *CustomChat) consume(ctx context.Context, stream ssestream.Decoder, resu
 	var finish string
 	var calls pendingChatCalls
 	var text strings.Builder
-	var pending string
+	redactor := streamRedactor{secrets: []string{p.route.credential}}
 	refusal := false
 	push := func(delta string, flush bool) error {
-		clean := p.redact(pending + delta)
-		pending = ""
-		if !flush {
-			// Retain partial credential prefixes across SSE chunks, rather than
-			// emitting them before we can recognize a secret split by the server.
-			key := p.route.credential
-			for n := min(len(clean), len(key)-1); n > 0; n-- {
-				if strings.HasSuffix(clean, key[:n]) {
-					pending, clean = clean[len(clean)-n:], clean[:len(clean)-n]
-					break
-				}
-			}
-		}
+		clean := redactor.push(delta, flush)
 		if clean == "" {
 			return nil
 		}
