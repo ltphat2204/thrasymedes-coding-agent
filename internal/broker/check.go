@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -57,6 +58,22 @@ func parseCheck(workspace, config string, secrets []string) (projectCheck, error
 		return projectCheck{}, invalid
 	}
 	return projectCheck{argv: argv, review: review}, nil
+}
+
+// ProtectSecrets extends workspace redaction after a credential rotates. A
+// configured check may not expose a newly learned credential in its argv.
+func (b *Workspace) ProtectSecrets(secrets ...string) error {
+	for _, arg := range b.check.argv {
+		if textsafe.ContainsSecret(arg, secrets...) {
+			return errors.New("THRAS_PROJECT_CHECK contains private credential data")
+		}
+	}
+	for _, secret := range secrets {
+		if secret != "" && !slices.Contains(b.secrets, secret) {
+			b.secrets = append(b.secrets, secret)
+		}
+	}
+	return nil
 }
 
 // CheckDigest binds resume to the same validated argv, independent of JSON whitespace.

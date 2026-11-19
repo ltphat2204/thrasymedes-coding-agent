@@ -39,6 +39,26 @@ func (c cliFixture) chatGPT(server, mode, key string, args ...string) *exec.Cmd 
 
 func scriptedBrowser(ctx context.Context, address string) error {
 	auth, err := url.Parse(address)
+	mode := os.Getenv("THRAS_SCRIPTED_CONSENT")
+	if mode == "reconsent" || mode == "returning" {
+		if err != nil || auth.Scheme != "http" || auth.Hostname() != "127.0.0.1" || !strings.HasPrefix(auth.Path, "/auth/start/") || auth.RawQuery != "" {
+			return fmt.Errorf("ID hint is not protected from the browser launcher")
+		}
+		client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+		req, _ := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
+		res, err := client.Do(req)
+		if err != nil {
+			return err
+		}
+		res.Body.Close()
+		if res.StatusCode != http.StatusFound || res.Header.Get("Referrer-Policy") != "no-referrer" {
+			return fmt.Errorf("wrong browser launch redirect")
+		}
+		auth, err = url.Parse(res.Header.Get("Location"))
+		if err != nil {
+			return err
+		}
+	}
 	if err != nil || auth.Scheme != "https" || auth.Host != "auth.openai.com" || auth.Path != "/api/accounts/authorize" {
 		return fmt.Errorf("wrong authorization destination")
 	}
@@ -47,13 +67,12 @@ func scriptedBrowser(ctx context.Context, address string) error {
 	if err != nil || callback.Scheme != "http" || callback.Hostname() != "127.0.0.1" || callback.Path != "/auth/callback" {
 		return fmt.Errorf("wrong callback destination")
 	}
-	mode := os.Getenv("THRAS_SCRIPTED_CONSENT")
 	if !strings.HasPrefix(q.Get("ext_agent_host_id"), "urn:uuid:") || q.Get("response_type") != "code" || q.Get("code_challenge_method") != "S256" || q.Get("resource") != "https://api.openai.com/v1" || q.Get("scope") != planPermission || q.Get("nonce") == "" {
 		return fmt.Errorf("wrong authorization parameters")
 	}
-	if mode == "reconsent" {
-		if q.Get("client_id") != "oaiapp_scripted" || q.Get("prompt") != "consent" || q.Has("agent_name_hint") || q.Has("id_token_hint") {
-			return fmt.Errorf("wrong re-consent parameters")
+	if mode == "reconsent" || mode == "returning" || mode == "signed-out-returning" {
+		if q.Get("client_id") != "oaiapp_scripted" || (q.Get("prompt") == "consent") != (mode == "reconsent") || q.Has("agent_name_hint") || q.Has("id_token_hint") != (mode != "signed-out-returning") {
+			return fmt.Errorf("wrong returning authorization parameters")
 		}
 	} else if q.Get("client_id") != "dynamic_agent_client" || q.Get("agent_name_hint") != "Thrasymedes" || q.Has("prompt") {
 		return fmt.Errorf("wrong initial registration parameters")
@@ -64,9 +83,10 @@ func scriptedBrowser(ctx context.Context, address string) error {
 	}
 	// The opaque fixture code carries public request parameters so the token
 	// server can independently verify PKCE and bind the nonce and callback.
+	q.Del("id_token_hint")
 	code := base64.RawURLEncoding.EncodeToString([]byte(q.Encode()))
 	result := url.Values{"state": {state}, "code": {code}, "scope": {"chatgpt.tokens.use.direct"}}
-	if mode != "reconsent" {
+	if mode != "reconsent" && mode != "returning" && mode != "signed-out-returning" {
 		result.Set("client_id", "oaiapp_scripted")
 	}
 	callback.RawQuery = result.Encode()
@@ -85,7 +105,7 @@ type chatGPTScript string
 
 func (s chatGPTScript) RoundTrip(req *http.Request) (*http.Response, error) {
 	host, path := req.URL.Host, req.URL.Path
-	if s == "" || req.URL.Scheme != "https" || !(host == "auth.openai.com" && (path == "/api/accounts/oauth/token" || path == "/.well-known/jwks.json") || host == "api.openai.com" && (path == "/v1/models" || path == "/v1/responses")) {
+	if s == "" || req.URL.Scheme != "https" || !(host == "auth.openai.com" && (path == "/api/accounts/oauth/token" || path == "/.well-known/jwks.json" || path == "/.well-known/openid-configuration" || path == "/api/accounts/oauth/revoke") || host == "api.openai.com" && (path == "/v1/models" || path == "/v1/responses")) {
 		return nil, fmt.Errorf("unexpected scripted OpenAI destination")
 	}
 	local, err := http.NewRequestWithContext(req.Context(), req.Method, string(s)+req.URL.RequestURI(), req.Body)
@@ -100,7 +120,7 @@ const planAccess = "scripted-plan-access-private"
 const planRefresh = "scripted-plan-refresh-private"
 const planPermission = "openid profile email offline_access resource.invoke chatgpt.tokens.use.direct"
 
-func planServer(t *testing.T, mode string, inference http.HandlerFunc) *httptest.Server {
+func planServer(t *testing.T, mode string, inference http.HandlerFunc, refresh ...http.HandlerFunc) *httptest.Server {
 	t.Helper()
 	key, err := rsa.GenerateKey(rand.Reader, 2048)
 	if err != nil {
@@ -113,6 +133,10 @@ func planServer(t *testing.T, mode string, inference http.HandlerFunc) *httptest
 			if err := r.ParseForm(); err != nil {
 				t.Error(err)
 			}
+			if r.Form.Get("grant_type") == "refresh_token" && len(refresh) > 0 {
+				refresh[0](w, r)
+				return
+			}
 			code, err := base64.RawURLEncoding.DecodeString(r.Form.Get("code"))
 			auth, queryErr := url.ParseQuery(string(code))
 			challenge := sha256.Sum256([]byte(r.Form.Get("code_verifier")))
@@ -123,6 +147,7 @@ func planServer(t *testing.T, mode string, inference http.HandlerFunc) *httptest
 			}
 			claims := obj{"iss": "https://auth.openai.com", "aud": "oaiapp_scripted", "sub": "scripted-subject", "nonce": auth.Get("nonce"), "exp": time.Now().Add(time.Hour).Unix(), "iat": time.Now().Unix()}
 			scopes := planPermission
+			access, refresh := planAccess, planRefresh
 			switch mode {
 			case "missing-scope":
 				scopes = "openid profile email offline_access resource.invoke"
@@ -130,8 +155,9 @@ func planServer(t *testing.T, mode string, inference http.HandlerFunc) *httptest
 				claims["iss"] = "https://example.invalid"
 			case "wrong-audience":
 				claims["aud"] = "oaiapp_other"
-			case "different-subject":
+			case "different-subject", "near-expiry-other":
 				claims["sub"] = "scripted-other-subject"
+				access, refresh = "other-"+planAccess, "other-"+planRefresh
 			case "bad-nonce":
 				claims["nonce"] = "invalid-nonce"
 			case "expired":
@@ -147,7 +173,15 @@ func planServer(t *testing.T, mode string, inference http.HandlerFunc) *httptest
 			if mode == "bad-signature" {
 				signature[0] ^= 1
 			}
-			_ = json.NewEncoder(w).Encode(obj{"access_token": planAccess, "refresh_token": planRefresh, "token_type": "Bearer", "expires_in": 3600, "scope": scopes, "id_token": unsigned + "." + base64.RawURLEncoding.EncodeToString(signature)})
+			tokens := obj{"access_token": access, "refresh_token": refresh, "token_type": "Bearer", "expires_in": 3600, "scope": scopes, "id_token": unsigned + "." + base64.RawURLEncoding.EncodeToString(signature)}
+			switch mode {
+			case "short-access", "near-expiry-other":
+				tokens["expires_in"] = 1
+			case "expiring-session":
+				tokens["expires_in"] = 3
+				tokens["earliest_refresh_at"] = time.Now().Add(3 * time.Second).Unix()
+			}
+			_ = json.NewEncoder(w).Encode(tokens)
 		case "/.well-known/jwks.json":
 			if r.Method != "GET" || r.Header.Get("Authorization") != "" {
 				t.Error("unexpected JWKS request")
