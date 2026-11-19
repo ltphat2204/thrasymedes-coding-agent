@@ -62,6 +62,42 @@ func TestChatGPTResumeInfersSavedRouteWithoutConsultingCatalog(t *testing.T) {
 const rotatedAccess = "scripted-plan-rotated-access-private"
 const rotatedRefresh = "scripted-plan-rotated-refresh-private"
 
+func TestChatGPTRevokedRefreshRequiresSameAccountReauthorization(t *testing.T) {
+	c := newCLI(t)
+	var exchanges atomic.Int32
+	revoked := planServer(t, "short-access", nil, func(w http.ResponseWriter, r *http.Request) {
+		exchanges.Add(1)
+		w.WriteHeader(http.StatusBadRequest)
+		fmt.Fprintf(w, `{"error":"refresh_token_invalidated","error_description":%q}`, planRefresh)
+	})
+	loginPlan(t, c, revoked.URL)
+	for range 2 {
+		out, err := c.chatGPT(revoked.URL, "", testKey, "models", "list", "--provider", "chatgpt").CombinedOutput()
+		if err == nil || !strings.Contains(string(out), "accounts login openai") || strings.Contains(string(out), planRefresh) {
+			t.Fatalf("revoked connection did not stop safely: %s (%v)", out, err)
+		}
+	}
+	if exchanges.Load() != 1 {
+		t.Fatal("a revoked refresh token was sent again")
+	}
+	other := planServer(t, "different-subject", nil)
+	out, err := c.chatGPT(other.URL, "returning", "", "accounts", "login", "openai").CombinedOutput()
+	if err == nil || !strings.Contains(string(out), "different ChatGPT identity") {
+		t.Fatalf("returning authorization did not reject the different subject: %s (%v)", out, err)
+	}
+	restored := planServer(t, "", func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v1/responses" || r.Header.Get("Authorization") != "Bearer "+planAccess {
+			t.Error("restored authorization did not use the original plan")
+		}
+		planReply(w)
+	})
+	out, err = c.chatGPT(restored.URL, "returning", "", "accounts", "login", "openai").CombinedOutput()
+	if err != nil || !strings.Contains(string(out), "Using ChatGPT plan") {
+		t.Fatalf("could not restore the original registration: %s (%v)", out, err)
+	}
+	startPinnedPlan(t, c, restored.URL)
+}
+
 func TestChatGPTConcurrentCatalogAndInferenceShareRotatingRefresh(t *testing.T) {
 	c := newCLI(t)
 	var exchanges, requests atomic.Int32

@@ -54,8 +54,10 @@ func LoginChatGPT(ctx context.Context, transport http.RoundTripper, browser Brow
 	if err != nil && !os.IsNotExist(err) {
 		return err
 	}
-	if existing != nil && existing.HasPlanPermission() && (existing.AccessToken != "" || existing.RefreshToken != "") {
-		return errors.New("a ChatGPT connection already exists; sign out before replacing it")
+	if existing != nil {
+		if _, err := existing.InferenceCredential(); err == nil && time.Now().Add(30*time.Second).Before(existing.expiresAt()) {
+			return errors.New("a ChatGPT connection already exists; sign out before replacing it")
+		}
 	}
 	hostID, err := chatGPTHostID(dir)
 	if err != nil {
@@ -63,7 +65,11 @@ func LoginChatGPT(ctx context.Context, transport http.RoundTripper, browser Brow
 	}
 	var signIn chatGPTSignIn
 	if existing != nil {
-		signIn = chatGPTSignIn{clientID: existing.ClientID, consent: true}
+		if existing.HostID != hostID {
+			return errChatGPTStore
+		}
+		signIn = chatGPTSignIn{clientID: existing.ClientID, idTokenHint: existing.IDToken,
+			consent: !existing.HasPlanPermission()}
 	}
 	grant, err := authorizeChatGPT(ctx, browser, hostID, signIn)
 	if err != nil {
@@ -152,8 +158,8 @@ func randomURLToken() string {
 }
 
 type chatGPTSignIn struct {
-	clientID string
-	consent  bool
+	clientID, idTokenHint string
+	consent               bool
 }
 
 func authorizeChatGPT(ctx context.Context, browser Browser, hostID string, signIn chatGPTSignIn) (chatGPTGrant, error) {
@@ -172,8 +178,28 @@ func authorizeChatGPT(ctx context.Context, browser Browser, hostID string, signI
 		err   error
 	}
 	pending := make(chan result, 1)
+	// A one-use loopback launch URL keeps the retained ID token out of the
+	// OS browser launcher's arguments. Only OpenAI receives the hint.
+	launchPath := "/auth/start/" + randomURLToken()
+	launch := make(chan string, 1)
 	server := &http.Server{ReadHeaderTimeout: 5 * time.Second, WriteTimeout: 5 * time.Second, MaxHeaderBytes: 16 << 10, Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodGet || r.Host != listener.Addr().String() || r.URL.Path != "/auth/callback" {
+		if r.Method != http.MethodGet || r.Host != listener.Addr().String() {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("Referrer-Policy", "no-referrer")
+		if r.URL.Path == launchPath {
+			select {
+			case target := <-launch:
+				w.Header().Set("Location", target)
+				w.WriteHeader(http.StatusFound)
+			default:
+				http.NotFound(w, r)
+			}
+			return
+		}
+		if r.URL.Path != "/auth/callback" {
 			http.NotFound(w, r)
 			return
 		}
@@ -196,8 +222,6 @@ func authorizeChatGPT(ctx context.Context, browser Browser, hostID string, signI
 			}
 			res.grant = chatGPTGrant{code: q.Get("code"), clientID: issued, verifier: verifier, redirect: redirect, nonce: nonce}
 		}
-		w.Header().Set("Cache-Control", "no-store")
-		w.Header().Set("Referrer-Policy", "no-referrer")
 		fmt.Fprintln(w, "Return to Thrasymedes to see the sign-in result.")
 		if f, ok := w.(http.Flusher); ok {
 			f.Flush()
@@ -221,11 +245,19 @@ func authorizeChatGPT(ctx context.Context, browser Browser, hostID string, signI
 		q.Set("agent_name_hint", "Thrasymedes")
 	} else {
 		q.Set("client_id", signIn.clientID)
+		if signIn.idTokenHint != "" {
+			q.Set("id_token_hint", signIn.idTokenHint)
+		}
 		if signIn.consent {
 			q.Set("prompt", "consent")
 		}
 	}
-	if err := browser(ctx, chatGPTIssuer+"/api/accounts/authorize?"+q.Encode()); err != nil {
+	address := chatGPTIssuer + "/api/accounts/authorize?" + q.Encode()
+	if signIn.idTokenHint != "" {
+		launch <- address
+		address = "http://" + listener.Addr().String() + launchPath
+	}
+	if err := browser(ctx, address); err != nil {
 		return chatGPTGrant{}, errors.New("could not open the ChatGPT sign-in browser")
 	}
 	select {

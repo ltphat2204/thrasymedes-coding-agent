@@ -39,6 +39,26 @@ func (c cliFixture) chatGPT(server, mode, key string, args ...string) *exec.Cmd 
 
 func scriptedBrowser(ctx context.Context, address string) error {
 	auth, err := url.Parse(address)
+	mode := os.Getenv("THRAS_SCRIPTED_CONSENT")
+	if mode == "reconsent" || mode == "returning" {
+		if err != nil || auth.Scheme != "http" || auth.Hostname() != "127.0.0.1" || !strings.HasPrefix(auth.Path, "/auth/start/") || auth.RawQuery != "" {
+			return fmt.Errorf("ID hint is not protected from the browser launcher")
+		}
+		client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+		req, _ := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
+		res, err := client.Do(req)
+		if err != nil {
+			return err
+		}
+		res.Body.Close()
+		if res.StatusCode != http.StatusFound || res.Header.Get("Referrer-Policy") != "no-referrer" {
+			return fmt.Errorf("wrong browser launch redirect")
+		}
+		auth, err = url.Parse(res.Header.Get("Location"))
+		if err != nil {
+			return err
+		}
+	}
 	if err != nil || auth.Scheme != "https" || auth.Host != "auth.openai.com" || auth.Path != "/api/accounts/authorize" {
 		return fmt.Errorf("wrong authorization destination")
 	}
@@ -47,13 +67,12 @@ func scriptedBrowser(ctx context.Context, address string) error {
 	if err != nil || callback.Scheme != "http" || callback.Hostname() != "127.0.0.1" || callback.Path != "/auth/callback" {
 		return fmt.Errorf("wrong callback destination")
 	}
-	mode := os.Getenv("THRAS_SCRIPTED_CONSENT")
 	if !strings.HasPrefix(q.Get("ext_agent_host_id"), "urn:uuid:") || q.Get("response_type") != "code" || q.Get("code_challenge_method") != "S256" || q.Get("resource") != "https://api.openai.com/v1" || q.Get("scope") != planPermission || q.Get("nonce") == "" {
 		return fmt.Errorf("wrong authorization parameters")
 	}
-	if mode == "reconsent" {
-		if q.Get("client_id") != "oaiapp_scripted" || q.Get("prompt") != "consent" || q.Has("agent_name_hint") || q.Has("id_token_hint") {
-			return fmt.Errorf("wrong re-consent parameters")
+	if mode == "reconsent" || mode == "returning" || mode == "signed-out-returning" {
+		if q.Get("client_id") != "oaiapp_scripted" || (q.Get("prompt") == "consent") != (mode == "reconsent") || q.Has("agent_name_hint") || q.Has("id_token_hint") != (mode != "signed-out-returning") {
+			return fmt.Errorf("wrong returning authorization parameters")
 		}
 	} else if q.Get("client_id") != "dynamic_agent_client" || q.Get("agent_name_hint") != "Thrasymedes" || q.Has("prompt") {
 		return fmt.Errorf("wrong initial registration parameters")
@@ -64,9 +83,10 @@ func scriptedBrowser(ctx context.Context, address string) error {
 	}
 	// The opaque fixture code carries public request parameters so the token
 	// server can independently verify PKCE and bind the nonce and callback.
+	q.Del("id_token_hint")
 	code := base64.RawURLEncoding.EncodeToString([]byte(q.Encode()))
 	result := url.Values{"state": {state}, "code": {code}, "scope": {"chatgpt.tokens.use.direct"}}
-	if mode != "reconsent" {
+	if mode != "reconsent" && mode != "returning" && mode != "signed-out-returning" {
 		result.Set("client_id", "oaiapp_scripted")
 	}
 	callback.RawQuery = result.Encode()
