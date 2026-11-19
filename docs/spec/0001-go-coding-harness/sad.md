@@ -1,5 +1,7 @@
 # SAD-0001 - Thrasymedes software architecture description
 
+**Status:** Draft · **Revision:** 0.11
+
 This document describes the system structure, component boundaries, and shared interfaces that support the [SRS](srs.md). The [FSD](fsd.md) describes functional behavior, and the [ATS](ats.md) defines acceptance evidence. See the [RFC decision index](rfc.md#accepted-decisions) for the underlying ADRs.
 
 Section numbers follow RFC-0001 v0.9 for traceability. Package names and interfaces are illustrative.
@@ -14,7 +16,7 @@ flowchart TB
     LOOP[Own Go Agent Loop]
     CTX[Context Builder + Budgeter + Compactor]
     PROV[Provider Registry + Model Router]
-    ADAPTERS[OpenAI Responses / Anthropic Messages / Gemini]
+    ADAPTERS[OpenAI Responses / OpenAI-compatible Chat Completions]
     SESSION[Session JSONL + Provider Opaque State]
     AUTH[Policy + Approval]
     BROKER[Tool Broker]
@@ -34,6 +36,7 @@ flowchart TB
     TUI -. post-core, same API .-> APP
     APP <--> LOOP
     APP --> WF
+    APP -->|Sign-in, model catalog, and route selection| PROV
     PREF --> WF
     PREF --> CTX
     WF --> LOOP
@@ -59,9 +62,9 @@ flowchart TB
     APP --> TRACE
 ```
 
-**Go toolchain:** pin a recent supported Go version and the exact SDK versions. The current official Anthropic Go SDK v2 documentation specifies **Go 1.25+**; validate all three SDK module requirements before locking the project toolchain.
+**Go toolchain:** use Go 1.25+ for the current harness and pin any provider SDK versions.
 
-**Core boundaries:** only the agent loop owns the turn state machine; only provider adapters speak provider wire protocols; only the broker executes agent-requested tools; only context manager builds model-visible context; only the application service exposes commands/events to CLI/TUI. No provider adapter can invoke shell/edit tools or silently run its own agent loop.
+**Core boundaries:** only the agent loop owns the turn state machine; only provider adapters speak provider wire protocols; only the broker executes agent-requested tools; only context manager builds model-visible context; only the application service exposes commands/events to CLI/TUI. No provider adapter can invoke shell/edit tools or silently run its own agent loop. The provider module owns sign-in, credential resolution, live model discovery, and route selection; the application exposes those operations to the CLI. Round-robin acts only at new-session admission for a configured custom route pool. The session stores the resolved route identity, not the pool or credential as its execution target. The ChatGPT connection is never a pool member. See [ADR-0008](../../adr/0008-use-chatgpt-plan-for-openai-inference.md).
 
 **Dependency rule:** all tool calls — direct LLM, nested Code Mode, MCP or authorized hook calls — pass through the same broker, policy checks and tracing. A script VM has no ambient host filesystem/network/process access. The future TUI is a consumer of events, not another harness implementation.
 ## 5. Go package and module boundaries
@@ -72,10 +75,7 @@ thras/
   internal/
     agent/                       # owns state machine and loop
     model/                       # canonical request, events, capabilities, usage
-      providers/                # provider registry, alias resolution, auth refs
-        openai/                 # OpenAI Responses adapter (official Go SDK)
-        anthropic/              # Anthropic Messages adapter (official Go SDK)
-        gemini/                 # Gemini GenerateContent adapter (official Go SDK)
+    provider/                    # accounts, live catalogs, model routes, protocol adapters
     context/                     # context assembly, token budgets, compact
     project/node/                # pnpm/npm/yarn/bun detection, package scripts, workspaces
     codeintel/lsp/               # LSP client lifecycle; typescript-language-server first

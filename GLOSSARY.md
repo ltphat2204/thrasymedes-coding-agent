@@ -21,3 +21,15 @@ A developer-configured command that verifies a property of the project, such as 
 
 **Unknown tool outcome**:
 A tool action recorded as started but without a recorded result. It is not evidence of success, failure, or rollback.
+
+**Provider account**:
+The identity Thrasymedes uses to access a model service. It is distinct from the limit or budget that pays for its requests.
+
+**Model route**:
+The combination of a service endpoint, provider account, and model selected for a session. The same model name on another account or endpoint is a different route.
+
+**Custom route pool**:
+A set of compatible custom model routes authorized to share new session workload. A pool does not combine subscription allowances or change an existing session's route.
+
+**Live model catalog**:
+The models a service lists for the selected provider account and endpoint. A listing does not confirm that a model supports Thrasymedes' tools.

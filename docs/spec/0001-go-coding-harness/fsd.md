@@ -1,5 +1,7 @@
 # FSD-0001 — Thrasymedes functional specification
 
+**Status:** Draft · **Revision:** 0.11
+
 Describes behavior and interfaces for the [system requirements](srs.md). The [ATS](ats.md) defines acceptance evidence. See the [SAD](sad.md) for component architecture and shared interfaces. Section numbers from RFC-0001 v0.9 are retained for traceability. Code samples are design illustrations.
 
 ## 2. User-facing outcome: CLI first, TUI after core
@@ -23,9 +25,13 @@ thras tools list
 thras skills list
 thras mcp list
 thras doctor                   # credentials, runtime and configuration checks
-thras providers list          # configured adapters and model aliases
+thras providers list          # configured adapters
 thras providers test primary  # opt-in small live API request (may incur cost)
-thras models list             # configured/known models, not necessarily remote inventory
+thras accounts login openai   # browser sign-in for ChatGPT plan usage (M1)
+thras models list --provider chatgpt
+thras models list --endpoint lab-a
+thras run --provider chatgpt --model MODEL_ID 'Fix parser timeout'
+thras run --model balanced 'Fix parser timeout'        # custom route pool (M1)
 thras run --output jsonl 'Fix parser timeout'
 thras diff                       # review agent-only changes, separate from user pre-existing edits
 thras review                     # interactive CLI diff review
@@ -70,12 +76,10 @@ Only this object (subject to result budget) is returned to the **model**. The fu
 
 | Adapter | Wire API / SDK | Minimum contract | Delivery |
 |---|---|---|---|
-| `openai` | **Responses API**, [`openai/openai-go`](https://github.com/openai/openai-go) | Streaming response, function call and function-call output, usage/cache information, cancellation | M0 reference implementation or first selected provider |
-| `anthropic` | **Messages API**, [`anthropics/anthropic-sdk-go`](https://github.com/anthropics/anthropic-sdk-go) | Streaming content blocks, `tool_use`/`tool_result`, stop reason, usage/cache information | M1 if not selected in M0 |
-| `custom-compat` | **OpenAI-compatible Chat Completions API** (per-endpoint HTTP/compatible client) | Streaming, tool calls, capability probes, independent custom endpoints | M1 required |
-| `gemini` | **GenerateContent API**, [`googleapis/go-genai`](https://github.com/googleapis/go-genai) | Streaming parts, function call/function response, opaque continuation metadata | Optional after core stabilization |
+| `openai` | **Responses API**, [`openai/openai-go`](https://github.com/openai/openai-go) | Streaming, brokered function-call continuation, usage/cache information, cancellation | M0 API key; M1 adds Sign in with ChatGPT |
+| `custom-compat` | **OpenAI-compatible Chat Completions API** (per-endpoint HTTP/compatible client) | Streaming, brokered tool continuation, live catalog where supported, capability probes, independent endpoints | M1 |
 
-M0 runs **one real provider end-to-end** (OpenAI Responses as reference unless developer's API key makes Anthropic more practical). This is not a promise that an arbitrary model already works. The CLI must fail clearly on missing credentials, invalid model ID, unsupported tool calling, or incompatible context length. Before calling the provider subsystem "complete", OpenAI Responses, Anthropic Messages and a custom OpenAI-compatible Chat Completions dialect must pass protocol-specific conformance tests. Use exact, supported SDK releases pinned in `go.mod`; avoid assuming SDK package paths are stable. Third-party compatibility is **not** automatically equivalent to OpenAI Responses or guaranteed tool support. Gemini may be added later as a distinct adapter.
+M1 adds only the ChatGPT plan route and custom Chat Completions endpoints, per [ADR-0008](../../adr/0008-use-chatgpt-plan-for-openai-inference.md). The M0 OpenAI API-key path remains unchanged. Both M1 protocols require conformance tests; listing a model or calling an endpoint OpenAI-compatible does not guarantee usable tool calling. Fail clearly on missing credentials, invalid model IDs, unsupported tool calling, or incompatible context length.
 
 ### 6.2. Canonical provider boundary
 
@@ -106,7 +110,7 @@ type ModelTurn struct {
 }
 ```
 
-`ModelEvent` includes `text.delta`, `reasoning.metadata`, `tool.delta`, `usage`, `completed` and `failed`; adapters assemble partial tool arguments before dispatch. Model adapters must preserve **provider-specific opaque continuation data** (e.g. response IDs, block metadata or Gemini thought signatures) without pretending those fields are generic text. Such data may need to be retained for correct next-turn requests; storage and log redaction must treat it as sensitive. Reasoning content is not presumed available, and sensitive/hidden reasoning must not be deliberately reconstructed or exposed.
+`ModelEvent` includes `text.delta`, `reasoning.metadata`, `tool.delta`, `usage`, `completed` and `failed`; adapters assemble partial tool arguments before dispatch. Model adapters must preserve **provider-specific opaque continuation data** (e.g. Responses reasoning continuation items) without pretending those fields are generic text. Such data may need to be retained for correct next-turn requests; storage and log redaction must treat it as sensitive. Reasoning content is not presumed available, and sensitive/hidden reasoning must not be deliberately reconstructed or exposed.
 
 **Capabilities are per model, not just per provider:** tools/function calling, stream support, context window, output limits, reasoning options, images, prompt-cache support. Unknown limits are not invented: a configured limit or provider metadata must be present for precise budget planning. Optional features degrade explicitly or are disabled with a clear error.
 
@@ -154,39 +158,20 @@ The **provider adapter cannot execute a tool**. Even if an SDK offers automatic 
 
 ### 6.4. Mapping protocol-specific tool messages
 
-| Concept | OpenAI Responses | Anthropic Messages | Gemini GenerateContent |
-|---|---|---|---|
-| Model asks for action | `function_call` output item | `tool_use` content block | `functionCall` part |
-| Harness supplies result | `function_call_output` item using call ID | `tool_result` referencing `tool_use` ID | `functionResponse` part |
-| Remote state | Response IDs/items, optional continuation | Message/content blocks and stop reason | Content parts + required opaque metadata |
-| Streaming | Response event stream | Message/content-block event stream | GenerateContent stream |
-| Usage | Provider-reported usage/cache fields where available | Provider-reported input/output/cache fields | Provider-reported usage metadata |
+| Concept | OpenAI Responses | OpenAI-compatible Chat Completions |
+|---|---|---|
+| Model asks for action | `function_call` output item | Assistant `tool_calls` assembled from deltas |
+| Harness supplies result | `function_call_output` item using call ID | `tool` message with the matching `tool_call_id` |
+| Continuation | Resend history and needed opaque items for ChatGPT plan HTTP requests | Resend assistant calls and tool-result messages together |
+| Usage | Provider-reported usage/cache fields when returned | Provider-reported usage when returned |
 
 Model history is **harness-owned and durable**, with a provider-aware projection when making the next request. Never rely solely on server-side history: resume must work with stored canonical events plus necessary continuation metadata, or explicitly start a fresh valid request when the provider cannot continue.
 
 ### 6.5. Authentication, model selection and configuration
 
-```yaml
-schema: thras.config/v1
-model:
-  default: primary
-  aliases:
-    primary: {provider: anthropic, model: "<your-supported-model-id>"}
-    alternative: {provider: openai, model: "<your-supported-model-id>"}
-    experiment: {provider: gemini, model: "<your-supported-model-id>"}
-providers:
-  anthropic:
-    credential: {type: env, name: ANTHROPIC_API_KEY}
-  openai:
-    credential: {type: env, name: OPENAI_API_KEY}
-  gemini:
-    credential: {type: env, name: GEMINI_API_KEY}
-  # API base URLs and custom proxies require separate explicit trust config.
-```
+For new `run` and `chat` sessions, select a model on the active ChatGPT connection (`--provider chatgpt --model MODEL_ID`) or use a configured model alias (`--model balanced` for a custom route pool). The provider module resolves the concrete endpoint, provider account and model, checks compatibility, and pins that model route before inference. Show the resolved route without revealing credentials. Resume uses it even if defaults, catalogs, or pool membership change; an unavailable pinned route produces an error rather than another assignment. See the [configuration example](#15-configuration).
 
-`thras run --model primary "..."` resolves alias → provider adapter → model ID and checks capability before execution. Config precedence: CLI option > trusted project `.thras/config.yaml` > user `~/.config/thras/config.yaml` > built-in defaults; secrets are **never** substituted into config snapshots, prompts or trace. Environment variables/keyring supply credentials; `thras doctor` checks locally without making a paid request, while `thras providers test primary` is an explicit live call that may incur cost. No implicit token scraping from Claude Code/Codex/Pi login sessions. Support keyring later if needed.
-
-**Credential boundaries:** prohibit accidental custom base-URL redirects from sending keys to different origins; redact provider errors and HTTP headers before trace emission. Provider and model settings in logs are metadata, not secret values. Project config cannot silently override the allowlisted origin or credential source.
+Config precedence: CLI option > trusted project `.thras/config.yaml` > user `~/.config/thras/config.yaml` > built-in defaults. Project config cannot silently override an account's trusted origin or credential source. `thras doctor` checks locally without inference; `thras providers test primary` opts into a live call that may incur cost. Do not import credentials from Claude Code, Codex, or Pi.
 
 ### 6.6. Provider request lifecycle and error policy
 
@@ -216,57 +201,34 @@ stateDiagram-v2
 
 ### 6.7. Provider Management: dedicated early milestone (M1)
 
-**This subsystem is larger than a model adapter.** Separate entities and secrets so that Anthropic/OpenAI/custom APIs can have multiple accounts and endpoint instances without cloning adapter code.
+The provider module owns account credentials, model discovery, and route resolution. Protocol adapters stream requests and translate tool calls; the Tool Broker still has exclusive ownership of execution. See [M1](../../milestones/0002-provider-management.md) and [ADR-0008](../../adr/0008-use-chatgpt-plan-for-openai-inference.md).
 
-| Entity | Meaning | Suggested fields |
-|---|---|---|
-| `ProviderKind` | API protocol family | `anthropic-messages`, `openai-responses`, `openai-chat-completions`; extend by conformance tests |
-| `Endpoint` | Independent service target | `id`, `kind`, `baseURL`, `transport`, `TLS policy`, `enabled`, `capabilityOverrides` |
-| `Account` | Credential-bearing identity scoped to endpoint | `id`, `endpointID`, `credentialRef`, `ownerLabel`, `quotaScopeID`, `enabled` |
-| `CredentialRef` | Secret locator, not the secret | `env`, `os-keyring`, `encrypted-local` (if implemented); never expose raw token in logs |
-| `ModelRecord` | Discovered/registered model at endpoint | `endpointID`, `modelID`, `capabilityEvidence`, `contextLimit`, `pricingSource`, `lastSeen` |
-| `ModelRoute` | Session-callable target | `alias`, `endpointID`, `accountID`, `modelID`, `params` |
-| `QuotaScope` | Shared limit domain | `id`, `provider/account/project/org` semantics, observed headers and local counters |
+| Entity | Meaning |
+|---|---|
+| `ProviderKind` | Protocol family: `openai-responses` or `openai-chat-completions` |
+| `Endpoint` | Named service target with a trusted base URL and protocol |
+| `Account` | Provider identity scoped to one endpoint, with its own credential reference and quota scope |
+| `CredentialRef` | Locator, not secret material; protected local storage for ChatGPT tokens or a configured credential reference for custom endpoints |
+| `ModelRecord` | Model ID scoped to the account and endpoint, with catalog provenance and separate capability evidence |
+| `ModelRoute` | Pinned endpoint, account and model; may have a configuration alias |
+| Custom route pool | Ordered, explicitly authorized custom routes for one model alias |
+| `QuotaScope` | Provider limit domain, distinct from a route or endpoint; multiple routes may share a limit |
 
 **Requirements:**
 
-1. At least two accounts on the same OpenAI endpoint and two Anthropic accounts can be separately selected, disabled, rotated, and inspected without session corruption.
-2. Any number of named custom endpoints can coexist; two endpoints with the same model ID remain distinguishable in the catalog and routing.
-3. `custom` is not one universal dialect. Ship `openai-chat-completions` compatibility first and add `openai-responses` explicitly for endpoints that actually support it. Tool-calling, streaming and usage support are probed per endpoint; unknown is a valid state.
-4. Model discovery may use provider listing APIs if available, then merge with user-declared entries and capability probes. A model appearing in `/models` does **not** prove working tool calls or access under every account.
-5. Quota has **three independent sources**: `provider-reported` (when exposed), `locally-observed`, and `user-configured budget`. Never guess live remaining credits. Two accounts may share an organization/project quota scope.
-6. Account selection defaults to explicit route pinning for a live session. On 401/403, fail clearly and avoid blind account switching. On 429, honor retry/cooldown using bounded backoff; fallback to a different account/model requires a compatible capability profile and explicit policy. Any task side-effect must not repeat because a model request was retried.
-7. Token usage is normalized with source labels: input/output, cache-read/write when provided, estimated cost only when a maintained price source exists. Preserve provider-specific opaque continuation fields.
-8. Credential handling requires strict host allowlisting per endpoint, redaction in traces, and warnings for untrusted custom domains. Redirects must not forward credentials to a new host.
+1. Support one active ChatGPT connection. Named custom endpoints have distinct credential references and route identities even when they list identical model IDs.
+2. `thras models list --provider chatgpt` or `thras models list --endpoint ENDPOINT` fetches a fresh catalog with the same credential as inference. Show ChatGPT's [listable model slugs](https://developers.openai.com/siwc/token-sharing-open-source/models-and-inference) or the named custom endpoint's `/models` IDs. If listing fails or is unsupported, report it without substituting cached or configured entries. An explicit custom model ID remains valid in configuration. Listing does not prove streaming or tool support or make an inference request; capability probes are opt-in.
+3. Quota has three independent sources: `provider-reported`, `locally-observed`, and `user-configured budget`. Unavailable quota stays `unknown`. Normalize reported input/output and cache usage, and estimate cost only with a maintained price source.
+4. Report 401/403 with a remediation hint. Honor bounded cooldown on 429 without replaying tool effects. A plan-limit failure in a stream is not a completion. Never silently switch account, model, endpoint, or billing path.
+5. Require explicit trust for custom origins, redact provider diagnostics, and do not forward credentials on redirects. Keep credentials out of config, prompts, session state, logs, and project-check processes.
 
-Proposed CLI: `thras providers add|list|test`, `thras endpoints add|list|inspect`, `thras accounts add|list|disable`, `thras credentials set|rotate`, `thras models list|refresh|probe`, `thras quota status`, `thras routes list|select|explain`.
+**Sign in with ChatGPT.** Follow OpenAI's [registration and sign-in contract](https://developers.openai.com/siwc/token-sharing-open-source/sign-in): browser consent, loopback callback, PKCE, state and nonce validation, verified identity, and required plan permission. Store tokens locally under the user's control. Refresh the same identity; replacing the active login requires an explicit sign-out and does not authorize resume of an old session as the new identity. End the renewable session and clear local tokens on sign-out as described in [accounts and sessions](https://developers.openai.com/siwc/token-sharing-open-source/profiles-and-sessions). Show the ChatGPT plan and link to its usage settings. Follow [§3.1 of the sign-in terms](https://openai.com/policies/sign-in-with-chatgpt-terms/): no plan pooling, account rotation, or fallback. Only the provider controls permission to use purchased credits.
 
-Minimal example (not final schema):
+**Plan requests.** Send credentials only to OpenAI's documented endpoints. Follow the [Responses preview contract](https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations): stream non-stored requests with local history and namespaced broker tools, without an HTTP `previous_response_id` or unsupported fields such as `max_output_tokens`. Keep local deadline and task budgets; do not claim a provider-enforced output cap on this route.
 
-```yaml
-providers:
-  openai-main:
-    kind: openai-responses
-    base_url: https://api.openai.com/v1
-  anthropic-main:
-    kind: anthropic-messages
-    base_url: https://api.anthropic.com
-  local-proxy:
-    kind: openai-chat-completions
-    base_url: http://127.0.0.1:8000/v1
-  custom-cloud:
-    kind: openai-chat-completions
-    base_url: https://gateway.example.invalid/v1
-accounts:
-  openai-personal: {endpoint: openai-main, credential: env:OPENAI_PERSONAL_KEY, quota_scope: openai-project-1}
-  openai-work: {endpoint: openai-main, credential: env:OPENAI_WORK_KEY, quota_scope: openai-project-2}
-  anthropic-personal: {endpoint: anthropic-main, credential: env:ANTHROPIC_PERSONAL_KEY}
-  gateway-work: {endpoint: custom-cloud, credential: env:THRAS_GATEWAY_KEY}
-routes:
-  primary: {account: anthropic-personal, model: "<model-id>"}
-  review: {account: openai-work, model: "<model-id>"}
-  local: {account: gateway-work, model: "<model-id>"}
-```
+**Custom route pools.** The developer opts in by configuring an ordered pool of distinct Chat Completions endpoints compatible with a model alias and authorized by their operators for load balancing. Reject ChatGPT and credential aliases that merely duplicate a route to get around a limit. Assign once per new session in round-robin order, skipping disabled or incompatible members; fail clearly if none are eligible. Persist the pool's next assignment across CLI invocations and serialize concurrent assignments. Existing sessions, retries, catalog requests, probes, and resume do not consume another assignment. A quota or request failure cannot move that session to another endpoint or billing path. Honor shared or provider-wide limits; round-robin distributes sessions, not token usage or quota.
+
+See [§15](#15-configuration) for a custom route pool example.
 
 For provider conformance tests, stub network responses and cover each dialect independently: fragmented streaming, out-of-order usage, partial tool-call arguments, tool-message continuation, cancellation, 429/5xx, repeated model IDs across endpoints, credential redaction, and capability discrepancies. Live probes must be opt-in because they can cost money.
 ## 7. CLI-first, required TUI after core
@@ -839,28 +801,26 @@ schema: thras.config/v1
 model:
   default_route: primary
 providers:
-  anthropic-main:
-    kind: anthropic-messages
-    base_url: https://api.anthropic.com
   openai-main:
     kind: openai-responses
     base_url: https://api.openai.com/v1
-  local-compat:
+  lab-a:
     kind: openai-chat-completions
     base_url: http://127.0.0.1:8000/v1
+  lab-b:
+    kind: openai-chat-completions
+    base_url: http://127.0.0.1:8001/v1
 accounts:
-  personal-anthropic:
-    endpoint: anthropic-main
-    credential: env:ANTHROPIC_API_KEY
-  work-openai:
+  chatgpt:
     endpoint: openai-main
-    credential: env:OPENAI_WORK_KEY
-  lab-proxy:
-    endpoint: local-compat
-    credential: env:LOCAL_GATEWAY_KEY
+    credential: chatgpt-plan:active
+  gateway-a: {endpoint: lab-a, credential: env:LAB_A_KEY}
+  gateway-b: {endpoint: lab-b, credential: env:LAB_B_KEY}
 routes:
-  primary: {account: personal-anthropic, model: "<supported-model-id>"}
-  review: {account: work-openai, model: "<supported-model-id>"}
+  primary: {account: chatgpt, model: "<listed-model-slug>"}
+  custom-a: {account: gateway-a, model: "<supported-model-id>"}
+  custom-b: {account: gateway-b, model: "<supported-model-id>"}
+  balanced: {round_robin: [custom-a, custom-b]}
 workflow:
   strategy: adaptive-phases
   default_posture: standard

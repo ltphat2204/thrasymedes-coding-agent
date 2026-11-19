@@ -16,6 +16,7 @@ See the [feature index](README.md) for the product scope, requirements, architec
 - [ADR-0004](../../adr/0004-use-hybrid-workspaces.md) · Use direct and isolated workspaces
 - [ADR-0005](../../adr/0005-gate-git-actions-on-reviewed-proposals.md) · Gate Git actions on reviewed proposals
 - [ADR-0006](../../adr/0006-stage-coding-delegation.md) · Stage coding delegation before parallel writes
+- [ADR-0008](../../adr/0008-use-chatgpt-plan-for-openai-inference.md) · Use the official ChatGPT plan flow for OpenAI inference
 
 The four interview decisions referenced as ADR-011 through ADR-014 in RFC v0.9 are recorded here as ADR-0003 through ADR-0006 in repository order.
 
@@ -54,6 +55,6 @@ The four interview decisions referenced as ADR-011 through ADR-014 in RFC v0.9 a
 - Agent Skills specification: https://github.com/agentskills/agentskills
 - Goja JavaScript interpreter: https://github.com/dop251/goja
 - Official OpenAI Go SDK / Responses: https://github.com/openai/openai-go
-- Official Anthropic Go SDK / Messages: https://github.com/anthropics/anthropic-sdk-go
+- Sign in with ChatGPT for local open-source apps: https://developers.openai.com/siwc/token-sharing-open-source
 - Official Google GenAI Go SDK: https://github.com/googleapis/go-genai
 - Google Gemini function calling: https://ai.google.dev/gemini-api/docs/function-calling

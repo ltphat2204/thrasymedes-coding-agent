@@ -4,7 +4,7 @@ Thrasymedes is a local-first coding agent written in Go for macOS developers wor
 
 ## Status
 
-The M0 CLI is implemented and [verified with a scripted provider](evals/bug-04/m0-evidence.md). The [live BUG-04 trial](evals/bug-04/live-m0.md) is still required to pass M0.
+The M0 CLI is implemented and [verified with a scripted provider](evals/bug-04/m0-evidence.md). The [live BUG-04 trial](evals/bug-04/live-m0.md) is still required to pass M0. [M1](docs/milestones/0002-provider-management.md) plans one ChatGPT sign-in, round-robin for authorized custom OpenAI-compatible endpoints, and live model listing and selection. The CLI below still uses an API key.
 
 ## System overview
 

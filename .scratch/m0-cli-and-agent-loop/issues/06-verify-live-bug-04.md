@@ -7,7 +7,7 @@
 **Status:** ready-for-human
 
 - [x] Run the deterministic CLI suite, including a full read–approve edit–approve check–resume flow using a scripted provider, before attempting live acceptance.
-- [ ] With explicit authorization for the paid attempt and a configured OpenAI Responses account, record the failing baseline. Let the live model make the approved BUG-04 fix and run the project check through the Tool Broker. No Pi or Node coding-agent process participates.
+- [ ] With explicit authorization for a live attempt and a configured OpenAI Responses account, record the failing baseline. Let the live model make the approved BUG-04 fix and run the project check through the Tool Broker. No Pi or Node coding-agent process participates.
 - [ ] Run the independent verifier outside the agent workspace, review the changed files, and reopen the live session for a follow-up without replaying the edit or check.
 - [ ] Capture the required ATS attempt record and failure review: verifier outcome, elapsed time, approvals, model/tool calls, changed files, and reported usage and cost when known. Mark unknown values explicitly and keep raw traces private.
 - [x] Report the live exit gate as passed only with live evidence. If the run is unavailable or fails, document the reason and leave live acceptance open.
@@ -16,4 +16,4 @@
 
 ## Comments
 
-Offline CLI and verifier checks passed; see [evidence and failure review](../../../evals/bug-04/m0-evidence.md). Live work is pending explicit authorization for a paid attempt and a configured `OPENAI_API_KEY`. The [live runbook](../../../evals/bug-04/live-m0.md) describes the authorized trial and attempt record.
+Offline CLI and verifier checks passed; see [evidence and failure review](../../../evals/bug-04/m0-evidence.md). Live work is pending authorization and a usable Responses account. The [M1 ChatGPT plan route](../../../docs/milestones/0002-provider-management.md) is the planned path without API-key quota. See the [live runbook](../../../evals/bug-04/live-m0.md).
