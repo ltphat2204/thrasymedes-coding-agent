@@ -13,3 +13,8 @@
 - [ ] If eligibility, preview access, or plan usage blocks the trial, record the blocker and leave the gate open. Reuse a passing run for M0 only if it meets M0's separate criteria.
 
 [Parent spec](../spec.md) · [BUG-04 runbook](../../../evals/bug-04/live-m0.md) · Verifies M1-AC-04. The custom endpoint tickets do not block this trial.
+
+## Comments
+
+- Offline readiness on `f7f4b12`: `go test -count=1 -v -run '^TestBUG04ReadApproveEditApproveCheckAndResume$' ./cmd/thras` passed against the scripted loopback Responses endpoint (5 scripted requests, 3 completed tools, 2 PTY approvals, independent verifier passed, same-session follow-up with 0 resumed tools). `node --test evals/bug-04/regression.test.mjs` passed all 7 tests, including the expected baseline rejection and reference-fix checks. These are deterministic results, not live ChatGPT evidence.
+- **Blocked on the live operator:** This task did not authorize a live attempt. Eligibility, direct-route preview access, included plan usage, and the app's purchased-credit setting were not checked. No browser, account inspection, login/config changes, live API calls, or Core inference were performed. After explicit authorization, one eligible operator must confirm the preview and usage settings (plan use enabled, purchased credits off), keep `OPENAI_API_KEY` unset, sign in and select a live model, then perform the TTY-approved run, independent verification, pinned resume, and evidence capture in the runbook. No live attempt or acceptance result exists; M1-AC-04 and the separate M0 live gate remain open.
