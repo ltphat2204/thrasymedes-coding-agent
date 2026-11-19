@@ -29,9 +29,10 @@ var (
 )
 
 type customEndpointConfig struct {
-	Kind     string `yaml:"kind"`
-	BaseURL  string `yaml:"base_url"`
-	Disabled bool   `yaml:"disabled"`
+	Kind        string `yaml:"kind"`
+	BaseURL     string `yaml:"base_url"`
+	ToolSupport string `yaml:"tool_support"`
+	Disabled    bool   `yaml:"disabled"`
 }
 
 type customAccountConfig struct {
@@ -41,11 +42,12 @@ type customAccountConfig struct {
 }
 
 type customRouteConfig struct {
-	Account    string   `yaml:"account"`
-	Model      string   `yaml:"model"`
-	RoundRobin []string `yaml:"round_robin"`
-	Authorized bool     `yaml:"authorized"` // Operator authorization for every pool member.
-	Disabled   bool     `yaml:"disabled"`
+	Account     string   `yaml:"account"`
+	Model       string   `yaml:"model"`
+	ToolSupport string   `yaml:"tool_support"`
+	RoundRobin  []string `yaml:"round_robin"`
+	Authorized  bool     `yaml:"authorized"` // Operator authorization for every pool member.
+	Disabled    bool     `yaml:"disabled"`
 }
 
 // CustomConfig contains only the user configuration fields relevant to custom

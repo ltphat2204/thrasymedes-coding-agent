@@ -347,6 +347,26 @@ func TestCustomPoolSkipsDisabledAndIncompatibleMembers(t *testing.T) {
 	assertNoUnscriptedCustomRequest(t, c)
 }
 
+func TestCustomPoolSkipsDeclaredToolIncompatibilityWithoutProbing(t *testing.T) {
+	var calls atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		if r.Method != http.MethodPost || r.URL.Path != "/b/v1/chat/completions" || r.Header.Get("Authorization") != "Bearer "+poolKeyB {
+			t.Error("pool contacted the incompatible member or attempted discovery")
+		}
+		poolReply(w, "b")
+	}))
+	defer server.Close()
+	for _, field := range []string{"  custom-a: {", "  lab-a: {"} {
+		c := customCLI(t, server.URL)
+		setPoolConfig(c, strings.Replace(poolConfig(server.URL), field, field+"tool_support: unsupported, ", 1))
+		finishedSession(t, expectExit(t, poolCommand(c, server.URL, "run", "--output", "jsonl", "reply"), 0), "reply from b")
+	}
+	if calls.Load() != 2 {
+		t.Fatalf("expected only two ordinary inference requests, got %d", calls.Load())
+	}
+}
+
 func TestCustomPoolSkipsATemporarilyDisabledSlot(t *testing.T) {
 	server := poolServer(t, func(w http.ResponseWriter, _ *http.Request, member string) {
 		poolReply(w, member)

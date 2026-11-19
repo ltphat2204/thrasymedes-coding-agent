@@ -12,7 +12,7 @@ func (c *CustomConfig) poolRoutes(pool customRouteConfig) ([]CustomRoute, error)
 	if !pool.Authorized {
 		return nil, errors.New("custom pool requires authorized: true asserting operator permission for load balancing")
 	}
-	if pool.Account != "" || pool.Model != "" {
+	if pool.Account != "" || pool.Model != "" || pool.ToolSupport != "" {
 		return nil, errors.New("custom pool must use round_robin without an account or model of its own")
 	}
 	aliases := make(map[string]bool)
@@ -30,7 +30,8 @@ func (c *CustomConfig) poolRoutes(pool customRouteConfig) ([]CustomRoute, error)
 			return nil, errors.New("custom pool contains duplicate member routes")
 		}
 		aliases[alias] = true
-		if !ok || !customName.MatchString(alias) || member.Disabled || member.RoundRobin != nil || member.Authorized {
+		if !ok || !customName.MatchString(alias) || member.Disabled || member.RoundRobin != nil || member.Authorized ||
+			!compatibleToolDeclaration(member.ToolSupport) || !compatibleToolDeclaration(c.Providers[account.Endpoint].ToolSupport) {
 			continue
 		}
 		route, err := c.loadAccount(member.Account)
@@ -52,7 +53,7 @@ func (c *CustomConfig) poolRoutes(pool customRouteConfig) ([]CustomRoute, error)
 		slots[i], eligible = route, true
 	}
 	if !eligible {
-		return nil, errors.New("custom pool has no eligible routes; check enabled Chat Completions endpoints, credentials, and model IDs")
+		return nil, errors.New("custom pool has no eligible routes; check enabled Chat Completions endpoints, credentials, model IDs, and tool support declarations")
 	}
 	// Keep the pool-specific diagnostics above for duplicates within the pool.
 	for _, route := range slots {
@@ -63,6 +64,12 @@ func (c *CustomConfig) poolRoutes(pool customRouteConfig) ([]CustomRoute, error)
 		}
 	}
 	return slots, nil
+}
+
+// An absent declaration preserves eligibility; neither it nor a positive
+// declaration is evidence of working tools. Discovery never changes eligibility.
+func compatibleToolDeclaration(declaration string) bool {
+	return declaration == "" || declaration == "supported"
 }
 
 // NextPoolRoute advances through configured slots rather than a compacted list
