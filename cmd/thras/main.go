@@ -13,7 +13,6 @@ import (
 
 	"thrasymedes/internal/agent"
 	"thrasymedes/internal/app"
-	"thrasymedes/internal/provider"
 )
 
 func main() {
@@ -24,7 +23,7 @@ func entrypoint(args []string, stdout, stderr io.Writer, transport http.RoundTri
 	return entrypointWithBrowser(args, stdout, stderr, transport, openBrowser)
 }
 
-func entrypointWithBrowser(args []string, stdout, stderr io.Writer, transport http.RoundTripper, browser provider.Browser) int {
+func entrypointWithBrowser(args []string, stdout, stderr io.Writer, transport http.RoundTripper, browser app.Browser) int {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
@@ -43,7 +42,7 @@ func entrypointWithBrowser(args []string, stdout, stderr io.Writer, transport ht
 				fmt.Fprintln(stderr, usage)
 				return 2
 			}
-			result, err := provider.LogoutChatGPT(ctx, transport)
+			result, err := app.LogoutChatGPT(ctx, transport)
 			if err != nil {
 				fmt.Fprintln(stderr, err)
 				return 1
@@ -58,19 +57,19 @@ func entrypointWithBrowser(args []string, stdout, stderr io.Writer, transport ht
 			}
 			return 0
 		}
-		var options provider.ChatGPTLoginOptions
+		var options app.ChatGPTLoginOptions
 		switch {
 		case len(args) == 3:
 		case len(args) == 4 && args[3] == "--new":
 			options.NewRegistration = true
-		case len(args) == 5 && args[3] == "--account" && provider.ValidChatGPTAccountID(args[4]):
+		case len(args) == 5 && args[3] == "--account" && app.ValidChatGPTAccountID(args[4]):
 			options.AccountID = args[4]
 		default:
 			fmt.Fprintln(stderr, usage)
 			return 2
 		}
 		fmt.Fprintln(stderr, chatGPTNotice)
-		account, err := provider.LoginChatGPT(ctx, transport, browser, options)
+		account, err := app.LoginChatGPT(ctx, transport, browser, options)
 		if account != "" {
 			fmt.Fprintln(stdout, "ChatGPT account ID:", account)
 		}
@@ -78,7 +77,7 @@ func entrypointWithBrowser(args []string, stdout, stderr io.Writer, transport ht
 			fmt.Fprintln(stderr, err)
 			return 1
 		}
-		fmt.Fprintln(stdout, "ChatGPT connection authorized. Using ChatGPT plan. Manage usage:", provider.ChatGPTUsageURL)
+		fmt.Fprintln(stdout, "ChatGPT connection authorized. Using ChatGPT plan. Manage usage:", app.ChatGPTUsageURL)
 		return 0
 	case "models":
 		if len(args) > 1 && args[1] == "probe" {
@@ -99,7 +98,7 @@ const usage = `Usage: thras run [OPTIONS] 'question'
        thras accounts login openai [--new | --account ACCOUNT_ID]
        thras accounts logout openai
        thras models list --provider chatgpt | --endpoint ENDPOINT
-       thras models probe --provider chatgpt --model MODEL
+       thras models probe (--provider chatgpt | --endpoint ENDPOINT) --model MODEL
 Options: --provider openai|chatgpt, --model MODEL_OR_ROUTE, --output text|json|jsonl, --non-interactive`
 
 const maxPrompt = 32768
@@ -172,7 +171,7 @@ func run(ctx context.Context, command string, args []string, stdout, stderr io.W
 	}
 	if name, endpoint, model := s.Route(); name == "chatgpt" {
 		output.chatGPTPlan = true
-		fmt.Fprintln(stderr, "Using ChatGPT plan.", endpoint, "model:", model, "· Manage usage:", provider.ChatGPTUsageURL)
+		fmt.Fprintln(stderr, "Using ChatGPT plan.", endpoint, "model:", model, "· Manage usage:", app.ChatGPTUsageURL)
 	}
 	var approve agent.Approve
 	if !*nonInteractive {

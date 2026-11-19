@@ -8,7 +8,6 @@ import (
 	"net/http"
 
 	"thrasymedes/internal/app"
-	"thrasymedes/internal/provider"
 )
 
 func probeModel(ctx context.Context, args []string, stdout, stderr io.Writer, transport http.RoundTripper) int {
@@ -16,16 +15,26 @@ func probeModel(ctx context.Context, args []string, stdout, stderr io.Writer, tr
 	flags.SetOutput(io.Discard)
 	name := flags.String("provider", "", "provider")
 	model := flags.String("model", "", "model ID")
-	if flags.Parse(args) != nil || flags.NArg() != 0 || *name != "chatgpt" || *model == "" {
+	endpoint := flags.String("endpoint", "", "custom endpoint")
+	if flags.Parse(args) != nil || flags.NArg() != 0 || !modelTarget(*name, *endpoint) || *model == "" {
 		fmt.Fprintln(stderr, usage)
 		return 2
 	}
-	fmt.Fprintln(stderr, "Using ChatGPT plan for a tool capability probe. Manage usage:", provider.ChatGPTUsageURL)
-	if err := app.ProbeChatGPTTools(ctx, *model, transport); err != nil {
+	var err error
+	target := "custom model"
+	if *endpoint != "" {
+		fmt.Fprintln(stderr, "The tool capability probe makes one inference request to the selected custom endpoint.")
+		err = app.ProbeCustomTools(ctx, *endpoint, *model, transport)
+	} else {
+		target = "ChatGPT model"
+		fmt.Fprintln(stderr, "Using ChatGPT plan for a tool capability probe. Manage usage:", app.ChatGPTUsageURL)
+		err = app.ProbeChatGPTTools(ctx, *model, transport)
+	}
+	if err != nil {
 		fmt.Fprintln(stderr, err)
 		return 1
 	}
-	if _, err := fmt.Fprintln(stdout, "Tool calling verified on the selected ChatGPT model; no tool was executed."); err != nil {
+	if _, err := fmt.Fprintf(stdout, "Tool calling verified on the selected %s; no tool was executed.\n", target); err != nil {
 		fmt.Fprintln(stderr, "could not write probe result")
 		return 1
 	}

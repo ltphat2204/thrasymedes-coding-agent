@@ -7,8 +7,12 @@ import (
 	"io"
 	"net/http"
 
-	"thrasymedes/internal/provider"
+	"thrasymedes/internal/app"
 )
+
+func modelTarget(name, endpoint string) bool {
+	return (name == "chatgpt" && endpoint == "") || (name == "" && endpoint != "")
+}
 
 func listModels(ctx context.Context, args []string, stdout, stderr io.Writer, transport http.RoundTripper) int {
 	flags := flag.NewFlagSet("models list", flag.ContinueOnError)
@@ -19,17 +23,11 @@ func listModels(ctx context.Context, args []string, stdout, stderr io.Writer, tr
 		fmt.Fprintln(stderr, usage)
 		return 2
 	}
-	var models []provider.ListedModel
-	var err error
-	switch {
-	case *name == "chatgpt" && *endpoint == "":
-		models, err = provider.ListChatGPTModels(ctx, transport)
-	case *name == "" && *endpoint != "":
-		models, err = provider.ListCustomModels(ctx, *endpoint, transport)
-	default:
+	if !modelTarget(*name, *endpoint) {
 		fmt.Fprintln(stderr, usage)
 		return 2
 	}
+	models, err := app.ListModels(ctx, *endpoint, transport)
 	if err != nil {
 		fmt.Fprintln(stderr, err)
 		return 1

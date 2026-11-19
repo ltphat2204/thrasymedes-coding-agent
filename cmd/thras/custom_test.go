@@ -156,6 +156,39 @@ func TestCustomConfigInsideWorkspaceCannotAuthorizeCredentialDestination(t *test
 	}
 }
 
+func TestCustomToolProbeTargetsOneExplicitModelWithoutExecutingTheCall(t *testing.T) {
+	var requests atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/custom/v1/chat/completions" || r.Header.Get("Authorization") != "Bearer "+customKey {
+			t.Error("probe targeted the wrong custom endpoint or credential")
+		}
+		var request struct {
+			Model    string
+			Tools    []obj
+			Messages []obj
+		}
+		if json.NewDecoder(r.Body).Decode(&request) != nil || request.Model != "vendor/probe-model" || len(request.Tools) != 1 || len(request.Messages) != 2 {
+			t.Errorf("expected a synthetic probe for the explicit model: %+v", request)
+		}
+		if requests.Add(1) == 1 {
+			customChoice(w, obj{"tool_calls": []obj{{"index": 0, "id": "probe-call", "type": "function", "function": obj{"name": "probe", "arguments": "{}"}}}}, nil)
+			customChoice(w, obj{}, "tool_calls")
+		} else {
+			customChoice(w, obj{"content": "cannot call tools"}, "stop")
+		}
+		fmt.Fprint(w, "data: [DONE]\n\n")
+	}))
+	defer server.Close()
+	c := customCLI(t, server.URL)
+	for i := int32(1); i <= 2; i++ {
+		out, err := customCommand(c, server.URL, "models", "probe", "--endpoint", "lab-a", "--model", "vendor/probe-model").CombinedOutput()
+		if requests.Load() != i || (i == 1 && (err != nil || !strings.Contains(string(out), "no tool was executed"))) ||
+			(i == 2 && (err == nil || !strings.Contains(string(out), "did not complete the probe tool call"))) {
+			t.Fatalf("unexpected probe %d: %v\n%s", i, err, out)
+		}
+	}
+}
+
 func TestCustomCatalogUsesFreshEndpointModels(t *testing.T) {
 	var requests atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
