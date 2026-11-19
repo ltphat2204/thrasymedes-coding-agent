@@ -108,6 +108,135 @@ func TestCustomPoolAssignsNewSessionsAcrossProcesses(t *testing.T) {
 	assertNoUnscriptedCustomRequest(t, c)
 }
 
+func TestCustomPoolSerializesConcurrentStartsWithoutLockingInference(t *testing.T) {
+	started := make(chan string, 1)
+	release := make(chan struct{})
+	defer func() {
+		select {
+		case <-release:
+		default:
+			close(release)
+		}
+	}()
+	var requests atomic.Int32
+	server := poolServer(t, func(w http.ResponseWriter, r *http.Request, member string) {
+		if requests.Add(1) == 1 {
+			started <- member
+			select {
+			case <-release:
+			case <-r.Context().Done():
+				return
+			}
+		}
+		poolReply(w, member)
+	})
+	c := customCLI(t, server.URL)
+	setPoolConfig(c, poolConfig(server.URL))
+	type result struct {
+		out []byte
+		err error
+	}
+	launch := func(results chan<- result) {
+		cmd := poolCommand(c, server.URL, "run", "reply")
+		go func() {
+			out, err := cmd.CombinedOutput()
+			results <- result{out, err}
+		}()
+	}
+	first := make(chan result, 1)
+	launch(first)
+	deadline := time.NewTimer(10 * time.Second)
+	defer deadline.Stop()
+	select {
+	case member := <-started:
+		if member != "a" {
+			t.Fatal("first assignment was not A")
+		}
+	case res := <-first:
+		t.Fatalf("first process exited before inference: %v\n%s", res.err, res.out)
+	case <-deadline.C:
+		t.Fatal("first process never reached inference")
+	}
+	const concurrent = 8
+	results := make(chan result, concurrent)
+	for range concurrent {
+		launch(results)
+	}
+	var a, b int
+	for range concurrent {
+		select {
+		case res := <-results:
+			if res.err != nil {
+				t.Fatalf("concurrent assignment failed: %v\n%s", res.err, res.out)
+			}
+			switch out := string(res.out); {
+			case strings.Contains(out, "reply from a"):
+				a++
+			case strings.Contains(out, "reply from b"):
+				b++
+			default:
+				t.Fatalf("missing reply from the assigned member: %s", out)
+			}
+		case <-deadline.C:
+			t.Fatal("concurrent sessions must finish while the first inference is blocked")
+		}
+	}
+	if a != 4 || b != 4 || requests.Load() != concurrent+1 {
+		t.Fatalf("expected four of each concurrent assignment and one request per session, got A=%d B=%d requests=%d", a, b, requests.Load())
+	}
+	close(release)
+	select {
+	case res := <-first:
+		if res.err != nil || !strings.Contains(string(res.out), "reply from a") {
+			t.Fatalf("first session failed on its assigned route: %v\n%s", res.err, res.out)
+		}
+	case <-deadline.C:
+		t.Fatal("first session did not finish")
+	}
+	assertNoUnscriptedCustomRequest(t, c)
+}
+
+func TestCustomPoolOnlyAdvancesWhenEnteringANewPooledSession(t *testing.T) {
+	var a, b atomic.Int32
+	server := poolServer(t, func(w http.ResponseWriter, _ *http.Request, member string) {
+		if member == "a" && a.Add(1) == 1 {
+			w.Header().Set("Location", "/b/v1/chat/completions")
+			w.WriteHeader(http.StatusTemporaryRedirect)
+			return
+		}
+		if member == "b" {
+			b.Add(1)
+		}
+		poolReply(w, member)
+	})
+	c := customCLI(t, server.URL)
+	setPoolConfig(c, poolConfig(server.URL))
+	list := func() {
+		out := expectExit(t, poolCommand(c, server.URL, "models", "list", "--endpoint", "lab-a"), 0)
+		if string(out) != "vendor/coding-model\n" {
+			t.Fatalf("unexpected catalog output: %s", out)
+		}
+	}
+	list()
+	finishedSession(t, expectExit(t, poolCommand(c, server.URL, "run", "--model", "custom-b", "--output", "jsonl", "direct route"), 0), "reply from b")
+	badSetup := poolCommand(c, server.URL, "run", "--output", "jsonl", "invalid setup")
+	badSetup.Env = append(badSetup.Env, "THRAS_PROJECT_CHECK=not-json")
+	if out := expectExit(t, badSetup, 1); !strings.Contains(string(out), `"phase":"setup"`) {
+		t.Fatalf("expected failure before session creation: %s", out)
+	}
+	out := expectExit(t, poolCommand(c, server.URL, "run", "--output", "jsonl", "redirect"), 1)
+	if !strings.Contains(string(out), "redirect refused") || a.Load() != 1 || b.Load() != 1 {
+		t.Fatalf("the first pooled start must reach A and refuse the redirect without fallback: %s", out)
+	}
+	list()
+	finishedSession(t, expectExit(t, poolCommand(c, server.URL, "run", "--output", "jsonl", "next route"), 0), "reply from b")
+	finishedSession(t, expectExit(t, poolCommand(c, server.URL, "run", "--output", "jsonl", "cycle"), 0), "reply from a")
+	if a.Load() != 2 || b.Load() != 2 {
+		t.Fatal("expected no extra inference from catalog, failed setup or redirect")
+	}
+	assertNoUnscriptedCustomRequest(t, c)
+}
+
 func TestCustomPoolResumeUsesSavedRouteWithoutAnAssignment(t *testing.T) {
 	var a, b atomic.Int32
 	server := poolServer(t, func(w http.ResponseWriter, _ *http.Request, member string) {
