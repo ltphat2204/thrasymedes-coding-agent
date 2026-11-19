@@ -1,7 +1,9 @@
 package app
 
 import (
+	"errors"
 	"net/http"
+	"strings"
 
 	"thrasymedes/internal/agent"
 	"thrasymedes/internal/provider"
@@ -10,6 +12,12 @@ import (
 func resolveCustomRoute(cfg Config, workspace string) (resolvedRoute, bool, error) {
 	config, err := provider.LoadCustomConfig(workspace)
 	if err != nil {
+		// An unreadable or untrusted file is not the same as malformed
+		// ambient data. Never ignore errors for an identifiable selection.
+		if errors.Is(err, provider.ErrInvalidCustomConfig) && config.Model.DefaultRoute == "" &&
+			!cfg.ExplicitModel && strings.TrimSpace(cfg.OpenAIKey) != "" {
+			return resolvedRoute{}, false, nil
+		}
 		return resolvedRoute{}, true, err
 	}
 	selection, found, err := config.ResolveRoute(cfg.Model, cfg.ExplicitModel)

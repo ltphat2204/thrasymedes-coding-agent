@@ -73,6 +73,35 @@ func customCommand(c cliFixture, endpoint string, args ...string) *exec.Cmd {
 	return cmd
 }
 
+func TestMalformedAmbientCustomConfigKeepsLegacyDefaultButNeverFallsBackFromSelectedRoute(t *testing.T) {
+	var requests atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
+		answer(w, "legacy reply", nil)
+	}))
+	defer server.Close()
+	c := customCLI(t, server.URL)
+	writeConfig := func(config string) {
+		if err := os.WriteFile(filepath.Join(c.home, ".config", "thras", "config.yaml"), []byte(config), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeConfig("malformed: [")
+	if out, err := c.cmd(server.URL, "run", "hello").CombinedOutput(); err != nil || !strings.Contains(string(out), "legacy reply") {
+		t.Fatalf("ambient malformed config blocked the default API-key route: %v\n%s", err, out)
+	}
+	if out, err := c.cmd(server.URL, "run", "--model", "custom-a", "hello").CombinedOutput(); err == nil || requests.Load() != 1 {
+		t.Fatalf("explicit selection must not fall back: %v\n%s", err, out)
+	}
+	writeConfig("schema: thras.config/v1\nmodel: {default_route: missing}\n")
+	if out, err := c.cmd(server.URL, "run", "hello").CombinedOutput(); err == nil || requests.Load() != 1 {
+		t.Fatalf("configured default must not fall back: %v\n%s", err, out)
+	}
+	if out, err := c.cmd(server.URL, "run", "--provider", "openai", "hello").CombinedOutput(); err != nil || requests.Load() != 2 {
+		t.Fatalf("explicit OpenAI override did not bypass custom config: %v\n%s", err, out)
+	}
+}
+
 func TestCustomConfigInsideWorkspaceCannotAuthorizeCredentialDestination(t *testing.T) {
 	var requests atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

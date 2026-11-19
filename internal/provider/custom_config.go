@@ -20,6 +20,8 @@ import (
 
 const CustomKind = "openai-chat-completions"
 
+var ErrInvalidCustomConfig = errors.New("invalid user config; use the thras.config/v1 schema in ~/.config/thras/config.yaml")
+
 var (
 	customName     = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$`)
 	customModel    = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,255}$`)
@@ -129,14 +131,13 @@ func LoadCustomConfig(workspace string) (*CustomConfig, error) {
 	if err != nil || len(data) > maxConfigBytes {
 		return nil, unreadable
 	}
-	invalid := errors.New("invalid user config; use the thras.config/v1 schema in ~/.config/thras/config.yaml")
 	decoder := yaml.NewDecoder(bytes.NewReader(data))
 	var config CustomConfig
 	if decoder.Decode(&config) != nil || config.Schema != "thras.config/v1" {
-		return nil, invalid
+		return &config, ErrInvalidCustomConfig
 	}
 	if err := decoder.Decode(new(any)); err != io.EOF {
-		return nil, invalid
+		return &config, ErrInvalidCustomConfig
 	}
 	return &config, nil
 }
