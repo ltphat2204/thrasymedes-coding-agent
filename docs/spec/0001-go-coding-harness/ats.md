@@ -19,6 +19,8 @@ M0 delivers [PR-01](prd.md#product-requirements) through [SR-01](srs.md#sr-01), 
 | M0-AC-02 | Deterministic CLI tests exercise streaming, approvals, cancellation, and session resume. Denied or unattended edits and checks have no effects; the model cannot choose the command. Reopen the live session and demonstrate a follow-up. A persisted tool start without a result is shown as unknown and requires fresh user input; neither completed nor unfinished actions are automatically replayed. | [SR-01](srs.md#sr-01); [FSD §7: CLI](fsd.md#7-cli-first-required-tui-after-core), [§8: agent loop](fsd.md#8-main-agent-loop), and [§12: M0 resume and interruption](fsd.md#12-persistence-resume-and-safety). |
 | M0-AC-03 | Record deterministic test results, fixture and live attempt metadata, measured outcomes, and a failure review under §21. Missing live evidence leaves M0 open. | [SR-10](srs.md#sr-10); [ATS §21.5: experimental protocol](#215-experimental-protocol-repeatability-baseline-and-ablation) and [§21.9: failure taxonomy](#219-human-review-rubric-and-failure-taxonomy). |
 
+[M0 evidence](../../../evals/bug-04/m0-evidence.md): deterministic verification passed; the live trial has not run.
+
 ### M1 — Dedicated Provider Management
 
 - Implement Anthropic Messages, OpenAI Responses and configurable OpenAI-compatible custom API instances.

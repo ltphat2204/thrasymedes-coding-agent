@@ -1,8 +1,8 @@
 # M0 — CLI and agent loop
 
-Status: ready-for-agent
+Status: implemented; live acceptance open
 
-Version: 0.1 · Evidence status: planned; live acceptance not yet run
+Version: 0.1 · [Deterministic evidence](../../evals/bug-04/m0-evidence.md) passed; [ticket 06](issues/06-verify-live-bug-04.md) remains open
 
 ## Problem Statement
 

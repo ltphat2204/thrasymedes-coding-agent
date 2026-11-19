@@ -1,15 +1,15 @@
 # Thrasymedes
 
-Thrasymedes is a local-first coding agent written in Go. It targets macOS developers working in TypeScript and JavaScript repositories. The planned `thras` CLI will inspect and edit code, run project checks, and let developers review changes and resume sessions.
+Thrasymedes is a local-first coding agent written in Go for macOS developers working in TypeScript and JavaScript repositories. The `thras` CLI reads workspace files, proposes edits, requests a developer-configured check, and resumes sessions without replaying actions.
 
 ## Status
 
-This repository contains the system specifications, a proposed evaluation catalog, and a runnable CLI scaffold. M0 is the first end-to-end milestone. It will use one live model provider to fix a TypeScript or JavaScript bug, run a project test, and resume the session.
+The M0 CLI is implemented and [verified with a scripted provider](evals/bug-04/m0-evidence.md). The [live BUG-04 trial](evals/bug-04/live-m0.md) is still required to pass M0.
 
 ## System overview
 
-- A Go agent loop will stream responses from configured model providers and record session events for inspection and resume.
-- A shared tool broker will apply permissions to direct tool calls and nested Code Mode calls. Code Mode will run scripts in a separate worker and retain an inspectable trace.
+- The Go agent loop streams OpenAI Responses and records private session events for inspection and resume.
+- The Tool Broker scopes file access and requires explicit approval for edits and project checks. Future Code Mode calls will use the same broker.
 - Routine edits will use checkpoints in the current workspace. Managed Git worktrees will isolate tasks that need separation. Commit, push, and pull request actions will each require explicit approval.
 - The coding core will add context compaction, TypeScript language intelligence, project skills and memory, and bounded coding delegation. A full-screen TUI will follow core stabilization and share the CLI's session and approval rules.
 
@@ -23,22 +23,22 @@ Model requests will go to the configured provider. Workspace and session operati
 | [`docs/spec/0001-go-coding-harness/`](docs/spec/0001-go-coding-harness/README.md) | Feature index, use cases, and RFC, PRD, SRS, SAD, FSD, and ATS |
 | [`docs/adr/`](docs/adr/) | Accepted architecture decisions |
 | [`docs/milestones/`](docs/milestones/README.md) | Delivery milestones and acceptance criteria |
-| [`evals/`](evals/) | Proposed benchmark cases |
+| [`evals/`](evals/) | Benchmark catalog, pinned BUG-04 fixture, and acceptance evidence |
 | [`AGENTS.md`](AGENTS.md) | Repository conventions and pointers to agent configuration |
 
-Runtime packages will live under `internal/` as each capability is implemented. The [SAD](docs/spec/0001-go-coding-harness/sad.md) describes the intended package boundaries. The [ATS](docs/spec/0001-go-coding-harness/ats.md) defines acceptance scenarios and the internal benchmark and developer pilot.
+Runtime packages live under [`internal/`](internal/). The [SAD](docs/spec/0001-go-coding-harness/sad.md) describes the intended package boundaries. The [ATS](docs/spec/0001-go-coding-harness/ats.md) defines acceptance scenarios and the internal benchmark and developer pilot.
 
 ## Run the CLI
 
-Requires Go 1.25 or newer. Build `thras`, then run it from a trusted, disposable workspace with `OPENAI_API_KEY` set:
+Requires Go 1.25 or newer. Run `go install ./cmd/thras` from this checkout and put the Go bin directory on `PATH` (`$(go env GOPATH)/bin` by default). Then, from a trusted disposable workspace with `OPENAI_API_KEY` set:
 
 ```sh
-go build -o thras ./cmd/thras
 thras run --output jsonl 'Review and fix the bug'
 thras chat
 thras resume SESSION_ID
-go test ./...
 ```
+
+Run `go test ./...` from the Thrasymedes checkout to verify the CLI without live credentials.
 
 `run` sends one instruction. `chat` starts a session and sends one turn per non-empty stdin line; EOF exits. `resume SESSION_ID` opens an existing session and waits for a new line before calling the model. Without an ID, `resume` selects the most recently written session in your state directory. Run it from the original workspace with the original `OPENAI_API_KEY`, original model route (omit `--model` to reuse it), and the same `THRAS_PROJECT_CHECK` argv, or leave the variable unset if the check was disabled. Replacing the credential requires a new session: only an opaque fingerprint of the configured key is kept in the private header. Both line commands stop on a failed, cancelled, or approval-blocked turn. They write prompts and the session ID to stderr. With `--output jsonl`, stdout streams task events; `--output json` returns an array of results for `chat` and `resume`, and one result for `run`. If `chat` or `resume` reaches EOF without a non-empty instruction, JSONL prints a `session.idle` status with the real session ID and JSON returns it as the sole array entry. No turn is created and no model is called. Structured setup and log failures are `cli.error` records with a `phase`, separate from task events.
 
