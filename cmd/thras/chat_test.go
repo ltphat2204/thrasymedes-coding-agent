@@ -120,7 +120,7 @@ func TestResumeAfterNonInteractiveRefusalDoesNotDispatchBlockedOrPendingCalls(t 
 	id := events[len(events)-1]["session_id"].(string)
 	followup := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body := readRequest(t, r)
-		assertPairedCalls(t, body, "blocked")
+		assertPairedCalls(t, body)
 		for _, want := range []string{"Request both tools", "approval requires interactive input", "not started; no result recorded", "Only summarize"} {
 			if !strings.Contains(body, want) {
 				t.Errorf("missing %q in history: %s", want, body)
@@ -142,7 +142,10 @@ func TestResumeReportsInterruptedStartAndWaitsForFreshInstruction(t *testing.T) 
 	c := newCLI(t)
 	c.file("file.txt", "original")
 	argv := projectCheckArgv("pass", "process left a marker")
-	server := toolServer(t, "run_project_check", []obj{editCall("edit", "file.txt", "edit was recorded"), requestCheck("interrupted")}, func(obj) {})
+	server := toolServer(t, "run_project_check", []obj{
+		{"type": "reasoning", "id": "rs_interrupted", "encrypted_content": "opaque-interrupted", "summary": []obj{}},
+		editCall("edit", "file.txt", "edit was recorded"), requestCheck("interrupted"),
+	}, func(obj) {})
 	cmd := configuredCheck(c.cmd(server.URL, "run", "--output", "jsonl", "Edit and run check"), argv...)
 	terminal, review, wait := startTTYRun(t, cmd)
 	for range 2 {
@@ -179,8 +182,8 @@ func TestResumeReportsInterruptedStartAndWaitsForFreshInstruction(t *testing.T) 
 	var stderr strings.Builder
 	idle := configuredCheck(c.cmd("", "resume", "--output", "jsonl", id), argv...)
 	idle.Stderr = &stderr
-	if stdout := expectExit(t, idle, 0); len(stdout) != 0 {
-		t.Fatalf("no fresh instruction was supplied: %s", stdout)
+	if got := idleSession(t, "jsonl", expectExit(t, idle, 0)); got != id {
+		t.Fatalf("idle resume returned the wrong session ID: %q", got)
 	}
 	for _, want := range []string{"Unknown tool outcome", "run_project_check", start, "Inspect the workspace", "fresh instruction"} {
 		if !strings.Contains(stderr.String(), want) {
@@ -195,9 +198,14 @@ func TestResumeReportsInterruptedStartAndWaitsForFreshInstruction(t *testing.T) 
 
 	followup := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body := readRequest(t, r)
-		assertPairedCalls(t, body, "edit")
-		if !strings.Contains(body, "unknown tool outcome") || !strings.Contains(body, "Report what was recorded") {
-			t.Errorf("unknown effect indistinguishable from a known result: %s", body)
+		assertPairedCalls(t, body)
+		for _, want := range []string{"Historical tool", "approved edit applied", "unknown tool outcome", "Report what was recorded"} {
+			if !strings.Contains(body, want) {
+				t.Errorf("missing %q in recovered context: %s", want, body)
+			}
+		}
+		if strings.Contains(body, "opaque-interrupted") || strings.Contains(body, `"type":"reasoning"`) {
+			t.Errorf("interrupted group retained protocol metadata: %s", body)
 		}
 		answer(w, "Check outcome unknown.", nil)
 	}))

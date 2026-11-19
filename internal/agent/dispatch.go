@@ -7,10 +7,7 @@ func dispatch(ctx context.Context, broker Broker, approve Approve, call Call, mo
 	parent := modelID
 	var blocked bool
 	if action.Review != "" {
-		requestID, err := emit("approval.requested", parent, struct {
-			Call   Call   `json:"call"`
-			Review string `json:"review"`
-		}{call, action.Review})
+		requestID, err := emit("approval.requested", parent, ApprovalRequest{Call: call, Title: action.Title})
 		if err != nil {
 			return Message{}, false, err
 		}

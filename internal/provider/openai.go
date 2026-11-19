@@ -157,6 +157,9 @@ func (p *OpenAI) Stream(ctx context.Context, history []agent.Message, tools []ag
 		if errors.As(err, &apiErr) {
 			return nil, rejection(apiErr.StatusCode, apiErr.Code, apiErr.Param, apiErr.Message)
 		}
+		if httpResponse != nil && httpResponse.StatusCode >= 400 {
+			return nil, rejection(httpResponse.StatusCode, "", "", "")
+		}
 		return nil, errors.New("OpenAI Responses request or stream failed; check network connectivity and the configured model")
 	}
 	return nil, errors.New("OpenAI stream ended without a completed response; no pending tools were run")
@@ -190,6 +193,9 @@ func (p *OpenAI) items(output []responses.ResponseOutputItemUnion, encryptedByID
 			if p.hasSecret(call.CallID) || p.hasSecret(call.Name) || p.hasSecret(call.Arguments) {
 				return nil, errors.New("OpenAI returned a credential in a tool call; no pending tools were run")
 			}
+			if err := p.checkEscapedArguments(call.Arguments); err != nil {
+				return nil, err
+			}
 			items = append(items, agent.Item{Call: &agent.Call{ID: call.CallID, Name: call.Name, Arguments: call.Arguments}})
 		case "reasoning":
 			encrypted := encryptedByID[item.ID]
@@ -209,6 +215,31 @@ func (p *OpenAI) items(output []responses.ResponseOutputItemUnion, encryptedByID
 		}
 	}
 	return items, nil
+}
+
+// Inspect every decoded string, including object keys and overwritten values.
+// Leave unescaped malformed arguments to the broker after the raw check.
+func (p *OpenAI) checkEscapedArguments(args string) error {
+	if !strings.Contains(args, `\`) {
+		return nil
+	}
+	if !json.Valid([]byte(args)) {
+		return errors.New("OpenAI returned malformed escaped tool arguments; no pending tools were run")
+	}
+	decoder := json.NewDecoder(strings.NewReader(args))
+	decoder.UseNumber()
+	for {
+		token, err := decoder.Token()
+		if err == io.EOF {
+			return nil
+		}
+		if err != nil {
+			return errors.New("OpenAI returned malformed escaped tool arguments; no pending tools were run")
+		}
+		if text, ok := token.(string); ok && p.hasSecret(text) {
+			return errors.New("OpenAI returned a credential in a tool call; no pending tools were run")
+		}
+	}
 }
 
 func (p *OpenAI) project(history []agent.Message) ([]responses.ResponseInputItemUnionParam, error) {

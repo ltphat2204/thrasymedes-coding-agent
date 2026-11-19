@@ -5,7 +5,9 @@ import (
 	"fmt"
 	"io"
 	"strconv"
+	"strings"
 	"time"
+	"unicode"
 
 	"thrasymedes/internal/agent"
 	"thrasymedes/internal/session"
@@ -30,6 +32,13 @@ func (p presentation) emit(event session.Event, data any) error {
 			}
 			event.Data, _ = json.Marshal(public)
 		}
+		if request, ok := data.(agent.ApprovalRequest); ok {
+			event.Data, _ = json.Marshal(struct {
+				CallID string `json:"call_id"`
+				Tool   string `json:"tool"`
+				Title  string `json:"title"`
+			}{request.Call.ID, request.Call.Name, request.Title})
+		}
 		return json.NewEncoder(p.stdout).Encode(event)
 	case "text":
 		switch event.Type {
@@ -38,7 +47,7 @@ func (p presentation) emit(event session.Event, data any) error {
 			if err := json.Unmarshal(event.Data, &delta); err != nil {
 				return err
 			}
-			_, err := fmt.Fprint(p.stdout, delta.Text)
+			_, err := fmt.Fprint(p.stdout, terminalText(delta.Text))
 			return err
 		case "tool.started":
 			_, err := fmt.Fprintf(p.stdout, "\n[tool %q started]\n", data.(agent.Call).Name)
@@ -57,6 +66,21 @@ func (p presentation) emit(event session.Event, data any) error {
 		}
 	}
 	return nil
+}
+
+// Render untrusted model text without letting it reposition the cursor or
+// change terminal state, even when an escape sequence spans multiple deltas.
+func terminalText(text string) string {
+	var safe strings.Builder
+	for _, r := range text {
+		if r != '\n' && (unicode.IsControl(r) || unicode.Is(unicode.Bidi_Control, r)) {
+			quoted := strconv.QuoteRuneToASCII(r)
+			safe.WriteString(quoted[1 : len(quoted)-1])
+		} else {
+			safe.WriteRune(r)
+		}
+	}
+	return safe.String()
 }
 
 func (p presentation) projectCheck(result agent.ToolResult) error {
@@ -81,6 +105,17 @@ func (p presentation) projectCheck(result agent.ToolResult) error {
 	}
 	_, err := fmt.Fprint(p.stdout, text)
 	return err
+}
+
+func (p presentation) idle(sessionID string) error {
+	if p.format == "text" {
+		return nil // The interactive session line is already on stderr.
+	}
+	return json.NewEncoder(p.stdout).Encode(struct {
+		Type      string `json:"type"`
+		Status    string `json:"status"`
+		SessionID string `json:"session_id"`
+	}{"session.idle", "idle", sessionID})
 }
 
 func (p presentation) finish(event *session.Event, outcome agent.Outcome) error {

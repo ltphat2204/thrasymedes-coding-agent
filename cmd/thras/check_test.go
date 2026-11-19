@@ -34,6 +34,17 @@ func TestProjectCheckProcess(t *testing.T) {
 	case "verbose":
 		_, _ = os.Stdout.WriteString("check output\n\x1b[31m" + testKey + "\n" + strings.Repeat("x", 1<<20) + "must be dropped")
 		os.Exit(0)
+	case "launcher_exits":
+		launcher, err := os.OpenFile("launcher.lock", os.O_CREATE|os.O_RDWR, 0600)
+		if err != nil || syscall.Flock(int(launcher.Fd()), syscall.LOCK_EX) != nil {
+			os.Exit(96)
+		}
+		cmd := exec.Command(os.Args[0], projectCheckArgv("child")[1:]...)
+		cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
+		if err := cmd.Start(); err != nil {
+			os.Exit(95)
+		}
+		os.Exit(0) // The ordinary same-group child still holds the output pipe.
 	case "hold":
 		if err := os.WriteFile("check.marker", []byte("effect before cancellation"), 0600); err != nil {
 			os.Exit(93)
@@ -127,9 +138,14 @@ func TestRunShowsAndRecordsTheApprovedCheck(t *testing.T) {
 		case "tool.completed":
 			assertResult(event["data"].(obj)["result"].(obj))
 		case "approval.requested":
-			review := event["data"].(obj)["review"].(string)
-			if strings.Contains(review, "not OS-sandboxed") || strings.Contains(review, approvalPrompt) {
-				t.Fatal("terminal warning or prompt was included in structured stdout")
+			data := event["data"].(obj)
+			if data["title"] != "Run project check" || data["tool"] != "run_project_check" || data["call_id"] != "check" ||
+				len(data) != 3 || history[0]["data"].(obj)["review"] != nil {
+				t.Fatalf("approval event did not contain metadata only: %v", data)
+			}
+		case "approval.decided":
+			if event["parent"] != history[0]["id"] {
+				t.Fatalf("decision did not reference the approval request: %v", event)
 			}
 		}
 	}
@@ -308,6 +324,32 @@ func TestRunInterruptStopsCheckGroupWithoutUndoingEffectsOrDispatchingLaterCalls
 	c.assertCheckChildStopped()
 }
 
+func TestRunCancelsCheckGroupWhileDrainingAfterLauncherExit(t *testing.T) {
+	c := newCLI(t)
+	server := toolServer(t, "run_project_check", []obj{requestCheck("check")}, nil)
+	cmd := configuredCheck(c.cmd(server.URL, "run", "--output", "jsonl", "Run check"), projectCheckArgv("launcher_exits")...)
+	terminal, review, wait := startTTYRun(t, cmd)
+	review()
+	if _, err := terminal.WriteString("yes\n"); err != nil {
+		t.Fatal(err)
+	}
+	c.waitForCheckChild()
+	c.waitForUnlocked("launcher.lock")
+	// Give Cmd.Wait time to observe the launcher exit, but interrupt within
+	// the one-second output-drain window while the worker still holds the pipe.
+	time.Sleep(100 * time.Millisecond)
+	if err := cmd.Process.Signal(os.Interrupt); err != nil {
+		t.Fatal(err)
+	}
+	history := toolHistory(t, c, wait(130), "stopped", "approval.requested", "approval.decided", "tool.started", "tool.completed")
+	result := history[3]["data"].(obj)["result"].(obj)
+	check := result["check"].(obj)
+	if check["status"] != "cancelled" || check["exit_code"] != float64(0) {
+		t.Errorf("expected cancellation during drain with launcher already exited: %v", result)
+	}
+	c.waitForUnlocked("child.lock")
+}
+
 func TestRunTimesOutCheckGroupAndReturnsTheOutcomeToTheModel(t *testing.T) {
 	c := newCLI(t)
 	server := toolServer(t, "run_project_check", []obj{requestCheck("check")}, func(results obj) {
@@ -348,7 +390,12 @@ func (c cliFixture) waitForCheckChild() {
 func (c cliFixture) assertCheckChildStopped() {
 	c.t.Helper()
 	c.content("check.marker", "effect before cancellation")
-	lock, err := os.OpenFile(filepath.Join(c.workspace, "child.lock"), os.O_RDWR, 0)
+	c.waitForUnlocked("child.lock")
+}
+
+func (c cliFixture) waitForUnlocked(name string) {
+	c.t.Helper()
+	lock, err := os.OpenFile(filepath.Join(c.workspace, name), os.O_RDWR, 0)
 	if err != nil {
 		c.t.Fatal(err)
 	}
@@ -360,5 +407,5 @@ func (c cliFixture) assertCheckChildStopped() {
 			c.t.Fatal(err)
 		}
 	}
-	c.t.Fatal("the check's child survived (it still holds its lock)")
+	c.t.Fatalf("check process still holds %s", name)
 }

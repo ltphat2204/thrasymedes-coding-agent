@@ -116,12 +116,14 @@ func (l *Log) History() ([]agent.Message, []Unknown, error) {
 			messages = append(messages, r.message)
 			continue
 		}
-		keepPair := func(a *attempt) bool {
-			return a != nil && a.result != nil && counts[a.call.ID] == 1
-		}
+		// Tool calls, outputs and opaque reasoning form one continuation
+		// group. If any pair is missing or ambiguous, none can be replayed.
 		intact := true
 		for _, a := range r.calls {
-			intact = intact && keepPair(a)
+			if a == nil || a.result == nil || counts[a.call.ID] != 1 {
+				intact = false
+				break
+			}
 		}
 		var results []agent.Message
 		var notes []agent.Item
@@ -136,7 +138,7 @@ func (l *Log) History() ([]agent.Message, []Unknown, error) {
 				continue
 			}
 			a := r.calls[item.Call.ID]
-			if keepPair(a) {
+			if intact {
 				msg.Items = append(msg.Items, item)
 				results = append(results, agent.Message{Role: "tool", CallID: a.call.ID, Result: a.result})
 				continue

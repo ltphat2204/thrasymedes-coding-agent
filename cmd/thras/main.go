@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
 	"flag"
 	"fmt"
 	"io"
@@ -126,7 +127,8 @@ func run(ctx context.Context, command string, args []string, stdout, stderr io.W
 	}
 	st := identity.Sys().(*syscall.Stat_t)
 	header := session.Header{Workspace: workspace, Device: uint64(st.Dev), Inode: uint64(st.Ino),
-		Provider: "openai", Model: *model, CheckDigest: tools.CheckDigest()}
+		Provider: "openai", Model: *model, CheckDigest: tools.CheckDigest(),
+		CredentialFingerprint: fmt.Sprintf("%x", sha256.Sum256([]byte("thras/openai/credential/v1\x00"+key)))}
 	var log *session.Log
 	if command == "resume" {
 		log, err = session.Open(sessionID, identity)
@@ -141,6 +143,9 @@ func run(ctx context.Context, command string, args []string, stdout, stderr io.W
 		saved := log.Header
 		if header.Workspace != saved.Workspace || header.Device != saved.Device || header.Inode != saved.Inode {
 			return failSetup("session workspace differs; resume from the original workspace directory")
+		}
+		if saved.CredentialFingerprint != header.CredentialFingerprint {
+			return failSetup("session OpenAI credential differs or is unbound; use the original credential or start a new session")
 		}
 		explicitModel := false
 		flags.Visit(func(f *flag.Flag) { explicitModel = explicitModel || f.Name == "model" })
@@ -166,7 +171,13 @@ func run(ctx context.Context, command string, args []string, stdout, stderr io.W
 	if command == "run" {
 		return turn(nil, prompt)
 	}
-	return conversation(ctx, log, os.Stdin, stderr, failSetup, turn)
+	return conversation(ctx, log, os.Stdin, stderr, failSetup, func() int {
+		if err := output.idle(log.ID); err != nil {
+			fmt.Fprintln(stderr, "could not write CLI output")
+			return 1
+		}
+		return 0
+	}, turn)
 }
 
 func runTurn(ctx context.Context, log *session.Log, output presentation, model agent.Provider, tools agent.Broker,

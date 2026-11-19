@@ -43,12 +43,13 @@ type Event struct {
 }
 
 type Header struct {
-	Workspace   string `json:"workspace"`
-	Device      uint64 `json:"device"`
-	Inode       uint64 `json:"inode"`
-	Provider    string `json:"provider"`
-	Model       string `json:"model"`
-	CheckDigest string `json:"project_check_digest,omitempty"`
+	Workspace             string `json:"workspace"`
+	Device                uint64 `json:"device"`
+	Inode                 uint64 `json:"inode"`
+	Provider              string `json:"provider"`
+	Model                 string `json:"model"`
+	CheckDigest           string `json:"project_check_digest,omitempty"`
+	CredentialFingerprint string `json:"credential_fingerprint"`
 }
 
 type Log struct {

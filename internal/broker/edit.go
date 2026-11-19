@@ -72,7 +72,7 @@ func (b *Workspace) prepareEdit(args string) (agent.Action, agent.ToolResult) {
 	if len(review) > reviewLimit {
 		return fail("edit review exceeds the display limit; no change applied")
 	}
-	return agent.Action{Review: review, Run: func(ctx context.Context, start func() error) (agent.ToolResult, error) {
+	return agent.Action{Title: "Edit file", Review: review, Run: func(ctx context.Context, start func() error) (agent.ToolResult, error) {
 		return b.applyEdit(ctx, proposal, start)
 	}}, agent.ToolResult{}
 }

@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
 	"os/exec"
 	"path/filepath"
 	"strconv"
@@ -84,6 +83,7 @@ func (b *Workspace) prepareCheck(args string) (agent.Action, agent.ToolResult) {
 		return agent.Action{}, agent.ToolResult{Error: "no developer project check configured"}
 	}
 	return agent.Action{
+		Title:   "Run project check",
 		Review:  b.check.review,
 		Warning: "This runs with the developer's privileges and is not OS-sandboxed. Approve only in a trusted disposable workspace.",
 		Run:     b.runCheck,
@@ -107,32 +107,46 @@ func (b *Workspace) runCheck(turn context.Context, start func() error) (agent.To
 
 	ctx, cancel := context.WithTimeout(turn, checkTime)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, b.check.argv[0], b.check.argv[1:]...)
+	cmd := exec.Command(b.check.argv[0], b.check.argv[1:]...)
 	cmd.Dir = b.workspace.Name()
 	cmd.Env = []string{} // non-nil: inherit nothing (including PWD and provider credentials)
 	// The child reads /dev/null and has its own session/process group. Never
 	// signal the CLI's group or rely on WaitDelay for group cancellation.
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
-	var interrupted, signalErr error // written only by Cmd.Cancel; Wait joins the watcher
-	cmd.Cancel = func() error {
-		err := syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
-		if err == syscall.ESRCH {
-			return os.ErrProcessDone
-		}
-		interrupted, signalErr = ctx.Err(), err
-		return err
-	}
 	cmd.WaitDelay = checkDrainTime
 	var captured checkOutput
 	cmd.Stdout, cmd.Stderr = &captured, &captured
 
+	if ctx.Err() != nil {
+		return agent.ToolResult{Error: "turn stopped before project check started"}, nil
+	}
 	if err := cmd.Start(); err != nil {
-		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
-			return agent.ToolResult{Error: "turn stopped before project check started"}, nil
-		}
 		return agent.ToolResult{Check: &agent.CheckResult{Status: "start_failed"}, Error: "could not start the configured project check; verify the executable and workspace"}, nil
 	}
+	// CommandContext stops watching when the launcher exits, before Wait
+	// drains pipes that an ordinary same-group worker may still hold open.
+	drained, watcherDone := make(chan struct{}), make(chan struct{})
+	var interrupted, signalErr error
+	go func() {
+		defer close(watcherDone)
+		select {
+		case <-drained:
+			return
+		case <-ctx.Done():
+		}
+		select {
+		case <-drained:
+			return
+		default:
+		}
+		interrupted = ctx.Err()
+		if err := syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL); err != syscall.ESRCH {
+			signalErr = err
+		}
+	}()
 	err := cmd.Wait()
+	close(drained)
+	<-watcherDone
 	observed := &agent.CheckResult{Status: "passed"}
 	if state := cmd.ProcessState; state != nil {
 		if code := state.ExitCode(); code >= 0 {

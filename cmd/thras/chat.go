@@ -13,7 +13,7 @@ import (
 	"thrasymedes/internal/session"
 )
 
-func conversation(ctx context.Context, log *session.Log, input *os.File, stderr io.Writer, fail func(string) int,
+func conversation(ctx context.Context, log *session.Log, input *os.File, stderr io.Writer, fail func(string) int, idle func() int,
 	turn func([]agent.Message, string) int) int {
 	history, unknown, err := log.History()
 	if err != nil {
@@ -39,6 +39,7 @@ func conversation(ctx context.Context, log *session.Log, input *os.File, stderr 
 	reader := bufio.NewScanner(input)
 	reader.Buffer(make([]byte, maxPrompt+2), maxPrompt+2)
 	_, tty := unix.IoctlGetTermios(int(input.Fd()), getTerminalMode)
+	hadTurn := false
 	for {
 		if tty == nil {
 			if _, err := fmt.Fprint(stderr, "thras> "); err != nil {
@@ -62,7 +63,10 @@ func conversation(ctx context.Context, log *session.Log, input *os.File, stderr 
 			if reader.Err() != nil {
 				return fail("could not read instruction; each line must be at most 32768 bytes")
 			}
-			return 0 // No fresh input means no provider call, even after an interruption.
+			if !hadTurn {
+				return idle()
+			}
+			return 0
 		}
 		line := reader.Text()
 		if len(line) > maxPrompt {
@@ -71,6 +75,7 @@ func conversation(ctx context.Context, log *session.Log, input *os.File, stderr 
 		if strings.TrimSpace(line) == "" {
 			continue
 		}
+		hadTurn = true
 		if code := turn(history, line); code != 0 {
 			// In particular, a cancelled or timed-out terminal approval can
 			// leave a reader behind. Do not read or approve another turn.
