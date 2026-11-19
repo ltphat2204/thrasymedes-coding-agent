@@ -266,7 +266,7 @@ func (p *OpenAI) items(output []responses.ResponseOutputItemUnion, encryptedByID
 			}
 		case "function_call":
 			call := item.AsFunctionCall()
-			if call.CallID == "" || call.Name == "" || (call.Status != "" && call.Status != "completed") {
+			if !customName.MatchString(call.CallID) || !customName.MatchString(call.Name) || (call.Status != "" && call.Status != "completed") {
 				return nil, errors.New("OpenAI returned an incomplete function call")
 			}
 			if p.plan {
