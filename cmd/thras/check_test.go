@@ -334,7 +334,8 @@ func TestRunCancelsCheckGroupWhileDrainingAfterLauncherExit(t *testing.T) {
 		t.Fatal(err)
 	}
 	c.waitForCheckChild()
-	c.waitForUnlocked("launcher.lock")
+	// The race runtime can delay the launcher's exit by one second.
+	c.waitForUnlocked("launcher.lock", 3*time.Second)
 	// Give Cmd.Wait time to observe the launcher exit, but interrupt within
 	// the one-second output-drain window while the worker still holds the pipe.
 	time.Sleep(100 * time.Millisecond)
@@ -347,7 +348,7 @@ func TestRunCancelsCheckGroupWhileDrainingAfterLauncherExit(t *testing.T) {
 	if check["status"] != "cancelled" || check["exit_code"] != float64(0) {
 		t.Errorf("expected cancellation during drain with launcher already exited: %v", result)
 	}
-	c.waitForUnlocked("child.lock")
+	c.waitForUnlocked("child.lock", time.Second)
 }
 
 func TestRunTimesOutCheckGroupAndReturnsTheOutcomeToTheModel(t *testing.T) {
@@ -390,17 +391,17 @@ func (c cliFixture) waitForCheckChild() {
 func (c cliFixture) assertCheckChildStopped() {
 	c.t.Helper()
 	c.content("check.marker", "effect before cancellation")
-	c.waitForUnlocked("child.lock")
+	c.waitForUnlocked("child.lock", time.Second)
 }
 
-func (c cliFixture) waitForUnlocked(name string) {
+func (c cliFixture) waitForUnlocked(name string, timeout time.Duration) {
 	c.t.Helper()
 	lock, err := os.OpenFile(filepath.Join(c.workspace, name), os.O_RDWR, 0)
 	if err != nil {
 		c.t.Fatal(err)
 	}
 	defer lock.Close()
-	for deadline := time.Now().Add(time.Second); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
+	for deadline := time.Now().Add(timeout); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
 		if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err == nil {
 			return
 		} else if !errors.Is(err, syscall.EWOULDBLOCK) {
