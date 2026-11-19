@@ -10,6 +10,7 @@ import (
 	"mime"
 	"net/http"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/openai/openai-go/v3/packages/ssestream"
 
@@ -231,7 +232,9 @@ func (p *CustomChat) consume(ctx context.Context, stream ssestream.Decoder, resu
 			return result, nil
 		}
 		var chunk chatChunk
-		if json.Unmarshal(data, &chunk) != nil {
+		// encoding/json replaces malformed UTF-8 instead of rejecting it. A
+		// repaired event must not make an otherwise valid call batch runnable.
+		if !utf8.Valid(data) || json.Unmarshal(data, &chunk) != nil {
 			return result, invalidChatStream
 		}
 		if chunk.Usage != nil {

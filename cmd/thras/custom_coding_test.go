@@ -156,7 +156,7 @@ func TestCustomCodingFixture(t *testing.T) {
 	c.file(pageSource, string(before))
 	marker := filepath.Join(c.home, "check-runs")
 	cmd := configuredCheck(customCommand(c, server.URL, "run", "--model", "custom-a", "--output", "jsonl", prompt),
-		"/bin/sh", "-c", `printf 'ran\n' >> "$1"; [ "$(/bin/sh ./page-start.sh 2 4)" = 4 ]`, "check", marker)
+		"/bin/sh", "-c", `printf 'ran\n' >> "$1"; [ -z "${LAB_A_KEY+x}${OPENAI_API_KEY+x}" ] && [ "$(/bin/sh ./page-start.sh 2 4)" = 4 ]`, "check", marker)
 	start := time.Now()
 	terminal, review, wait := startTTYCommand(t, cmd)
 	for i, title := range []string{`Edit "page-start.sh"`, "Run project check"} {
