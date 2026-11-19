@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 )
 
 func TestChatGPTDoesNotDispatchCallsWithPartialArguments(t *testing.T) {
@@ -115,6 +116,83 @@ func TestChatGPTContinuesOnTheSameRouteAfterBrokeredEditAndCheck(t *testing.T) {
 		t.Fatalf("coding turn did not complete on the pinned route: %v", final)
 	}
 	c.content("check.marker", "checked by configured process")
+}
+
+func TestChatGPTDeniedApprovalsYieldResultsWithoutEffects(t *testing.T) {
+	c := newCLI(t)
+	c.file("note.txt", "before")
+	var rounds atomic.Int32
+	server := planServer(t, "", func(w http.ResponseWriter, r *http.Request) {
+		body := planCodingRequest(t, r)
+		if rounds.Add(1) == 1 {
+			complete(w, []obj{planTool(editCall("deny-edit", "note.txt", "after")), planTool(requestCheck("deny-check"))}, nil)
+			return
+		}
+		encoded, _ := json.Marshal(body)
+		results := toolResults(t, string(encoded))
+		for _, id := range []string{"deny-edit", "deny-check"} {
+			if result, ok := results[id].(obj); !ok || result["error"] != "action denied" {
+				t.Errorf("missing denial result for %s: %v", id, results)
+			}
+		}
+		answer(w, "Neither action was taken.", nil)
+	})
+	signInCodingFixture(t, c, server.URL)
+	cmd := configuredCheck(c.chatGPT(server.URL, "", testKey, "run", "--provider", "chatgpt", "--model", "scripted-coding", "--output", "jsonl", "Update note.txt and check it"), projectCheckArgv("pass", "must not run")...)
+	terminal, review, wait := startTTYRun(t, cmd)
+	for range 2 {
+		review()
+		if _, err := terminal.WriteString("no\n"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	toolHistory(t, c, wait(0), "completed", "approval.requested", "approval.decided", "tool.completed", "approval.requested", "approval.decided", "tool.completed")
+	c.content("note.txt", "before")
+	if _, err := os.Stat(filepath.Join(c.workspace, "check.marker")); !os.IsNotExist(err) || rounds.Load() != 2 {
+		t.Fatalf("denied check ran or the route repeated: %v, %d", err, rounds.Load())
+	}
+}
+
+func TestChatGPTInterruptDoesNotReplayEarlierTool(t *testing.T) {
+	c := newCLI(t)
+	c.file("note.txt", "before")
+	var rounds atomic.Int32
+	continuing := make(chan struct{})
+	call := planTool(editCall("edit", "note.txt", "after"))
+	server := planServer(t, "", func(w http.ResponseWriter, r *http.Request) {
+		planCodingRequest(t, r)
+		switch rounds.Add(1) {
+		case 1:
+			complete(w, []obj{call}, nil)
+		case 2:
+			sse(w, "response.output_item.done", obj{"item": planTool(editCall("edit", "note.txt", "replayed"))})
+			close(continuing)
+			<-r.Context().Done()
+		default:
+			t.Error("interrupted turn made another inference request")
+			w.WriteHeader(http.StatusBadRequest)
+		}
+	})
+	signInCodingFixture(t, c, server.URL)
+	cmd := c.chatGPT(server.URL, "", testKey, "run", "--provider", "chatgpt", "--model", "scripted-coding", "--output", "jsonl", "Update note.txt")
+	terminal, review, wait := startTTYRun(t, cmd)
+	review()
+	if _, err := terminal.WriteString("yes\n"); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-continuing:
+	case <-time.After(5 * time.Second):
+		t.Fatal("continuation did not reach the scripted server")
+	}
+	if err := cmd.Process.Signal(os.Interrupt); err != nil {
+		t.Fatal(err)
+	}
+	toolHistory(t, c, wait(130), "stopped", "approval.requested", "approval.decided", "tool.started", "tool.completed")
+	c.content("note.txt", "after")
+	if rounds.Load() != 2 {
+		t.Fatalf("expected exactly the original request and continuation, got %d", rounds.Load())
+	}
 }
 
 func assertPlanToolResult(t *testing.T, call, result, want obj) obj {
