@@ -111,21 +111,30 @@ func TestChatGPTPlanTextReportsUsageWithoutInferringQuota(t *testing.T) {
 }
 
 func TestChatGPTPlanRateLimitHonorsRetryAfterWithoutRetrying(t *testing.T) {
-	c := newCLI(t)
-	var requests atomic.Int32
-	server := planServer(t, "", func(w http.ResponseWriter, r *http.Request) {
-		requests.Add(1)
-		planCodingRequest(t, r)
-		w.Header().Set("Retry-After", "1")
-		w.WriteHeader(http.StatusTooManyRequests)
-		_ = json.NewEncoder(w).Encode(obj{"error": obj{"code": "rate_limit_exceeded"}})
-	})
-	signInCodingFixture(t, c, server.URL)
-	cmd := c.chatGPT(server.URL, "", testKey, "run", "--provider", "chatgpt", "--model", "scripted-coding", "--output", "jsonl", "Question")
-	start := time.Now()
-	out := expectExit(t, cmd, 1)
-	if elapsed := time.Since(start); elapsed < time.Second || requests.Load() != 1 {
-		t.Fatalf("rate limit was not cooled down without retrying: %s, requests=%d, elapsed=%s", out, requests.Load(), elapsed)
+	for _, tc := range []struct {
+		name, retryAfter string
+		wait             time.Duration
+	}{{"short", "1", time.Second}, {"bounded", "3600", 5 * time.Second}} {
+		t.Run(tc.name, func(t *testing.T) {
+			c := newCLI(t)
+			var requests atomic.Int32
+			server := planServer(t, "", func(w http.ResponseWriter, r *http.Request) {
+				requests.Add(1)
+				planCodingRequest(t, r)
+				w.Header().Set("Retry-After", tc.retryAfter)
+				w.WriteHeader(http.StatusTooManyRequests)
+				_ = json.NewEncoder(w).Encode(obj{"error": obj{"code": "rate_limit_exceeded"}})
+			})
+			signInCodingFixture(t, c, server.URL)
+			cmd := c.chatGPT(server.URL, "", testKey, "run", "--provider", "chatgpt", "--model", "scripted-coding", "--output", "jsonl", "Question")
+			start := time.Now()
+			// The subprocess has a 15s deadline, so an unbounded wait would
+			// kill it instead of returning an explicit provider failure.
+			out := expectExit(t, cmd, 1)
+			if elapsed := time.Since(start); elapsed < tc.wait || requests.Load() != 1 {
+				t.Fatalf("rate limit was not cooled down without retrying: %s, requests=%d, elapsed=%s", out, requests.Load(), elapsed)
+			}
+		})
 	}
 }
 
