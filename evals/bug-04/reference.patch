@@ -1,0 +1,10 @@
+diff --git a/pagination.cjs b/pagination.cjs
+--- a/pagination.cjs
++++ b/pagination.cjs
+@@ -3,5 +3,4 @@
+ function paginate(items, page, pageSize) {
+-  const offset = (page - 1) * pageSize;
+-  const start = Math.max(0, offset - 1);
++  const start = (page - 1) * pageSize;
+   return items.slice(start, start + pageSize);
+ }
