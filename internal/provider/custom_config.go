@@ -156,6 +156,44 @@ func customBaseURL(raw string) (string, error) {
 	return u.String(), nil
 }
 
+// ResolveRoute returns found even on an invalid configured selection, so an
+// explicit route never falls through to an unrelated provider.
+func (c *CustomConfig) ResolveRoute(alias string, explicit bool) (route CustomRoute, found bool, err error) {
+	if !explicit {
+		alias = c.Model.DefaultRoute
+		if alias == "" {
+			return CustomRoute{}, false, nil
+		}
+	}
+	r, ok := c.Routes[alias]
+	if !ok {
+		if !explicit {
+			return CustomRoute{}, true, errors.New("configured default model route does not exist")
+		}
+		return CustomRoute{}, false, nil
+	}
+	if !customName.MatchString(alias) || r.Disabled {
+		return CustomRoute{}, true, errors.New("configured model route is invalid or disabled")
+	}
+	if r.RoundRobin != nil {
+		return CustomRoute{}, true, errors.New("custom route pools are not available; select a single configured route")
+	}
+	route, err = c.resolveAccount(r.Account)
+	if err != nil {
+		return CustomRoute{}, true, err
+	}
+	route, err = route.withModel(r.Model)
+	return route, true, err
+}
+
+func (r CustomRoute) withModel(model string) (CustomRoute, error) {
+	if !customModel.MatchString(model) || textsafe.ContainsSecret(model, r.credential) {
+		return CustomRoute{}, errors.New("custom route requires a valid model ID in user configuration")
+	}
+	r.Model = model
+	return r, nil
+}
+
 func (c *CustomConfig) catalogRoute(endpoint string) (CustomRoute, error) {
 	var account string
 	for name, entry := range c.Accounts {
