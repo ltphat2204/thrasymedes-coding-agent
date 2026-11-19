@@ -24,6 +24,11 @@ func resolveCustomRoute(cfg Config, workspace string) (resolvedRoute, bool, erro
 	if err != nil || !found {
 		return resolvedRoute{}, found, err
 	}
+	if selection.PlanModel != "" {
+		cfg.Model, cfg.ExplicitModel = selection.PlanModel, true
+		route, err := resolveChatGPT(cfg, workspace)
+		return route, true, err
+	}
 	if selection.PoolAlias != "" {
 		return resolvedRoute{pool: selection}, true, nil
 	}

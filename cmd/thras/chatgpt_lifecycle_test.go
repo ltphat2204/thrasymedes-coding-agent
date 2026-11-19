@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -31,6 +32,53 @@ func startPinnedPlan(t *testing.T, c cliFixture, server string) string {
 
 func planReply(w http.ResponseWriter) {
 	complete(w, []obj{{"type": "message", "role": "assistant", "content": []obj{{"type": "output_text", "text": "Pinned plan reply"}}}}, nil)
+}
+
+func TestNamedChatGPTDefaultRouteUsesTheFixedPlanEndpointAndPinsModel(t *testing.T) {
+	c := newCLI(t)
+	var requests atomic.Int32
+	server := planServer(t, "", func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v1/responses" || r.Header.Get("Authorization") != "Bearer "+planAccess {
+			t.Error("named route did not use the active plan at the fixed origin")
+		}
+		var body obj
+		if json.NewDecoder(r.Body).Decode(&body) != nil || body["model"] != "pinned-plan-model" {
+			t.Error("named route did not use the configured model")
+		}
+		requests.Add(1)
+		planReply(w)
+	})
+	loginPlan(t, c, server.URL)
+	config := `schema: thras.config/v1
+model: {default_route: primary}
+providers:
+  openai-main: {kind: openai-responses, base_url: 'https://api.openai.com/v1'}
+accounts:
+  chatgpt: {endpoint: openai-main, credential: 'chatgpt-plan:active'}
+routes:
+  primary: {account: chatgpt, model: pinned-plan-model}
+`
+	writeConfig := func(data string) {
+		path := filepath.Join(c.home, ".config", "thras")
+		if err := os.MkdirAll(path, 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(path, "config.yaml"), []byte(data), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeConfig(config)
+	out := expectExit(t, c.chatGPT(server.URL, "", testKey, "run", "--output", "jsonl", "start"), 0)
+	id := finishedSession(t, out, "Pinned plan reply")
+	writeConfig(strings.Replace(config, "https://api.openai.com/v1", server.URL, 1))
+	if out, err := c.chatGPT(server.URL, "", testKey, "run", "--model", "primary", "start").CombinedOutput(); err == nil || requests.Load() != 1 {
+		t.Fatalf("untrusted plan endpoint accepted or caused fallback: %v\n%s", err, out)
+	}
+	cmd := c.chatGPT(server.URL, "", testKey, "resume", id)
+	cmd.Stdin = strings.NewReader("continue\n")
+	if out, err := cmd.CombinedOutput(); err != nil || requests.Load() != 2 {
+		t.Fatalf("resume did not keep the stored plan route: %v\n%s", err, out)
+	}
 }
 
 func TestChatGPTResumeInfersSavedRouteWithoutConsultingCatalog(t *testing.T) {

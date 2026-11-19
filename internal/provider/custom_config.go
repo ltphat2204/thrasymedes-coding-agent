@@ -237,6 +237,7 @@ func customBaseURL(raw string) (string, error) {
 type CustomSelection struct {
 	Route     CustomRoute
 	PoolAlias string
+	PlanModel string
 	poolSlots []CustomRoute
 }
 
@@ -262,6 +263,15 @@ func (c *CustomConfig) ResolveRoute(alias string, explicit bool) (selection Cust
 	if r.RoundRobin != nil || r.Authorized {
 		slots, err := c.poolRoutes(r)
 		return CustomSelection{PoolAlias: alias, poolSlots: slots}, true, err
+	}
+	account := c.Accounts[r.Account]
+	if strings.HasPrefix(account.Credential, "chatgpt-plan:") {
+		endpoint := c.Providers[account.Endpoint]
+		if !customName.MatchString(r.Account) || account.Disabled || !customName.MatchString(account.Endpoint) || endpoint.Disabled ||
+			account.Credential != "chatgpt-plan:active" || endpoint.Kind != "openai-responses" || endpoint.BaseURL != ChatGPTEndpoint || !customModel.MatchString(r.Model) {
+			return CustomSelection{}, true, errors.New("named ChatGPT route requires the active plan, fixed OpenAI Responses endpoint, and a valid model ID")
+		}
+		return CustomSelection{PlanModel: r.Model}, true, nil
 	}
 	route, err := c.resolveAccount(r.Account)
 	if err != nil {
