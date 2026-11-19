@@ -136,12 +136,11 @@ func (p *OpenAI) Stream(ctx context.Context, request agent.ModelRequest, emit fu
 				encryptedByID[item.ID] = item.EncryptedContent
 			}
 		case "response.completed", "response.incomplete", "response.failed":
-			result := &agent.ModelResponse{Message: agent.Message{Role: "assistant"}, StopReason: "error", Usage: usage(event.Response.Usage)}
-			if httpResponse != nil {
-				result.RequestID = p.requestID(httpResponse)
-			}
+			result := p.diagnostic(httpResponse, usage(event.Response.Usage))
 			if event.Type == "response.failed" {
-				return result, p.rejection(0, string(event.Response.Error.Code), "", event.Response.Error.Message)
+				code := string(event.Response.Error.Code)
+				result.ErrorCode = p.safePlanErrorCode(code)
+				return result, p.rejection(0, code, "", event.Response.Error.Message)
 			}
 			if event.Type == "response.incomplete" {
 				result.StopReason = "incomplete"
@@ -176,16 +175,24 @@ func (p *OpenAI) Stream(ctx context.Context, request agent.ModelRequest, emit fu
 			}
 			return result, push("", true)
 		case "error":
-			return nil, p.rejection(0, event.Code, event.Param, event.Message)
+			var diagnostic *agent.ModelResponse
+			if p.plan {
+				diagnostic = p.diagnostic(httpResponse, usage(event.Response.Usage))
+				diagnostic.ErrorCode = p.safePlanErrorCode(event.Code)
+			}
+			return diagnostic, p.rejection(0, event.Code, event.Param, event.Message)
 		}
 	}
 	if err := stream.Err(); err != nil {
 		var diagnostic *agent.ModelResponse
 		if p.plan && httpResponse != nil && httpResponse.StatusCode >= 400 {
-			diagnostic = &agent.ModelResponse{Message: agent.Message{Role: "assistant"}, StopReason: "error", RequestID: p.requestID(httpResponse)}
+			diagnostic = p.diagnostic(httpResponse, nil)
 		}
 		var apiErr *openai.Error
 		if errors.As(err, &apiErr) {
+			if diagnostic != nil {
+				diagnostic.ErrorCode = p.safePlanErrorCode(apiErr.Code)
+			}
 			return diagnostic, p.rejection(apiErr.StatusCode, apiErr.Code, apiErr.Param, apiErr.Message)
 		}
 		if httpResponse != nil && httpResponse.StatusCode >= 400 {
@@ -194,6 +201,34 @@ func (p *OpenAI) Stream(ctx context.Context, request agent.ModelRequest, emit fu
 		return nil, errors.New("OpenAI Responses request or stream failed; check network connectivity and the configured model")
 	}
 	return nil, errors.New("OpenAI stream ended without a completed response; no pending tools were run")
+}
+
+func (p *OpenAI) diagnostic(response *http.Response, reportedUsage *agent.Usage) *agent.ModelResponse {
+	result := &agent.ModelResponse{Message: agent.Message{Role: "assistant"}, StopReason: "error", Usage: reportedUsage}
+	if response != nil {
+		result.RequestID = p.requestID(response)
+	}
+	if p.plan {
+		// Token usage describes this response, not the account or app quota.
+		result.Quota = "unknown"
+	}
+	return result
+}
+
+func (p *OpenAI) safePlanErrorCode(code string) string {
+	if !p.plan || p.hasSecret(code) {
+		return ""
+	}
+	switch code {
+	case "subscription_sharing_user_not_eligible", "subscription_sharing_usage_limit_exceeded",
+		"subscription_sharing_usage_unavailable", "subscription_sharing_user_unavailable",
+		"subscription_sharing_unsupported_capability", "subscription_sharing_route_not_supported",
+		"subscription_sharing_invalid_user", "chatpass_v2_scope_not_authorized",
+		"chatpass_v2_invalid_authorization_context", "invalid_api_key", "rate_limit_exceeded", "insufficient_quota":
+		return code
+	default:
+		return ""
+	}
 }
 
 func (p *OpenAI) requestID(response *http.Response) string {

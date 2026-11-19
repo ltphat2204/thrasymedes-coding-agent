@@ -38,6 +38,59 @@ func planTool(call obj) obj {
 	return call
 }
 
+func TestChatGPTPlanLimitInStreamNeverCompletesOrDispatches(t *testing.T) {
+	const limit = "subscription_sharing_usage_limit_exceeded"
+	for _, kind := range []string{"error", "response.failed"} {
+		t.Run(kind, func(t *testing.T) {
+			c := newCLI(t)
+			c.file("note.txt", "unchanged")
+			var requests atomic.Int32
+			server := planServer(t, "", func(w http.ResponseWriter, r *http.Request) {
+				requests.Add(1)
+				planCodingRequest(t, r)
+				w.Header().Set("X-Request-ID", "req_plan_limit")
+				w.Header().Set("Retry-After", "0")
+				call := planTool(editCall("never-edit", "note.txt", "changed"))
+				sse(w, "response.output_item.done", obj{"output_index": 0, "item": call})
+				detail := obj{"code": limit, "message": "private limit detail " + planAccess}
+				if kind == "response.failed" {
+					sse(w, kind, obj{"response": obj{"status": "failed", "error": detail, "output": []obj{call}, "usage": obj{"input_tokens": 12, "output_tokens": 3, "total_tokens": 15}}})
+				} else {
+					sse(w, kind, detail)
+				}
+			})
+			signInCodingFixture(t, c, server.URL)
+			cmd := c.chatGPT(server.URL, "", testKey, "run", "--provider", "chatgpt", "--model", "scripted-coding", "--output", "jsonl", "Update note.txt")
+			var stderr bytes.Buffer
+			cmd.Stderr = &stderr
+			out := expectExit(t, cmd, 1)
+			events := records(t, string(out))
+			toolHistory(t, c, events, "failed")
+			c.content("note.txt", "unchanged")
+			var diagnostic obj
+			for _, event := range events {
+				if event["type"] == "model.response" {
+					diagnostic = event["data"].(obj)
+				}
+			}
+			if diagnostic["stop_reason"] != "error" || diagnostic["error_code"] != limit || diagnostic["quota"] != "unknown" || diagnostic["request_id"] != "req_plan_limit" {
+				t.Fatalf("missing structured plan failure: %s", out)
+			}
+			if kind == "response.failed" {
+				if u, ok := diagnostic["usage"].(obj); !ok || u["total_tokens"] != float64(15) || u["input_tokens"] != float64(12) || u["output_tokens"] != float64(3) || u["cached_tokens"] != nil {
+					t.Fatalf("lost reported usage or guessed missing values: %v", diagnostic)
+				}
+			} else if diagnostic["usage"] != nil {
+				t.Fatalf("guessed unreported usage: %v", diagnostic)
+			}
+			text := string(out) + stderr.String()
+			if requests.Load() != 1 || !strings.Contains(stderr.String(), "https://chatgpt.com/settings/usage") || !strings.Contains(stderr.String(), "plan usage limit reached") || strings.Contains(text, planAccess) || strings.Contains(text, "private limit detail") {
+				t.Fatalf("unsafe plan failure or fallback: %s", text)
+			}
+		})
+	}
+}
+
 func TestChatGPTToolProbeRequiresACompletedNamespacedCall(t *testing.T) {
 	c := newCLI(t)
 	var requests atomic.Int32

@@ -71,6 +71,8 @@ type ModelResponse struct {
 	StopReason string  `json:"stop_reason"`
 	Usage      *Usage  `json:"usage"`
 	RequestID  string  `json:"request_id,omitempty"`
+	ErrorCode  string  `json:"error_code,omitempty"`
+	Quota      string  `json:"quota,omitempty"`
 }
 
 type ModelRequest struct {
