@@ -173,11 +173,15 @@ func planServer(t *testing.T, mode string, inference http.HandlerFunc, refresh .
 			if mode == "bad-signature" {
 				signature[0] ^= 1
 			}
-			expires := 3600
-			if mode == "short-access" || mode == "near-expiry-other" {
-				expires = 1
+			tokens := obj{"access_token": access, "refresh_token": refresh, "token_type": "Bearer", "expires_in": 3600, "scope": scopes, "id_token": unsigned + "." + base64.RawURLEncoding.EncodeToString(signature)}
+			switch mode {
+			case "short-access", "near-expiry-other":
+				tokens["expires_in"] = 1
+			case "expiring-session":
+				tokens["expires_in"] = 3
+				tokens["earliest_refresh_at"] = time.Now().Add(3 * time.Second).Unix()
 			}
-			_ = json.NewEncoder(w).Encode(obj{"access_token": access, "refresh_token": refresh, "token_type": "Bearer", "expires_in": expires, "scope": scopes, "id_token": unsigned + "." + base64.RawURLEncoding.EncodeToString(signature)})
+			_ = json.NewEncoder(w).Encode(tokens)
 		case "/.well-known/jwks.json":
 			if r.Method != "GET" || r.Header.Get("Authorization") != "" {
 				t.Error("unexpected JWKS request")
