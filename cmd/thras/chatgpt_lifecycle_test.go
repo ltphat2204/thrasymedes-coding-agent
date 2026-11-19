@@ -98,8 +98,12 @@ func TestChatGPTResumeRefreshKeepsTheSavedPin(t *testing.T) {
 			t.Error("refresh did not keep the saved endpoint, account and model")
 		}
 		input := fmt.Sprint(body["input"])
-		if strings.Contains(input, rotatedAccess) || strings.Contains(input, rotatedRefresh) {
-			t.Error("refresh credentials leaked into model input")
+		if want == planAccess {
+			answer(w, "Pinned plan reply; earlier assistant data: "+rotatedAccess, nil)
+			return
+		}
+		if strings.Contains(input, rotatedAccess) || strings.Contains(input, rotatedRefresh) || !strings.Contains(input, "earlier assistant data: [REDACTED]") {
+			t.Error("historical assistant text was not re-sanitized after refresh")
 		}
 		planReply(w)
 	}, func(w http.ResponseWriter, r *http.Request) {
@@ -119,8 +123,8 @@ func TestChatGPTResumeRefreshKeepsTheSavedPin(t *testing.T) {
 		t.Fatalf("expired session did not resume after one refresh: %s (%v)", out, err)
 	}
 	_, after := c.session(id)
-	if !strings.HasPrefix(after, before) || strings.Contains(after+string(out), rotatedAccess) || strings.Contains(after+string(out), rotatedRefresh) {
-		t.Fatal("refresh changed the saved route/history or exposed credentials")
+	if !strings.HasPrefix(after, before) || strings.Contains(strings.TrimPrefix(after, before)+string(out), rotatedAccess) || strings.Contains(after+string(out), rotatedRefresh) {
+		t.Fatal("refresh changed the saved route/history or newly exposed credentials")
 	}
 }
 

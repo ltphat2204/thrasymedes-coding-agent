@@ -339,25 +339,34 @@ func (p *OpenAI) project(history []agent.Message) ([]responses.ResponseInputItem
 			for _, item := range message.Items {
 				switch {
 				case item.Call != nil:
-					part := responses.ResponseInputItemParamOfFunctionCall(item.Call.Arguments, item.Call.ID, item.Call.Name)
+					call := item.Call
+					if !customName.MatchString(call.ID) || !customName.MatchString(call.Name) || p.hasSecret(call.ID) || p.hasSecret(call.Name) ||
+						p.hasSecret(call.Arguments) || p.checkEscapedArguments(call.Arguments) != nil {
+						return nil, errors.New("unsafe tool call in OpenAI continuation history")
+					}
+					part := responses.ResponseInputItemParamOfFunctionCall(call.Arguments, call.ID, call.Name)
 					if p.plan {
 						part.OfFunctionCall.Namespace = openai.String(chatGPTToolNamespace)
 					}
 					input = append(input, part)
 				case len(item.Continuation) > 0:
 					var state reasoning
-					if err := json.Unmarshal(item.Continuation, &state); err != nil {
+					if err := json.Unmarshal(item.Continuation, &state); err != nil || state.ID == "" || state.Encrypted == "" ||
+						p.hasSecret(state.ID) || p.hasSecret(state.Encrypted) {
 						return nil, errors.New("invalid OpenAI continuation metadata")
 					}
 					part := responses.ResponseInputItemParamOfReasoning(state.ID, []responses.ResponseReasoningItemSummaryParam{})
 					part.OfReasoning.EncryptedContent = openai.String(state.Encrypted)
 					input = append(input, part)
 				case item.Text != "" || item.Refusal != "":
-					input = append(input, responses.ResponseInputItemParamOfMessage(item.Text+item.Refusal, responses.EasyInputMessageRoleAssistant))
+					input = append(input, responses.ResponseInputItemParamOfMessage(p.redact(item.Text+item.Refusal), responses.EasyInputMessageRoleAssistant))
 				}
 			}
 		case "tool":
-			data, err := json.Marshal(message.Result)
+			if message.Result == nil || !customName.MatchString(message.CallID) || p.hasSecret(message.CallID) {
+				return nil, errors.New("unsafe tool result in OpenAI continuation history")
+			}
+			data, err := marshalRedactedResult(message.Result, p.redact)
 			if err != nil {
 				return nil, errors.New("could not encode tool result")
 			}

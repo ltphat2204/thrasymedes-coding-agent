@@ -61,14 +61,7 @@ func (p *CustomChat) project(request agent.ModelRequest) ([]chatMessage, error) 
 			if message.Result == nil || p.redact(message.CallID) != message.CallID {
 				return nil, errors.New("unsafe tool result in custom Chat Completions history")
 			}
-			result := *message.Result
-			result.Content, result.Error = p.redact(result.Content), p.redact(result.Error)
-			if result.Check != nil {
-				check := *result.Check
-				check.Status, check.Signal = p.redact(check.Status), p.redact(check.Signal)
-				result.Check = &check
-			}
-			data, err := json.Marshal(result)
+			data, err := marshalRedactedResult(message.Result, p.redact)
 			if err != nil {
 				return nil, errors.New("could not encode custom Chat Completions tool result")
 			}
