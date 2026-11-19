@@ -339,6 +339,21 @@ func TestCustomPoolSkipsDisabledAndIncompatibleMembers(t *testing.T) {
 	assertNoUnscriptedCustomRequest(t, c)
 }
 
+func TestCustomPoolSkipsATemporarilyDisabledSlot(t *testing.T) {
+	server := poolServer(t, func(w http.ResponseWriter, _ *http.Request, member string) {
+		poolReply(w, member)
+	})
+	c := customCLI(t, server.URL)
+	config := poolConfig(server.URL)
+	setPoolConfig(c, strings.Replace(config, "  lab-b: {kind:", "  lab-b: {disabled: true, kind:", 1))
+	for range 2 {
+		finishedSession(t, expectExit(t, poolCommand(c, server.URL, "run", "--output", "jsonl", "one eligible slot"), 0), "reply from a")
+	}
+	setPoolConfig(c, config)
+	finishedSession(t, expectExit(t, poolCommand(c, server.URL, "run", "--output", "jsonl", "both slots eligible"), 0), "reply from b")
+	assertNoUnscriptedCustomRequest(t, c)
+}
+
 func TestCustomPoolRateLimitWaitsThenFailsOnPinnedRoute(t *testing.T) {
 	limited := make(chan time.Time, 1)
 	var calls atomic.Int32

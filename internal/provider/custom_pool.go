@@ -18,8 +18,9 @@ func (c *CustomConfig) poolRoutes(pool customRouteConfig) ([]CustomRoute, error)
 	aliases := make(map[string]bool)
 	bases := make(map[string]bool)
 	refs, keys := make(map[string]bool), make(map[string]bool)
-	var routes []CustomRoute
-	for _, alias := range pool.RoundRobin {
+	slots := make([]CustomRoute, len(pool.RoundRobin))
+	eligible := false
+	for i, alias := range pool.RoundRobin {
 		member, ok := c.Routes[alias]
 		account := c.Accounts[member.Account]
 		if strings.HasPrefix(account.Credential, "chatgpt-plan:") {
@@ -48,12 +49,23 @@ func (c *CustomConfig) poolRoutes(pool customRouteConfig) ([]CustomRoute, error)
 			return nil, errors.New("custom pool members must not share credentials")
 		}
 		bases[base], refs[account.Credential], keys[route.credential] = true, true, true
-		routes = append(routes, route)
+		slots[i], eligible = route, true
 	}
-	if len(routes) == 0 {
+	if !eligible {
 		return nil, errors.New("custom pool has no eligible routes; check enabled Chat Completions endpoints, credentials, and model IDs")
 	}
-	return routes, nil
+	return slots, nil
+}
+
+// NextPoolRoute advances through configured slots rather than a compacted list
+// so a temporary eligibility change doesn't reorder the persistent rotation.
+func (s CustomSelection) NextPoolRoute(cursor uint64) (CustomRoute, uint64) {
+	count := uint64(len(s.poolSlots))
+	for i := cursor % count; ; i = (i + 1) % count {
+		if route := s.poolSlots[i]; route.Model != "" {
+			return route, (i + 1) % count
+		}
+	}
 }
 
 // Host spelling and default ports don't turn the same API base into

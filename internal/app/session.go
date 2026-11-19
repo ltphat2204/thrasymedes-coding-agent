@@ -81,15 +81,15 @@ func Open(cfg Config) (*Session, error) {
 	if err != nil {
 		return nil, err
 	}
-	if route.poolAlias != "" {
+	if pool := route.pool; pool.PoolAlias != "" {
 		workspaceInfo, err = os.Stat(workspace)
 		if err != nil {
 			return nil, errors.New("could not identify the workspace directory")
 		}
-		err = session.AssignPool(workspaceInfo, route.poolAlias, len(route.pool), func(index int) (*session.Log, error) {
-			selected := bindCustomRoute(route.pool[index], cfg.Transport)
-			err := s.openRoute(cfg, workspace, selected)
-			return s.log, err
+		err = session.AssignPool(workspaceInfo, pool.PoolAlias, func(cursor uint64) (*session.Log, uint64, error) {
+			selected, next := pool.NextPoolRoute(cursor)
+			err := s.openRoute(cfg, workspace, bindCustomRoute(selected, cfg.Transport))
+			return s.log, next, err
 		})
 	} else {
 		err = s.openRoute(cfg, workspace, route)

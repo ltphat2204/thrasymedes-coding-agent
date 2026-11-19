@@ -17,9 +17,9 @@ func resolveCustomRoute(cfg Config) (resolvedRoute, bool, error) {
 		return resolvedRoute{}, found, err
 	}
 	if selection.PoolAlias != "" {
-		return resolvedRoute{poolAlias: selection.PoolAlias, pool: selection.Routes}, true, nil
+		return resolvedRoute{pool: selection}, true, nil
 	}
-	return bindCustomRoute(selection.Routes[0], cfg.Transport), true, nil
+	return bindCustomRoute(selection.Route, cfg.Transport), true, nil
 }
 
 func resolvePinnedCustomRoute(cfg Config) (resolvedRoute, error) {

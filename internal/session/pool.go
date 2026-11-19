@@ -19,7 +19,7 @@ var errPoolState = errors.New("could not read or update private custom pool assi
 // start must only open local session state, never run inference or tools. The
 // header is synced before advancing the cursor. A crash between those writes
 // can leave an unused header; no inference starts until both writes succeed.
-func AssignPool(workspace os.FileInfo, alias string, count int, start func(int) (*Log, error)) error {
+func AssignPool(workspace os.FileInfo, alias string, start func(cursor uint64) (*Log, uint64, error)) error {
 	dir, err := sessionDir(workspace, true)
 	if err != nil {
 		return err
@@ -40,17 +40,16 @@ func AssignPool(workspace os.FileInfo, alias string, count int, start func(int) 
 		}
 	}
 	path := prefix + ".cursor"
-	next, err := readPoolCursor(path)
+	cursor, err := readPoolCursor(path)
 	if err != nil {
 		return errPoolState
 	}
-	index := int(next % uint64(count))
-	log, err := start(index)
+	log, next, err := start(cursor)
 	if err != nil {
 		return err
 	}
 	if syncDirectory(filepath.Join(dir, log.ID)) != nil ||
-		writePoolCursor(dir, path, uint64(index+1)%uint64(count)) != nil {
+		writePoolCursor(dir, path, next) != nil {
 		return errPoolState
 	}
 	return nil

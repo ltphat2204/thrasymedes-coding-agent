@@ -158,11 +158,12 @@ func customBaseURL(raw string) (string, error) {
 	return u.String(), nil
 }
 
-// CustomSelection contains either one direct route or the eligible, ordered
-// routes of a pool. Resolving configuration does not allocate an assignment.
+// CustomSelection contains either one direct route or an ordered pool.
+// Resolving configuration does not allocate an assignment.
 type CustomSelection struct {
+	Route     CustomRoute
 	PoolAlias string
-	Routes    []CustomRoute
+	poolSlots []CustomRoute
 }
 
 // ResolveRoute returns found even on an invalid configured selection, so an
@@ -185,15 +186,15 @@ func (c *CustomConfig) ResolveRoute(alias string, explicit bool) (selection Cust
 		return CustomSelection{}, true, errors.New("configured model route is invalid or disabled")
 	}
 	if r.RoundRobin != nil || r.Authorized {
-		routes, err := c.poolRoutes(r)
-		return CustomSelection{PoolAlias: alias, Routes: routes}, true, err
+		slots, err := c.poolRoutes(r)
+		return CustomSelection{PoolAlias: alias, poolSlots: slots}, true, err
 	}
 	route, err := c.resolveAccount(r.Account)
 	if err != nil {
 		return CustomSelection{}, true, err
 	}
 	route, err = route.withModel(r.Model)
-	return CustomSelection{Routes: []CustomRoute{route}}, true, err
+	return CustomSelection{Route: route}, true, err
 }
 
 // ResolvePinnedRoute uses the original account and trusted destination, not
