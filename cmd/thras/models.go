@@ -14,17 +14,32 @@ func listModels(ctx context.Context, args []string, stdout, stderr io.Writer, tr
 	flags := flag.NewFlagSet("models list", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
 	name := flags.String("provider", "", "provider")
-	if len(args) == 0 || args[0] != "list" || flags.Parse(args[1:]) != nil || flags.NArg() != 0 || *name != "chatgpt" {
+	endpoint := flags.String("endpoint", "", "custom endpoint")
+	if len(args) == 0 || args[0] != "list" || flags.Parse(args[1:]) != nil || flags.NArg() != 0 {
 		fmt.Fprintln(stderr, usage)
 		return 2
 	}
-	models, err := provider.ListChatGPTModels(ctx, transport)
+	var models []provider.ListedModel
+	var err error
+	switch {
+	case *name == "chatgpt" && *endpoint == "":
+		models, err = provider.ListChatGPTModels(ctx, transport)
+	case *name == "" && *endpoint != "":
+		models, err = provider.ListCustomModels(ctx, *endpoint, transport)
+	default:
+		fmt.Fprintln(stderr, usage)
+		return 2
+	}
 	if err != nil {
 		fmt.Fprintln(stderr, err)
 		return 1
 	}
 	if len(models) == 0 {
-		fmt.Fprintln(stderr, "No listable models for the active ChatGPT connection.")
+		if *name == "chatgpt" {
+			fmt.Fprintln(stderr, "No listable models for the active ChatGPT connection.")
+		} else {
+			fmt.Fprintln(stderr, "No listable models for the selected custom endpoint.")
+		}
 	}
 	for _, model := range models {
 		if model.DisplayName == "" {

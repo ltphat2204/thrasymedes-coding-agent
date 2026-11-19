@@ -59,7 +59,7 @@ const usage = `Usage: thras run [OPTIONS] 'question'
        thras chat [OPTIONS]
        thras resume [OPTIONS] [SESSION_ID]
        thras accounts login openai
-       thras models list --provider chatgpt
+       thras models list --provider chatgpt | --endpoint ENDPOINT
 Options: --provider openai|chatgpt, --model MODEL, --output text|json|jsonl, --non-interactive`
 
 const maxPrompt = 32768
