@@ -13,6 +13,7 @@ import (
 	"unicode/utf8"
 
 	"thrasymedes/internal/agent"
+	"thrasymedes/internal/textsafe"
 )
 
 const editTool = "edit_file"
@@ -60,7 +61,7 @@ func (b *Workspace) prepareEdit(args string) (action, agent.ToolResult) {
 	if err != nil {
 		return fail(err.Error())
 	}
-	if b.secret != "" && (strings.Contains(path, b.secret) || strings.Contains(before, b.secret) || strings.Contains(after, b.secret)) {
+	if textsafe.ContainsSecret(path, b.secrets...) || textsafe.ContainsSecret(before, b.secrets...) || textsafe.ContainsSecret(after, b.secrets...) {
 		return fail("cannot review a file or proposal containing the configured credential")
 	}
 	if before == after {

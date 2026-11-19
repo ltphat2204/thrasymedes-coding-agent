@@ -1,0 +1,239 @@
+package provider
+
+import (
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+	"syscall"
+	"time"
+
+	"golang.org/x/sys/unix"
+)
+
+const (
+	chatGPTConnectionFile = "chatgpt.json"
+	chatGPTHostFile       = "chatgpt-host"
+)
+
+var errChatGPTStore = errors.New("cannot access private ChatGPT credentials; check the thras configuration directory and its permissions")
+
+type chatGPTTokens struct {
+	IDToken           string `json:"id_token"`
+	AccessToken       string `json:"access_token"`
+	RefreshToken      string `json:"refresh_token"`
+	TokenType         string `json:"token_type"`
+	Scope             string `json:"scope"`
+	ExpiresIn         int64  `json:"expires_in"`
+	EarliestRefreshAt int64  `json:"earliest_refresh_at,omitempty"`
+}
+
+type ChatGPTConnection struct {
+	chatGPTTokens
+	Issuer   string    `json:"issuer"`
+	Subject  string    `json:"subject"`
+	ClientID string    `json:"client_id"`
+	HostID   string    `json:"ext_agent_host_id"`
+	SavedAt  time.Time `json:"saved_at"`
+}
+
+// AccountID binds the route to a verified subject and registration (workspace),
+// not to the current access token. No token or user identifier enters the log.
+func (c *ChatGPTConnection) AccountID() string {
+	return fmt.Sprintf("%x", sha256.Sum256([]byte("thras/chatgpt/account/v1\x00"+c.Issuer+"\x00"+c.Subject+"\x00"+c.ClientID)))
+}
+
+// Secrets identifies local credential material to exclude from model and tool data.
+func (c *ChatGPTConnection) Secrets() []string {
+	return []string{c.AccessToken, c.RefreshToken, c.IDToken}
+}
+
+func (c *ChatGPTConnection) HasPlanPermission() bool {
+	for _, scope := range strings.Fields(c.Scope) {
+		if scope == planScope {
+			return true
+		}
+	}
+	return false
+}
+
+func (c *ChatGPTConnection) InferenceCredential() (string, error) {
+	if !c.HasPlanPermission() {
+		return "", errChatGPTPermission
+	}
+	if c.AccessToken == "" || !strings.EqualFold(c.TokenType, "Bearer") || c.ExpiresIn <= 0 || c.ExpiresIn > int64((1<<63-1)/time.Second) || !time.Now().Before(c.SavedAt.Add(time.Duration(c.ExpiresIn)*time.Second)) {
+		return "", errors.New("ChatGPT plan authorization expired or is invalid; restore the ChatGPT connection")
+	}
+	return c.AccessToken, nil
+}
+
+// LoadChatGPTConnection is read-only. workspace, when supplied, must be a
+// canonical directory path; never attach credentials stored inside it.
+func LoadChatGPTConnection(workspace string) (*ChatGPTConnection, error) {
+	dir, err := chatGPTDir(false, workspace)
+	if os.IsNotExist(err) {
+		return nil, errChatGPTLoginRequired
+	}
+	if err != nil {
+		return nil, err
+	}
+	conn, err := readChatGPTConnection(dir)
+	if os.IsNotExist(err) {
+		return nil, errChatGPTLoginRequired
+	}
+	return conn, err
+}
+
+func chatGPTDir(create bool, workspace string) (string, error) {
+	base, err := os.UserConfigDir()
+	if xdg := os.Getenv("XDG_CONFIG_HOME"); filepath.IsAbs(xdg) {
+		base, err = xdg, nil
+	}
+	if err != nil || !filepath.IsAbs(base) {
+		return "", errChatGPTStore
+	}
+	dir := filepath.Join(base, "thras")
+	if workspace != "" {
+		if err := requireChatGPTOutside(dir, workspace); err != nil {
+			return "", err
+		}
+	}
+	if create {
+		if err := os.MkdirAll(dir, 0700); err != nil {
+			return "", errChatGPTStore
+		}
+	}
+	info, err := os.Lstat(dir)
+	if errors.Is(err, os.ErrNotExist) {
+		return "", os.ErrNotExist
+	}
+	if err != nil || !info.IsDir() || info.Mode().Perm()&0077 != 0 || int(info.Sys().(*syscall.Stat_t).Uid) != os.Geteuid() {
+		return "", errChatGPTStore
+	}
+	resolved, err := filepath.EvalSymlinks(dir)
+	if err != nil {
+		return "", errChatGPTStore
+	}
+	if workspace != "" {
+		if err := requireChatGPTOutside(resolved, workspace); err != nil {
+			return "", err
+		}
+	}
+	return resolved, nil
+}
+
+// Compare directory identities, not path spelling: case aliases and symlinks
+// must not allow a workspace to contain the credential store.
+func requireChatGPTOutside(path, workspace string) error {
+	ws, err := os.Stat(workspace)
+	if err != nil {
+		return errChatGPTStore
+	}
+	for {
+		resolved, err := filepath.EvalSymlinks(path)
+		if err == nil {
+			for ; ; resolved = filepath.Dir(resolved) {
+				info, err := os.Stat(resolved)
+				if err != nil {
+					return errChatGPTStore
+				}
+				if os.SameFile(info, ws) {
+					return errors.New("ChatGPT credentials must be outside the workspace; set XDG_CONFIG_HOME")
+				}
+				if filepath.Dir(resolved) == resolved {
+					return nil
+				}
+			}
+		}
+		parent := filepath.Dir(path)
+		if !errors.Is(err, os.ErrNotExist) || parent == path {
+			return errChatGPTStore
+		}
+		path = parent
+	}
+}
+
+func privateChatGPTRead(dir, name string) ([]byte, error) {
+	fd, err := unix.Open(filepath.Join(dir, name), unix.O_RDONLY|unix.O_NOFOLLOW|unix.O_NONBLOCK|unix.O_CLOEXEC, 0)
+	if err != nil {
+		return nil, err
+	}
+	f := os.NewFile(uintptr(fd), name)
+	defer f.Close()
+	info, err := f.Stat()
+	if err != nil || !info.Mode().IsRegular() || info.Mode().Perm() != 0600 || int(info.Sys().(*syscall.Stat_t).Uid) != os.Geteuid() {
+		return nil, errChatGPTStore
+	}
+	b, err := io.ReadAll(io.LimitReader(f, maxResponseBytes+1))
+	if err != nil || len(b) > maxResponseBytes {
+		return nil, errChatGPTStore
+	}
+	return b, nil
+}
+
+func readChatGPTConnection(dir string) (*ChatGPTConnection, error) {
+	b, err := privateChatGPTRead(dir, chatGPTConnectionFile)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil, err
+		}
+		return nil, errChatGPTStore
+	}
+	var c ChatGPTConnection
+	if json.Unmarshal(b, &c) != nil || c.Issuer != chatGPTIssuer || c.Subject == "" || c.ClientID == "" || c.ClientID == dynamicClient || c.HostID == "" {
+		return nil, errChatGPTStore
+	}
+	return &c, nil
+}
+
+func privateChatGPTWrite(dir, name string, b []byte) error {
+	f, err := os.CreateTemp(dir, ".chatgpt-*")
+	if err != nil {
+		return errChatGPTStore
+	}
+	defer os.Remove(f.Name())
+	if _, err := f.Write(b); err != nil || f.Sync() != nil {
+		_ = f.Close()
+		return errChatGPTStore
+	}
+	if f.Close() != nil || os.Rename(f.Name(), filepath.Join(dir, name)) != nil {
+		return errChatGPTStore
+	}
+	return nil
+}
+
+func chatGPTHostID(dir string) (string, error) {
+	b, err := privateChatGPTRead(dir, chatGPTHostFile)
+	if err == nil {
+		if len(b) != len("urn:uuid:00000000-0000-0000-0000-000000000000") || !strings.HasPrefix(string(b), "urn:uuid:") {
+			return "", errChatGPTStore
+		}
+		return string(b), nil
+	}
+	if !os.IsNotExist(err) {
+		return "", errChatGPTStore
+	}
+	var id [16]byte
+	rand.Read(id[:])
+	id[6] = (id[6] & 0x0f) | 0x40
+	id[8] = (id[8] & 0x3f) | 0x80
+	host := fmt.Sprintf("urn:uuid:%x-%x-%x-%x-%x", id[0:4], id[4:6], id[6:8], id[8:10], id[10:])
+	return host, privateChatGPTWrite(dir, chatGPTHostFile, []byte(host))
+}
+
+func lockChatGPT(dir string) (func(), error) {
+	fd, err := unix.Open(filepath.Join(dir, "chatgpt.lock"), unix.O_CREAT|unix.O_NOFOLLOW|unix.O_CLOEXEC|unix.O_RDWR, 0600)
+	if err != nil {
+		return nil, errChatGPTStore
+	}
+	if err := unix.Flock(fd, unix.LOCK_EX|unix.LOCK_NB); err != nil {
+		_ = unix.Close(fd)
+		return nil, errors.New("another thras process is updating the ChatGPT connection; try again shortly")
+	}
+	return func() { _ = unix.Close(fd) }, nil
+}

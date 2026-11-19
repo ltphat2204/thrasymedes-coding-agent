@@ -4,7 +4,7 @@ Thrasymedes is a local-first coding agent written in Go for macOS developers wor
 
 ## Status
 
-The M0 CLI is implemented and [verified with a scripted provider](evals/bug-04/m0-evidence.md). The [live BUG-04 trial](evals/bug-04/live-m0.md) is still required to pass M0. [M1](docs/milestones/0002-provider-management.md) plans one ChatGPT sign-in, round-robin for authorized custom OpenAI-compatible endpoints, and live model listing and selection. The CLI below still uses an API key.
+The M0 CLI is implemented and [verified with a scripted provider](evals/bug-04/m0-evidence.md). The [live BUG-04 trial](evals/bug-04/live-m0.md) is still required to pass M0. [M1](docs/milestones/0002-provider-management.md) adds provider management. The first slice (ChatGPT sign-in, live model listing and new sessions) is verified offline; live preview and BUG-04 acceptance are still open.
 
 ## System overview
 
@@ -37,6 +37,21 @@ thras run --output jsonl 'Review and fix the bug'
 thras chat
 thras resume SESSION_ID
 ```
+
+### ChatGPT plan preview
+
+Use a separate, explicit route for new sessions without an OpenAI API key:
+
+```sh
+thras accounts login openai
+thras models list --provider chatgpt
+thras run --provider chatgpt --model MODEL_ID 'Explain this code'
+thras chat --provider chatgpt --model MODEL_ID
+```
+
+Choose a listable slug from the first column. Listing fetches the current catalog but does not establish tool compatibility. This route requires an eligible account/workspace and OpenAI preview access. Review plan and purchased-credit settings at [ChatGPT Settings → Usage](https://chatgpt.com/settings/usage); Thrasymedes does not control those settings or fall back to the API-key route. Refresh, sign-out and plan-session resume are separate M1 work.
+
+**Sign-in and privacy.** The browser flow sends you to OpenAI for sign-in and consent. Thrasymedes keeps your verified account identifier, registration, and tokens in an owner-only local credential file under `thras/` in `XDG_CONFIG_HOME` (when absolute) or your platform's user configuration directory. The store must be outside the workspace. The account token goes to OpenAI for catalog and inference; the inference request includes your instructions, relevant conversation history, and broker results, which may contain workspace content. Private local session logs retain conversation and tool events, but not login tokens. Only run model requests with workspace content you are allowed to share. See [OpenAI’s privacy policy](https://openai.com/policies/privacy-policy/) and [ChatGPT sign-in terms](https://openai.com/policies/sign-in-with-chatgpt-terms/).
 
 Run `go test ./...` from the Thrasymedes checkout to verify the CLI without live credentials.
 

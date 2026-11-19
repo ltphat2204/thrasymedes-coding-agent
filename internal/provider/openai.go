@@ -19,14 +19,24 @@ import (
 )
 
 const maxResponseBytes = 1 << 20
+const chatGPTToolNamespace = "thras"
 
 type OpenAI struct {
 	service responses.ResponseService
 	model   string
-	secret  string
+	secrets []string
+	plan    bool
 }
 
 func NewOpenAI(model, key string, transport http.RoundTripper) *OpenAI {
+	return newResponses(model, key, transport, false, key)
+}
+
+func NewChatGPTResponses(model, accessToken string, transport http.RoundTripper, secrets ...string) *OpenAI {
+	return newResponses(model, accessToken, transport, true, secrets...)
+}
+
+func newResponses(model, key string, transport http.RoundTripper, plan bool, secrets ...string) *OpenAI {
 	if transport == nil {
 		transport = http.DefaultTransport
 	}
@@ -39,8 +49,8 @@ func NewOpenAI(model, key string, transport http.RoundTripper) *OpenAI {
 	// Use the service constructor rather than loading SDK environment defaults:
 	// one key, fixed origin, no ambient headers/accounts and no SDK retries.
 	service := responses.NewResponseService(option.WithAPIKey(key),
-		option.WithBaseURL("https://api.openai.com/v1/"), option.WithMaxRetries(0), option.WithHTTPClient(client))
-	return &OpenAI{service: service, model: model, secret: key}
+		option.WithBaseURL(ChatGPTEndpoint+"/"), option.WithMaxRetries(0), option.WithHTTPClient(client))
+	return &OpenAI{service: service, model: model, secrets: secrets, plan: plan}
 }
 
 func (p *OpenAI) Stream(ctx context.Context, request agent.ModelRequest, emit func(string) error) (*agent.ModelResponse, error) {
@@ -49,17 +59,29 @@ func (p *OpenAI) Stream(ctx context.Context, request agent.ModelRequest, emit fu
 		return nil, err
 	}
 	params := responses.ResponseNewParams{
-		Model:           shared.ResponsesModel(p.model),
-		Input:           responses.ResponseNewParamsInputUnion{OfInputItemList: input},
-		Instructions:    openai.String(request.Instructions),
-		Store:           openai.Bool(false),
-		MaxOutputTokens: openai.Int(2048),
-		Include:         []responses.ResponseIncludable{responses.ResponseIncludableReasoningEncryptedContent},
+		Model:        shared.ResponsesModel(p.model),
+		Input:        responses.ResponseNewParamsInputUnion{OfInputItemList: input},
+		Instructions: openai.String(request.Instructions),
+		Store:        openai.Bool(false),
+		Include:      []responses.ResponseIncludable{responses.ResponseIncludableReasoningEncryptedContent},
 	}
-	for _, tool := range request.Tools {
-		params.Tools = append(params.Tools, responses.ToolUnionParam{OfFunction: &responses.FunctionToolParam{
-			Name: tool.Name, Description: openai.String(tool.Description), Parameters: tool.Schema, Strict: openai.Bool(true),
-		}})
+	if p.plan {
+		if len(request.Tools) > 0 {
+			group := &responses.NamespaceToolParam{Name: chatGPTToolNamespace, Description: "Thrasymedes Tool Broker workspace operations"}
+			for _, tool := range request.Tools {
+				group.Tools = append(group.Tools, responses.NamespaceToolToolUnionParam{OfFunction: &responses.NamespaceToolToolFunctionParam{
+					Name: tool.Name, Description: openai.String(tool.Description), Parameters: tool.Schema, Strict: openai.Bool(true),
+				}})
+			}
+			params.Tools = []responses.ToolUnionParam{{OfNamespace: group}}
+		}
+	} else {
+		params.MaxOutputTokens = openai.Int(2048)
+		for _, tool := range request.Tools {
+			params.Tools = append(params.Tools, responses.ToolUnionParam{OfFunction: &responses.FunctionToolParam{
+				Name: tool.Name, Description: openai.String(tool.Description), Parameters: tool.Schema, Strict: openai.Bool(true),
+			}})
+		}
 	}
 	var httpResponse *http.Response
 	stream := p.service.NewStreaming(ctx, params, option.WithResponseInto(&httpResponse))
@@ -77,12 +99,16 @@ func (p *OpenAI) Stream(ctx context.Context, request agent.ModelRequest, emit fu
 		clean := p.redact(pending + chunk)
 		pending = ""
 		if !flush {
-			for n := min(len(clean), len(p.secret)-1); n > 0; n-- {
-				if strings.HasSuffix(clean, p.secret[:n]) {
-					pending, clean = clean[len(clean)-n:], clean[:len(clean)-n]
-					break
+			hold := 0
+			for _, secret := range p.secrets {
+				for n := min(len(clean), len(secret)-1); n > hold; n-- {
+					if strings.HasSuffix(clean, secret[:n]) {
+						hold = n
+						break
+					}
 				}
 			}
+			pending, clean = clean[len(clean)-hold:], clean[:len(clean)-hold]
 		}
 		if clean == "" {
 			return nil
@@ -112,10 +138,10 @@ func (p *OpenAI) Stream(ctx context.Context, request agent.ModelRequest, emit fu
 		case "response.completed", "response.incomplete", "response.failed":
 			result := &agent.ModelResponse{Message: agent.Message{Role: "assistant"}, StopReason: "error", Usage: usage(event.Response.Usage)}
 			if httpResponse != nil {
-				result.RequestID = p.redact(httpResponse.Header.Get("x-request-id"))
+				result.RequestID = p.requestID(httpResponse)
 			}
 			if event.Type == "response.failed" {
-				return result, rejection(0, string(event.Response.Error.Code), "", event.Response.Error.Message)
+				return result, p.rejection(0, string(event.Response.Error.Code), "", event.Response.Error.Message)
 			}
 			if event.Type == "response.incomplete" {
 				result.StopReason = "incomplete"
@@ -150,20 +176,34 @@ func (p *OpenAI) Stream(ctx context.Context, request agent.ModelRequest, emit fu
 			}
 			return result, push("", true)
 		case "error":
-			return nil, rejection(0, event.Code, event.Param, event.Message)
+			return nil, p.rejection(0, event.Code, event.Param, event.Message)
 		}
 	}
 	if err := stream.Err(); err != nil {
+		var diagnostic *agent.ModelResponse
+		if p.plan && httpResponse != nil && httpResponse.StatusCode >= 400 {
+			diagnostic = &agent.ModelResponse{Message: agent.Message{Role: "assistant"}, StopReason: "error", RequestID: p.requestID(httpResponse)}
+		}
 		var apiErr *openai.Error
 		if errors.As(err, &apiErr) {
-			return nil, rejection(apiErr.StatusCode, apiErr.Code, apiErr.Param, apiErr.Message)
+			return diagnostic, p.rejection(apiErr.StatusCode, apiErr.Code, apiErr.Param, apiErr.Message)
 		}
 		if httpResponse != nil && httpResponse.StatusCode >= 400 {
-			return nil, rejection(httpResponse.StatusCode, "", "", "")
+			return diagnostic, p.rejection(httpResponse.StatusCode, "", "", "")
 		}
 		return nil, errors.New("OpenAI Responses request or stream failed; check network connectivity and the configured model")
 	}
 	return nil, errors.New("OpenAI stream ended without a completed response; no pending tools were run")
+}
+
+func (p *OpenAI) requestID(response *http.Response) string {
+	id := response.Header.Get("x-request-id")
+	if p.plan && (len(id) > 128 || strings.IndexFunc(id, func(r rune) bool {
+		return !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '_' || r == '-')
+	}) >= 0) {
+		return ""
+	}
+	return p.redact(id)
 }
 
 type reasoning struct {
@@ -190,6 +230,9 @@ func (p *OpenAI) items(output []responses.ResponseOutputItemUnion, encryptedByID
 			call := item.AsFunctionCall()
 			if call.CallID == "" || call.Name == "" || (call.Status != "" && call.Status != "completed") {
 				return nil, errors.New("OpenAI returned an incomplete function call")
+			}
+			if p.plan && call.Namespace != chatGPTToolNamespace {
+				return nil, errors.New("ChatGPT returned a call outside the Thrasymedes tool namespace; no pending tools were run")
 			}
 			if p.hasSecret(call.CallID) || p.hasSecret(call.Name) || p.hasSecret(call.Arguments) {
 				return nil, errors.New("OpenAI returned a credential in a tool call; no pending tools were run")
@@ -253,7 +296,11 @@ func (p *OpenAI) project(history []agent.Message) ([]responses.ResponseInputItem
 			for _, item := range message.Items {
 				switch {
 				case item.Call != nil:
-					input = append(input, responses.ResponseInputItemParamOfFunctionCall(item.Call.Arguments, item.Call.ID, item.Call.Name))
+					part := responses.ResponseInputItemParamOfFunctionCall(item.Call.Arguments, item.Call.ID, item.Call.Name)
+					if p.plan {
+						part.OfFunctionCall.Namespace = openai.String(chatGPTToolNamespace)
+					}
+					input = append(input, part)
 				case len(item.Continuation) > 0:
 					var state reasoning
 					if err := json.Unmarshal(item.Continuation, &state); err != nil {
@@ -302,6 +349,13 @@ func usage(u responses.ResponseUsage) *agent.Usage {
 	return &result
 }
 
+func (p *OpenAI) rejection(status int, code, param, detail string) error {
+	if p.plan {
+		return chatGPTRejection(status, code, param, detail, "Responses request")
+	}
+	return rejection(status, code, param, detail)
+}
+
 func rejection(status int, code, param, detail string) error {
 	// Classify with provider details, never print those details (or SDK
 	// request dumps), as they can echo request content or credentials.
@@ -325,10 +379,10 @@ func rejection(status int, code, param, detail string) error {
 }
 
 func (p *OpenAI) redact(s string) string {
-	return textsafe.Redact(s, p.secret)
+	return textsafe.Redact(s, p.secrets...)
 }
 
-func (p *OpenAI) hasSecret(s string) bool { return p.secret != "" && strings.Contains(s, p.secret) }
+func (p *OpenAI) hasSecret(s string) bool { return textsafe.ContainsSecret(s, p.secrets...) }
 
 type boundedTransport struct{ next http.RoundTripper }
 
