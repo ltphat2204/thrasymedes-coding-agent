@@ -27,23 +27,51 @@ func (r CustomRoute) ChatModel(transport http.RoundTripper) *CustomChat {
 }
 
 type chatMessage struct {
-	Role    string `json:"role"`
-	Content string `json:"content"`
+	Role       string              `json:"role"`
+	Content    string              `json:"content"`
+	Refusal    string              `json:"refusal,omitempty"`
+	ToolCalls  []chatFunctionEntry `json:"tool_calls,omitempty"`
+	ToolCallID string              `json:"tool_call_id,omitempty"`
 }
 
 func (p *CustomChat) project(request agent.ModelRequest) ([]chatMessage, error) {
-	messages := []chatMessage{{Role: "system", Content: request.Instructions}}
+	messages := []chatMessage{{Role: "system", Content: p.redact(request.Instructions)}}
 	for _, message := range request.History {
 		switch message.Role {
 		case "user":
 			messages = append(messages, chatMessage{Role: "user", Content: p.redact(message.Text)})
 		case "assistant":
-			var content strings.Builder
+			assistant := chatMessage{Role: "assistant"}
+			var content, refusal strings.Builder
 			for _, item := range message.Items {
 				content.WriteString(item.Text)
-				content.WriteString(item.Refusal)
+				refusal.WriteString(item.Refusal)
+				if call := item.Call; call != nil {
+					if p.unsafeChatCall(call.ID, call.Name, call.Arguments) {
+						return nil, errors.New("unsafe tool call in custom Chat Completions history")
+					}
+					assistant.ToolCalls = append(assistant.ToolCalls, chatFunctionEntry{ID: call.ID, Type: "function",
+						Function: chatFunction{Name: call.Name, Arguments: call.Arguments}})
+				}
 			}
-			messages = append(messages, chatMessage{Role: "assistant", Content: p.redact(content.String())})
+			assistant.Content, assistant.Refusal = p.redact(content.String()), p.redact(refusal.String())
+			messages = append(messages, assistant)
+		case "tool":
+			if message.Result == nil || p.redact(message.CallID) != message.CallID {
+				return nil, errors.New("unsafe tool result in custom Chat Completions history")
+			}
+			result := *message.Result
+			result.Content, result.Error = p.redact(result.Content), p.redact(result.Error)
+			if result.Check != nil {
+				check := *result.Check
+				check.Status, check.Signal = p.redact(check.Status), p.redact(check.Signal)
+				result.Check = &check
+			}
+			data, err := json.Marshal(result)
+			if err != nil {
+				return nil, errors.New("could not encode custom Chat Completions tool result")
+			}
+			messages = append(messages, chatMessage{Role: "tool", Content: string(data), ToolCallID: message.CallID})
 		default:
 			return nil, errors.New("unsupported message in custom Chat Completions history")
 		}
@@ -56,11 +84,18 @@ func (p *CustomChat) Stream(ctx context.Context, request agent.ModelRequest, emi
 	if err != nil {
 		return nil, err
 	}
+	var tools []chatFunctionEntry
+	for _, tool := range request.Tools {
+		tools = append(tools, chatFunctionEntry{Type: "function", Function: chatFunction{
+			Name: tool.Name, Description: tool.Description, Parameters: tool.Schema,
+		}})
+	}
 	body, err := json.Marshal(struct {
-		Model    string        `json:"model"`
-		Stream   bool          `json:"stream"`
-		Messages []chatMessage `json:"messages"`
-	}{p.route.Model, true, messages})
+		Model    string              `json:"model"`
+		Stream   bool                `json:"stream"`
+		Messages []chatMessage       `json:"messages"`
+		Tools    []chatFunctionEntry `json:"tools,omitempty"`
+	}{p.route.Model, true, messages, tools})
 	if err != nil {
 		return nil, errors.New("could not encode custom Chat Completions request")
 	}
@@ -87,7 +122,7 @@ type chatChunk struct {
 			Role         string          `json:"role"`
 			Content      string          `json:"content"`
 			Refusal      string          `json:"refusal"`
-			ToolCalls    json.RawMessage `json:"tool_calls"`
+			ToolCalls    []chatCallDelta `json:"tool_calls"`
 			FunctionCall json.RawMessage `json:"function_call"`
 		} `json:"delta"`
 		Finish string `json:"finish_reason"`
@@ -114,6 +149,7 @@ func (p *CustomChat) consume(ctx context.Context, stream ssestream.Decoder, requ
 		result.RequestID = requestID
 	}
 	var finish string
+	var calls pendingChatCalls
 	var text strings.Builder
 	var pending string
 	refusal := false
@@ -137,7 +173,6 @@ func (p *CustomChat) consume(ctx context.Context, stream ssestream.Decoder, requ
 		text.WriteString(clean)
 		return emit(clean)
 	}
-	invalid := errors.New("custom endpoint returned an invalid Chat Completions stream; no pending tools were run")
 	incomplete := errors.New("custom Chat Completions stream ended without a complete response; no pending tools were run")
 	for stream.Next() {
 		if err := ctx.Err(); err != nil {
@@ -153,13 +188,24 @@ func (p *CustomChat) consume(ctx context.Context, stream ssestream.Decoder, requ
 			if finish == "" {
 				return result, incomplete
 			}
+			items, err := calls.complete(p)
+			if err != nil {
+				return result, err
+			}
 			if err := push("", true); err != nil {
 				return result, err
 			}
-			if refusal {
+			switch {
+			case len(items) > 0:
+				if text.Len() != 0 {
+					items = append([]agent.Item{{Text: text.String()}}, items...)
+				}
+				result.Message.Items = items
+				result.StopReason = "tool_calls"
+			case refusal:
 				result.Message.Items = []agent.Item{{Refusal: text.String()}}
 				result.StopReason = "refusal"
-			} else {
+			default:
 				result.Message.Items = []agent.Item{{Text: text.String()}}
 				result.StopReason = "final"
 			}
@@ -167,7 +213,7 @@ func (p *CustomChat) consume(ctx context.Context, stream ssestream.Decoder, requ
 		}
 		var chunk chatChunk
 		if json.Unmarshal(data, &chunk) != nil {
-			return result, invalid
+			return result, invalidChatStream
 		}
 		if hasChatField(chunk.Error) {
 			result.StopReason = "error"
@@ -182,25 +228,33 @@ func (p *CustomChat) consume(ctx context.Context, stream ssestream.Decoder, requ
 			continue
 		}
 		if len(chunk.Choices) != 1 || finish != "" {
-			return result, invalid
+			return result, invalidChatStream
 		}
 		choice := chunk.Choices[0]
 		if choice.Index == nil || *choice.Index != 0 || choice.Delta == nil ||
-			(choice.Delta.Role != "" && choice.Delta.Role != "assistant") ||
-			hasChatField(choice.Delta.FunctionCall) || hasChatField(choice.Delta.ToolCalls) {
-			return result, invalid
+			(choice.Delta.Role != "" && choice.Delta.Role != "assistant") || hasChatField(choice.Delta.FunctionCall) {
+			return result, invalidChatStream
+		}
+		for _, delta := range choice.Delta.ToolCalls {
+			if err := calls.add(delta); err != nil {
+				return result, err
+			}
 		}
 		refusal = refusal || choice.Delta.Refusal != ""
 		if err := push(choice.Delta.Content+choice.Delta.Refusal, false); err != nil {
 			return result, err
 		}
 		switch choice.Finish {
-		case "", "stop":
+		case "":
+		case "stop", "tool_calls":
+			if (choice.Finish == "tool_calls") != (len(calls) != 0) || (refusal && len(calls) != 0) {
+				return result, invalidChatStream
+			}
 			finish = choice.Finish
 		case "length", "content_filter":
 			return result, errors.New("custom model response incomplete due to an output limit or content filter; no pending tools were run")
 		default:
-			return result, invalid
+			return result, invalidChatStream
 		}
 	}
 	return result, incomplete
