@@ -12,8 +12,7 @@ import (
 	"thrasymedes/internal/textsafe"
 )
 
-// ProbeChatGPTTools sends one synthetic request on the selected plan route.
-// There is no workspace history, session, or broker; the call is not executed.
+// ProbeCustomTools sends one synthetic request to a named endpoint and model.
 func ProbeCustomTools(ctx context.Context, endpoint, model string, transport http.RoundTripper) error {
 	target, err := provider.CustomProbeModel(endpoint, model, transport)
 	if err != nil {
@@ -22,6 +21,7 @@ func ProbeCustomTools(ctx context.Context, endpoint, model string, transport htt
 	return probeTools(ctx, target, "custom model")
 }
 
+// ProbeChatGPTTools sends one synthetic request on the selected plan route.
 func ProbeChatGPTTools(ctx context.Context, model string, transport http.RoundTripper) error {
 	route, err := resolveRoute(Config{Provider: "chatgpt", Model: model, ExplicitModel: true, Transport: transport}, "")
 	if err != nil {
@@ -36,6 +36,7 @@ func ProbeChatGPTTools(ctx context.Context, model string, transport http.RoundTr
 	return probeTools(ctx, pinned, "ChatGPT model")
 }
 
+// There is no workspace history, session, or broker; the call is not executed.
 func probeTools(ctx context.Context, target agent.Provider, label string) error {
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
