@@ -66,11 +66,20 @@ type Usage struct {
 	ReasoningTokens  *int64 `json:"reasoning_tokens,omitempty"`
 }
 
+// Quota is independent of token usage and local execution budgets. A limit
+// observation identifies a rejection, not the amount of remaining capacity.
+type Quota struct {
+	Remaining     string `json:"remaining"`
+	ObservedLimit string `json:"observed_limit,omitempty"`
+}
+
 type ModelResponse struct {
-	Message    Message `json:"message"`
-	StopReason string  `json:"stop_reason"`
-	Usage      *Usage  `json:"usage"`
-	RequestID  string  `json:"request_id,omitempty"`
+	Message     Message `json:"message"`
+	StopReason  string  `json:"stop_reason"`
+	Usage       *Usage  `json:"usage"`
+	UsageSource string  `json:"usage_source,omitempty"`
+	Quota       *Quota  `json:"quota,omitempty"`
+	RequestID   string  `json:"request_id,omitempty"`
 }
 
 type ModelRequest struct {
