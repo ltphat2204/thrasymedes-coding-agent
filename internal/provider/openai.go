@@ -140,7 +140,7 @@ func (p *OpenAI) Stream(ctx context.Context, request agent.ModelRequest, emit fu
 			if event.Type == "response.failed" {
 				code := string(event.Response.Error.Code)
 				result.ErrorCode = p.safePlanErrorCode(code)
-				return result, p.rejection(0, code, "", event.Response.Error.Message)
+				return result, p.streamRejection(ctx, stream, httpResponse, 0, code, "", event.Response.Error.Message)
 			}
 			if event.Type == "response.incomplete" {
 				result.StopReason = "incomplete"
@@ -180,7 +180,7 @@ func (p *OpenAI) Stream(ctx context.Context, request agent.ModelRequest, emit fu
 				diagnostic = p.diagnostic(httpResponse, usage(event.Response.Usage))
 				diagnostic.ErrorCode = p.safePlanErrorCode(event.Code)
 			}
-			return diagnostic, p.rejection(0, event.Code, event.Param, event.Message)
+			return diagnostic, p.streamRejection(ctx, stream, httpResponse, 0, event.Code, event.Param, event.Message)
 		}
 	}
 	if err := stream.Err(); err != nil {
@@ -193,10 +193,10 @@ func (p *OpenAI) Stream(ctx context.Context, request agent.ModelRequest, emit fu
 			if diagnostic != nil {
 				diagnostic.ErrorCode = p.safePlanErrorCode(apiErr.Code)
 			}
-			return diagnostic, p.rejection(apiErr.StatusCode, apiErr.Code, apiErr.Param, apiErr.Message)
+			return diagnostic, p.streamRejection(ctx, stream, httpResponse, apiErr.StatusCode, apiErr.Code, apiErr.Param, apiErr.Message)
 		}
 		if httpResponse != nil && httpResponse.StatusCode >= 400 {
-			return diagnostic, p.rejection(httpResponse.StatusCode, "", "", "")
+			return diagnostic, p.streamRejection(ctx, stream, httpResponse, httpResponse.StatusCode, "", "", "")
 		}
 		return nil, errors.New("OpenAI Responses request or stream failed; check network connectivity and the configured model")
 	}

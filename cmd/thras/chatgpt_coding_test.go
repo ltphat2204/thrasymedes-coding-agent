@@ -7,6 +7,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 )
 
 func signInCodingFixture(t *testing.T, c cliFixture, server string) {
@@ -88,6 +89,25 @@ func TestChatGPTPlanLimitInStreamNeverCompletesOrDispatches(t *testing.T) {
 				t.Fatalf("unsafe plan failure or fallback: %s", text)
 			}
 		})
+	}
+}
+
+func TestChatGPTPlanRateLimitHonorsRetryAfterWithoutRetrying(t *testing.T) {
+	c := newCLI(t)
+	var requests atomic.Int32
+	server := planServer(t, "", func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
+		planCodingRequest(t, r)
+		w.Header().Set("Retry-After", "1")
+		w.WriteHeader(http.StatusTooManyRequests)
+		_ = json.NewEncoder(w).Encode(obj{"error": obj{"code": "rate_limit_exceeded"}})
+	})
+	signInCodingFixture(t, c, server.URL)
+	cmd := c.chatGPT(server.URL, "", testKey, "run", "--provider", "chatgpt", "--model", "scripted-coding", "--output", "jsonl", "Question")
+	start := time.Now()
+	out := expectExit(t, cmd, 1)
+	if elapsed := time.Since(start); elapsed < time.Second || requests.Load() != 1 {
+		t.Fatalf("rate limit was not cooled down without retrying: %s, requests=%d, elapsed=%s", out, requests.Load(), elapsed)
 	}
 }
 
