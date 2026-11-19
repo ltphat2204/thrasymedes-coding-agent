@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 )
 
 const poolKeyB = "custom-pool-b-do-not-record"
@@ -147,5 +148,42 @@ func TestCustomPoolResumeUsesSavedRouteWithoutAnAssignment(t *testing.T) {
 	}
 	setPoolConfig(c, config)
 	finishedSession(t, expectExit(t, poolCommand(c, server.URL, "run", "--output", "jsonl", "next"), 0), "reply from b")
+	assertNoUnscriptedCustomRequest(t, c)
+}
+
+func TestCustomPoolRateLimitWaitsThenFailsOnPinnedRoute(t *testing.T) {
+	limited := make(chan time.Time, 1)
+	var calls atomic.Int32
+	server := poolServer(t, func(w http.ResponseWriter, _ *http.Request, member string) {
+		if calls.Add(1) == 1 {
+			if member != "a" {
+				t.Error("expected A to receive the first assignment")
+			}
+			w.Header().Set("Retry-After", "1")
+			limited <- time.Now()
+			w.WriteHeader(http.StatusTooManyRequests)
+			return
+		}
+		poolReply(w, member)
+	})
+	c := customCLI(t, server.URL)
+	setPoolConfig(c, poolConfig(server.URL))
+	out := expectExit(t, poolCommand(c, server.URL, "run", "--output", "jsonl", "limited"), 1)
+	select {
+	case at := <-limited:
+		if elapsed := time.Since(at); elapsed < time.Second || elapsed > 8*time.Second {
+			t.Fatalf("expected a bounded Retry-After cooldown, got %s", elapsed)
+		}
+	default:
+		t.Fatalf("did not reach custom inference: %s", out)
+	}
+	if !strings.Contains(string(out), "rate limit or quota reached") || calls.Load() != 1 {
+		t.Fatalf("rate limiting must stop without retry or fallback: %s", out)
+	}
+	id := records(t, string(out))[0]["session_id"].(string)
+	resume := poolCommand(c, server.URL, "resume", "--output", "jsonl", id)
+	resume.Stdin = strings.NewReader("try again on the original route\n")
+	finishedSession(t, expectExit(t, resume, 0), "reply from a")
+	finishedSession(t, expectExit(t, poolCommand(c, server.URL, "run", "--output", "jsonl", "new session"), 0), "reply from b")
 	assertNoUnscriptedCustomRequest(t, c)
 }
