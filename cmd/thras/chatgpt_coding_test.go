@@ -75,7 +75,8 @@ func TestChatGPTPlanLimitInStreamNeverCompletesOrDispatches(t *testing.T) {
 				}
 			}
 			quota, _ := diagnostic["quota"].(obj)
-			if diagnostic["stop_reason"] != "error" || diagnostic["error_code"] != limit || quota["remaining"] != "unknown" || diagnostic["request_id"] != "req_plan_limit" {
+			if diagnostic["stop_reason"] != "error" || diagnostic["error_code"] != limit || quota["remaining"] != "unknown" || quota["observed_limit"] != "stream_"+limit ||
+				quota["observed_limit_source"] != "locally-observed" || diagnostic["request_id"] != "req_plan_limit" {
 				t.Fatalf("missing structured plan failure: %s", out)
 			}
 			if kind == "response.failed" {
@@ -134,6 +135,20 @@ func TestChatGPTPlanRateLimitHonorsRetryAfterWithoutRetrying(t *testing.T) {
 			out := expectExit(t, cmd, 1)
 			if elapsed := time.Since(start); elapsed < tc.wait || requests.Load() != 1 {
 				t.Fatalf("rate limit was not cooled down without retrying: %s, requests=%d, elapsed=%s", out, requests.Load(), elapsed)
+			}
+			responses := customResponses(t, string(out))
+			if len(responses) != 1 {
+				t.Fatalf("missing 429 diagnostic: %s", out)
+			}
+			quota, _ := responses[0]["quota"].(obj)
+			if quota["remaining"] != "unknown" || quota["observed_limit"] != "http_429" || quota["observed_limit_source"] != "locally-observed" {
+				t.Fatalf("missing limit provenance: %v", quota)
+			}
+			if tc.name == "bounded" {
+				probe := c.chatGPT(server.URL, "", testKey, "models", "probe", "--provider", "chatgpt", "--model", "scripted-coding")
+				if out, err := probe.CombinedOutput(); err == nil || requests.Load() != 1 || !strings.Contains(string(out), "quota scope is cooling down") {
+					t.Fatalf("probe bypassed persisted ChatGPT app cooldown: %v\n%s", err, out)
+				}
 			}
 		})
 	}

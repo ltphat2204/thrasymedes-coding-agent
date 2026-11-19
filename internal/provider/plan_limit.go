@@ -2,44 +2,42 @@ package provider
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net/http"
-	"strconv"
-	"strings"
-	"time"
+
+	"thrasymedes/internal/agent"
 )
 
-const (
-	defaultPlanCooldown = time.Second
-	maxPlanCooldown     = 5 * time.Second
-)
-
-func (p *OpenAI) streamRejection(ctx context.Context, stream io.Closer, response *http.Response, status int, code, param, detail string) error {
-	if p.plan && (status == http.StatusTooManyRequests || code == "subscription_sharing_usage_limit_exceeded" || code == "rate_limit_exceeded" || code == "insufficient_quota") {
-		// Close the failed stream and cool down before returning control to the
-		// caller. Do not retry inference or infer a quota reset from this delay.
-		_ = stream.Close()
-		wait := time.NewTimer(planCooldown(response))
-		defer wait.Stop()
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-wait.C:
-		}
+func responsesLimit(status int, code string) string {
+	if status == http.StatusTooManyRequests {
+		return "http_429"
 	}
-	return p.rejection(status, code, param, detail)
+	switch code {
+	case "subscription_sharing_usage_limit_exceeded", "rate_limit_exceeded", "insufficient_quota":
+		if status == 0 {
+			return "stream_" + code
+		}
+		return "http_limit_error"
+	default:
+		return ""
+	}
 }
 
-func planCooldown(response *http.Response) time.Duration {
-	if response == nil {
-		return defaultPlanCooldown
+func (p *OpenAI) streamRejection(ctx context.Context, stream io.Closer, response *http.Response, result *agent.ModelResponse, status int, code, param, detail string) (*agent.ModelResponse, error) {
+	rejection := p.rejection(status, code, param, detail)
+	if limit := responsesLimit(status, code); limit != "" {
+		if result == nil {
+			result = p.diagnostic(response, nil)
+		}
+		result.Quota = &agent.Quota{Remaining: "unknown", ObservedLimit: limit, ObservedLimitSource: "locally-observed"}
+		if p.plan {
+			// Persist the observation before waiting so even a cancelled CLI
+			// cannot lift the cooldown for the next invocation.
+			_ = stream.Close()
+			delay, err := p.cooldown.observe(response)
+			rejection = errors.Join(rejection, err, waitCooldown(ctx, delay))
+		}
 	}
-	retryAfter := strings.TrimSpace(response.Header.Get("Retry-After"))
-	if seconds, err := strconv.ParseUint(retryAfter, 10, 64); err == nil {
-		return time.Duration(min(seconds, uint64(maxPlanCooldown/time.Second))) * time.Second
-	}
-	if until, err := http.ParseTime(retryAfter); err == nil {
-		return max(0, min(time.Until(until), maxPlanCooldown))
-	}
-	return defaultPlanCooldown
+	return result, rejection
 }

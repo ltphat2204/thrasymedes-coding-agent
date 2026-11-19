@@ -22,10 +22,11 @@ const maxResponseBytes = 1 << 20
 const chatGPTToolNamespace = "thras"
 
 type OpenAI struct {
-	service responses.ResponseService
-	model   string
-	secrets []string
-	plan    bool
+	service  responses.ResponseService
+	model    string
+	secrets  []string
+	plan     bool
+	cooldown cooldown
 }
 
 func NewOpenAI(model, key string, transport http.RoundTripper) *OpenAI {
@@ -137,10 +138,10 @@ func (p *OpenAI) Stream(ctx context.Context, request agent.ModelRequest, emit fu
 			}
 		case "response.completed", "response.incomplete", "response.failed":
 			result := p.diagnostic(httpResponse, usage(event.Response.Usage))
-			if event.Type == "response.failed" {
-				code := string(event.Response.Error.Code)
+			code := string(event.Response.Error.Code)
+			if event.Type == "response.failed" || (event.Type == "response.incomplete" && responsesLimit(0, code) != "") {
 				result.ErrorCode = p.safePlanErrorCode(code)
-				return result, p.streamRejection(ctx, stream, httpResponse, 0, code, "", event.Response.Error.Message)
+				return p.streamRejection(ctx, stream, httpResponse, result, 0, code, "", event.Response.Error.Message)
 			}
 			if event.Type == "response.incomplete" {
 				result.StopReason = "incomplete"
@@ -180,7 +181,7 @@ func (p *OpenAI) Stream(ctx context.Context, request agent.ModelRequest, emit fu
 				diagnostic = p.diagnostic(httpResponse, usage(event.Response.Usage))
 				diagnostic.ErrorCode = p.safePlanErrorCode(event.Code)
 			}
-			return diagnostic, p.streamRejection(ctx, stream, httpResponse, 0, event.Code, event.Param, event.Message)
+			return p.streamRejection(ctx, stream, httpResponse, diagnostic, 0, event.Code, event.Param, event.Message)
 		}
 	}
 	if err := stream.Err(); err != nil {
@@ -193,10 +194,10 @@ func (p *OpenAI) Stream(ctx context.Context, request agent.ModelRequest, emit fu
 			if diagnostic != nil {
 				diagnostic.ErrorCode = p.safePlanErrorCode(apiErr.Code)
 			}
-			return diagnostic, p.streamRejection(ctx, stream, httpResponse, apiErr.StatusCode, apiErr.Code, apiErr.Param, apiErr.Message)
+			return p.streamRejection(ctx, stream, httpResponse, diagnostic, apiErr.StatusCode, apiErr.Code, apiErr.Param, apiErr.Message)
 		}
 		if httpResponse != nil && httpResponse.StatusCode >= 400 {
-			return diagnostic, p.streamRejection(ctx, stream, httpResponse, httpResponse.StatusCode, "", "", "")
+			return p.streamRejection(ctx, stream, httpResponse, diagnostic, httpResponse.StatusCode, "", "", "")
 		}
 		return nil, errors.New("OpenAI Responses request or stream failed; check network connectivity and the configured model")
 	}
