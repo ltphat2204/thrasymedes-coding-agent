@@ -36,59 +36,86 @@ var (
 	errChatGPTPermission    = errors.New("ChatGPT identity verified but ChatGPT plan permission was not granted; run thras accounts login openai to grant it, or manage usage at " + ChatGPTUsageURL)
 )
 
-func LoginChatGPT(ctx context.Context, transport http.RoundTripper, browser Browser) error {
+type ChatGPTLoginOptions struct {
+	NewRegistration bool
+	AccountID       string
+}
+
+func LoginChatGPT(ctx context.Context, transport http.RoundTripper, browser Browser, options ChatGPTLoginOptions) (string, error) {
 	workspace, err := os.Getwd()
 	if err != nil {
-		return errChatGPTStore
+		return "", errChatGPTStore
 	}
 	dir, err := chatGPTDir(true, workspace)
 	if err != nil {
-		return err
+		return "", err
 	}
 	unlock, err := lockChatGPT(dir)
 	if err != nil {
-		return err
+		return "", err
 	}
 	defer unlock()
 	existing, err := readChatGPTConnection(dir)
 	if err != nil && !os.IsNotExist(err) {
-		return err
+		return "", err
 	}
-	if existing != nil {
-		if _, err := existing.InferenceCredential(); err == nil && time.Now().Add(30*time.Second).Before(existing.expiresAt()) {
-			return errors.New("a ChatGPT connection already exists; sign out before replacing it")
-		}
+	selected, err := selectChatGPTRegistration(dir, existing, options)
+	if err != nil {
+		return "", err
 	}
 	hostID, err := chatGPTHostID(dir)
 	if err != nil {
-		return err
+		return "", err
 	}
 	var signIn chatGPTSignIn
-	if existing != nil {
-		if existing.HostID != hostID {
-			return errChatGPTStore
-		}
-		signIn = chatGPTSignIn{clientID: existing.ClientID, idTokenHint: existing.IDToken,
-			consent: !existing.SignedOut && !existing.HasPlanPermission()}
+	if selected != nil {
+		signIn = chatGPTSignIn{clientID: selected.ClientID, idTokenHint: selected.IDToken,
+			consent: !selected.SignedOut && !selected.HasPlanPermission()}
 	}
 	grant, err := authorizeChatGPT(ctx, browser, hostID, signIn)
 	if err != nil {
-		return err
+		return "", err
 	}
 	conn, err := exchangeChatGPTGrant(ctx, chatGPTHTTPClient(transport), grant, hostID)
 	if err != nil {
-		return err
+		return "", err
 	}
-	if existing != nil && conn.AccountID() != existing.AccountID() {
-		return errors.New("authorization returned a different ChatGPT identity; original connection unchanged")
+	account := conn.AccountID()
+	if selected != nil && account != selected.AccountID() {
+		return "", errors.New("authorization returned a different ChatGPT identity; original connection unchanged")
+	}
+	if existing != nil && account != existing.AccountID() {
+		if err := archiveChatGPTRegistration(dir, existing); err != nil {
+			return "", err
+		}
 	}
 	if err := saveChatGPTConnection(dir, conn); err != nil {
-		return err
+		return "", err
 	}
 	if !conn.HasPlanPermission() {
-		return errChatGPTPermission
+		return account, errChatGPTPermission
 	}
-	return nil
+	return account, nil
+}
+
+func selectChatGPTRegistration(dir string, existing *ChatGPTConnection, options ChatGPTLoginOptions) (*ChatGPTConnection, error) {
+	if options.AccountID != "" && (!ValidChatGPTAccountID(options.AccountID) || options.NewRegistration) {
+		return nil, errors.New("select a saved ChatGPT account by its account ID or use --new")
+	}
+	switching := options.NewRegistration || (options.AccountID != "" && (existing == nil || existing.AccountID() != options.AccountID))
+	if existing != nil && !existing.SignedOut {
+		_, usable := existing.InferenceCredential()
+		if switching || (usable == nil && time.Now().Add(30*time.Second).Before(existing.expiresAt())) {
+			return nil, errors.New("a ChatGPT connection already exists; sign out before replacing it")
+		}
+	}
+	if options.NewRegistration {
+		return nil, nil
+	}
+	if switching {
+		return loadChatGPTRegistration(dir, options.AccountID)
+	}
+	return existing, nil
 }
 
 // Authorization and catalog requests never follow redirects. Tests substitute

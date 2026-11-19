@@ -14,7 +14,7 @@ func resolveChatGPT(cfg Config, workspace string) (resolvedRoute, error) {
 	if cfg.saved == nil && (!cfg.ExplicitModel || !validModel.MatchString(cfg.Model)) {
 		return resolvedRoute{}, errors.New("select a ChatGPT model with --model; see thras models list --provider chatgpt")
 	}
-	if cfg.saved != nil && (!validModel.MatchString(cfg.Model) || cfg.saved.Endpoint != provider.ChatGPTEndpoint || cfg.saved.Account == "") {
+	if cfg.saved != nil && (!validModel.MatchString(cfg.Model) || cfg.saved.Endpoint != provider.ChatGPTEndpoint || !provider.ValidChatGPTAccountID(cfg.saved.Account)) {
 		return resolvedRoute{}, errModelRoute
 	}
 	conn, err := provider.LoadChatGPTConnection(workspace)
@@ -22,7 +22,7 @@ func resolveChatGPT(cfg Config, workspace string) (resolvedRoute, error) {
 		return resolvedRoute{}, err
 	}
 	if cfg.saved != nil && cfg.saved.Account != conn.AccountID() {
-		return resolvedRoute{}, errors.New("session belongs to a different ChatGPT account; reconnect the original account or start a new session")
+		return resolvedRoute{}, errors.New("session belongs to a different ChatGPT account; sign out and reconnect the original account with thras accounts login openai --account ACCOUNT_ID, or start a new session")
 	}
 	if err := conn.RequirePlan(); err != nil {
 		return resolvedRoute{}, err

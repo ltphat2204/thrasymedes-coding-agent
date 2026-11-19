@@ -61,6 +61,73 @@ func TestChatGPTResumeInfersSavedRouteWithoutConsultingCatalog(t *testing.T) {
 	}
 }
 
+func TestChatGPTResumeRejectsAnotherActiveIdentityBeforeRefreshOrInference(t *testing.T) {
+	c := newCLI(t)
+	var requests atomic.Int32
+	original := planServer(t, "", func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/.well-known/openid-configuration":
+			fmt.Fprint(w, `{"revocation_endpoint":"https://auth.openai.com/api/accounts/oauth/revoke"}`)
+		case "/api/accounts/oauth/revoke":
+		case "/v1/responses":
+			if r.Header.Get("Authorization") != "Bearer "+planAccess {
+				t.Error("original account used a replacement credential")
+			}
+			requests.Add(1)
+			planReply(w)
+		default:
+			t.Error("unexpected credential request")
+		}
+	})
+	loginPlan(t, c, original.URL)
+	id := startPinnedPlan(t, c, original.URL)
+	events, before := c.session(id)
+	account := events[0]["data"].(obj)["account"].(string)
+	logout := func(server string) {
+		t.Helper()
+		if out, err := c.chatGPT(server, "", "", "accounts", "logout", "openai").CombinedOutput(); err != nil {
+			t.Fatalf("logout failed: %s (%v)", out, err)
+		}
+	}
+	logout(original.URL)
+	other := planServer(t, "near-expiry-other", func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/.well-known/openid-configuration":
+			fmt.Fprint(w, `{"revocation_endpoint":"https://auth.openai.com/api/accounts/oauth/revoke"}`)
+		case "/api/accounts/oauth/revoke":
+		default:
+			t.Error("resume sent a model request using the other account")
+		}
+	}, func(w http.ResponseWriter, r *http.Request) {
+		t.Error("resume tried to refresh the other account")
+		w.WriteHeader(http.StatusBadRequest)
+	})
+	out, err := c.chatGPT(other.URL, "", "", "accounts", "login", "openai", "--new").CombinedOutput()
+	if err != nil || !strings.Contains(string(out), "Using ChatGPT plan") {
+		t.Fatalf("could not explicitly sign in as a different account: %s (%v)", out, err)
+	}
+	cmd := c.chatGPT(other.URL, "", testKey, "resume", id)
+	cmd.Stdin = strings.NewReader("do not send this\n")
+	out, err = cmd.CombinedOutput()
+	if err == nil || !strings.Contains(string(out), "different ChatGPT account") || !strings.Contains(string(out), "original account") {
+		t.Fatalf("different account refusal was not actionable: %s (%v)", out, err)
+	}
+	_, after := c.session(id)
+	if before != after {
+		t.Fatal("refused resume changed the session")
+	}
+	logout(other.URL)
+	out, err = c.chatGPT(original.URL, "signed-out-returning", "", "accounts", "login", "openai", "--account", account).CombinedOutput()
+	if err != nil || !strings.Contains(string(out), "Using ChatGPT plan") {
+		t.Fatalf("original registration could not be reused: %s (%v)", out, err)
+	}
+	cmd = c.chatGPT(original.URL, "", testKey, "resume")
+	cmd.Stdin = strings.NewReader("now resume\n")
+	if out, err := cmd.CombinedOutput(); err != nil || requests.Load() != 2 || !strings.Contains(string(out), "Pinned plan reply") {
+		t.Fatalf("original account could not resume its latest session: %s (%v)", out, err)
+	}
+}
+
 func TestChatGPTLogoutClearsTokensAndStopsAnOpenConversation(t *testing.T) {
 	for _, mode := range []string{"success", "transient", "unconfirmed", "off-origin", "redirect"} {
 		t.Run(mode, func(t *testing.T) {

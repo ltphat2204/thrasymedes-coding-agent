@@ -34,11 +34,15 @@ func entrypointWithBrowser(args []string, stdout, stderr io.Writer, transport ht
 	}
 	switch args[0] {
 	case "accounts":
-		if len(args) != 3 || args[2] != "openai" || (args[1] != "login" && args[1] != "logout") {
+		if len(args) < 3 || args[2] != "openai" || (args[1] != "login" && args[1] != "logout") {
 			fmt.Fprintln(stderr, usage)
 			return 2
 		}
 		if args[1] == "logout" {
+			if len(args) != 3 {
+				fmt.Fprintln(stderr, usage)
+				return 2
+			}
 			result, err := provider.LogoutChatGPT(ctx, transport)
 			if err != nil {
 				fmt.Fprintln(stderr, err)
@@ -54,8 +58,23 @@ func entrypointWithBrowser(args []string, stdout, stderr io.Writer, transport ht
 			}
 			return 0
 		}
+		var options provider.ChatGPTLoginOptions
+		switch {
+		case len(args) == 3:
+		case len(args) == 4 && args[3] == "--new":
+			options.NewRegistration = true
+		case len(args) == 5 && args[3] == "--account" && provider.ValidChatGPTAccountID(args[4]):
+			options.AccountID = args[4]
+		default:
+			fmt.Fprintln(stderr, usage)
+			return 2
+		}
 		fmt.Fprintln(stderr, chatGPTNotice)
-		if err := provider.LoginChatGPT(ctx, transport, browser); err != nil {
+		account, err := provider.LoginChatGPT(ctx, transport, browser, options)
+		if account != "" {
+			fmt.Fprintln(stdout, "ChatGPT account ID:", account)
+		}
+		if err != nil {
 			fmt.Fprintln(stderr, err)
 			return 1
 		}
@@ -74,7 +93,7 @@ func entrypointWithBrowser(args []string, stdout, stderr io.Writer, transport ht
 const usage = `Usage: thras run [OPTIONS] 'question'
        thras chat [OPTIONS]
        thras resume [OPTIONS] [SESSION_ID]
-       thras accounts login openai
+       thras accounts login openai [--new | --account ACCOUNT_ID]
        thras accounts logout openai
        thras models list --provider chatgpt | --endpoint ENDPOINT
 Options: --provider openai|chatgpt, --model MODEL_OR_ROUTE, --output text|json|jsonl, --non-interactive`

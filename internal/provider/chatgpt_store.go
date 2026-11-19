@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -48,6 +49,14 @@ type ChatGPTConnection struct {
 // not to the current access token. No token or user identifier enters the log.
 func (c *ChatGPTConnection) AccountID() string {
 	return fmt.Sprintf("%x", sha256.Sum256([]byte("thras/chatgpt/account/v1\x00"+c.Issuer+"\x00"+c.Subject+"\x00"+c.ClientID)))
+}
+
+func ValidChatGPTAccountID(s string) bool {
+	if len(s) != sha256.Size*2 || s != strings.ToLower(s) {
+		return false
+	}
+	_, err := hex.DecodeString(s)
+	return err == nil
 }
 
 // Secrets identifies local credential material to exclude from model and tool data.
@@ -199,7 +208,11 @@ func privateChatGPTRead(dir, name string) ([]byte, error) {
 }
 
 func readChatGPTConnection(dir string) (*ChatGPTConnection, error) {
-	b, err := privateChatGPTRead(dir, chatGPTConnectionFile)
+	return readChatGPTRegistration(dir, chatGPTConnectionFile)
+}
+
+func readChatGPTRegistration(dir, name string) (*ChatGPTConnection, error) {
+	b, err := privateChatGPTRead(dir, name)
 	if err != nil {
 		if os.IsNotExist(err) {
 			return nil, err
@@ -210,15 +223,43 @@ func readChatGPTConnection(dir string) (*ChatGPTConnection, error) {
 	if json.Unmarshal(b, &c) != nil || c.Issuer != chatGPTIssuer || c.Subject == "" || c.ClientID == "" || c.ClientID == dynamicClient || c.HostID == "" {
 		return nil, errChatGPTStore
 	}
+	host, err := privateChatGPTRead(dir, chatGPTHostFile)
+	if err != nil || c.HostID != string(host) {
+		return nil, errChatGPTStore
+	}
 	return &c, nil
 }
 
+func archiveChatGPTRegistration(dir string, conn *ChatGPTConnection) error {
+	if !conn.SignedOut {
+		return errChatGPTStore
+	}
+	archived := *conn
+	archived.chatGPTTokens = chatGPTTokens{}
+	return writeChatGPTRegistration(dir, "chatgpt-account-"+conn.AccountID()+".json", &archived)
+}
+
+func loadChatGPTRegistration(dir, account string) (*ChatGPTConnection, error) {
+	conn, err := readChatGPTRegistration(dir, "chatgpt-account-"+account+".json")
+	if os.IsNotExist(err) {
+		return nil, errors.New("saved ChatGPT account not found; use the account ID shown at sign-in")
+	}
+	if err != nil || !conn.SignedOut || conn.AccountID() != account || conn.AccessToken != "" || conn.RefreshToken != "" || conn.IDToken != "" {
+		return nil, errChatGPTStore
+	}
+	return conn, nil
+}
+
 func saveChatGPTConnection(dir string, conn *ChatGPTConnection) error {
+	return writeChatGPTRegistration(dir, chatGPTConnectionFile, conn)
+}
+
+func writeChatGPTRegistration(dir, name string, conn *ChatGPTConnection) error {
 	b, err := json.Marshal(conn)
 	if err != nil {
 		return errChatGPTStore
 	}
-	return privateChatGPTWrite(dir, chatGPTConnectionFile, b)
+	return privateChatGPTWrite(dir, name, b)
 }
 
 func privateChatGPTWrite(dir, name string, b []byte) error {

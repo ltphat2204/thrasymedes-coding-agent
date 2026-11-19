@@ -147,6 +147,7 @@ func planServer(t *testing.T, mode string, inference http.HandlerFunc, refresh .
 			}
 			claims := obj{"iss": "https://auth.openai.com", "aud": "oaiapp_scripted", "sub": "scripted-subject", "nonce": auth.Get("nonce"), "exp": time.Now().Add(time.Hour).Unix(), "iat": time.Now().Unix()}
 			scopes := planPermission
+			access, refresh := planAccess, planRefresh
 			switch mode {
 			case "missing-scope":
 				scopes = "openid profile email offline_access resource.invoke"
@@ -154,8 +155,9 @@ func planServer(t *testing.T, mode string, inference http.HandlerFunc, refresh .
 				claims["iss"] = "https://example.invalid"
 			case "wrong-audience":
 				claims["aud"] = "oaiapp_other"
-			case "different-subject":
+			case "different-subject", "near-expiry-other":
 				claims["sub"] = "scripted-other-subject"
+				access, refresh = "other-"+planAccess, "other-"+planRefresh
 			case "bad-nonce":
 				claims["nonce"] = "invalid-nonce"
 			case "expired":
@@ -172,10 +174,10 @@ func planServer(t *testing.T, mode string, inference http.HandlerFunc, refresh .
 				signature[0] ^= 1
 			}
 			expires := 3600
-			if mode == "short-access" {
+			if mode == "short-access" || mode == "near-expiry-other" {
 				expires = 1
 			}
-			_ = json.NewEncoder(w).Encode(obj{"access_token": planAccess, "refresh_token": planRefresh, "token_type": "Bearer", "expires_in": expires, "scope": scopes, "id_token": unsigned + "." + base64.RawURLEncoding.EncodeToString(signature)})
+			_ = json.NewEncoder(w).Encode(obj{"access_token": access, "refresh_token": refresh, "token_type": "Bearer", "expires_in": expires, "scope": scopes, "id_token": unsigned + "." + base64.RawURLEncoding.EncodeToString(signature)})
 		case "/.well-known/jwks.json":
 			if r.Method != "GET" || r.Header.Get("Authorization") != "" {
 				t.Error("unexpected JWKS request")
