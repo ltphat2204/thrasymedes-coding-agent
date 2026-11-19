@@ -31,7 +31,7 @@ type projectCheck struct {
 	review string
 }
 
-func parseCheck(workspace, secret, config string) (projectCheck, error) {
+func parseCheck(workspace, config string, secrets []string) (projectCheck, error) {
 	if config == "" {
 		return projectCheck{}, nil
 	}
@@ -42,7 +42,7 @@ func parseCheck(workspace, secret, config string) (projectCheck, error) {
 	}
 	argv, quoted := make([]string, 0, len(fields)), make([]string, 0, len(fields))
 	for _, arg := range fields {
-		if arg == nil || strings.ContainsAny(*arg, "\x00\ufffd") || (secret != "" && strings.Contains(*arg, secret)) {
+		if arg == nil || strings.ContainsAny(*arg, "\x00\ufffd") || textsafe.ContainsSecret(*arg, secrets...) {
 			return projectCheck{}, invalid
 		}
 		argv = append(argv, *arg)
@@ -157,7 +157,7 @@ func (b *Workspace) runCheck(turn context.Context, start func() error) (agent.To
 			observed.Signal = status.Signal().String()
 		}
 	}
-	content, truncated := captured.result(b.secret)
+	content, truncated := captured.result(b.secrets)
 	result := agent.ToolResult{Check: observed, Content: content, Truncated: truncated}
 	switch {
 	case errors.Is(interrupted, context.DeadlineExceeded):
@@ -195,8 +195,8 @@ func (w *checkOutput) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
-func (w *checkOutput) result(secret string) (string, bool) {
-	content := strings.ToValidUTF8(textsafe.Redact(w.data.String(), secret), "\ufffd")
+func (w *checkOutput) result(secrets []string) (string, bool) {
+	content := strings.ToValidUTF8(textsafe.Redact(w.data.String(), secrets...), "\ufffd")
 	content, capped := textsafe.CapUTF8(content, checkOutputLimit)
 	return content, w.truncated || capped
 }

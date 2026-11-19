@@ -13,6 +13,7 @@ import (
 
 	"thrasymedes/internal/agent"
 	"thrasymedes/internal/app"
+	"thrasymedes/internal/provider"
 )
 
 func main() {
@@ -20,6 +21,10 @@ func main() {
 }
 
 func entrypoint(args []string, stdout, stderr io.Writer, transport http.RoundTripper) int {
+	return entrypointWithBrowser(args, stdout, stderr, transport, openBrowser)
+}
+
+func entrypointWithBrowser(args []string, stdout, stderr io.Writer, transport http.RoundTripper, browser provider.Browser) int {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
@@ -28,6 +33,20 @@ func entrypoint(args []string, stdout, stderr io.Writer, transport http.RoundTri
 		return 0
 	}
 	switch args[0] {
+	case "accounts":
+		if len(args) != 3 || args[1] != "login" || args[2] != "openai" {
+			fmt.Fprintln(stderr, usage)
+			return 2
+		}
+		fmt.Fprintln(stderr, chatGPTNotice)
+		if err := provider.LoginChatGPT(ctx, transport, browser); err != nil {
+			fmt.Fprintln(stderr, err)
+			return 1
+		}
+		fmt.Fprintln(stdout, "ChatGPT connection authorized. Using ChatGPT plan. Manage usage:", provider.ChatGPTUsageURL)
+		return 0
+	case "models":
+		return listModels(ctx, args[1:], stdout, stderr, transport)
 	case "run", "chat", "resume":
 		return run(ctx, args[0], args[1:], stdout, stderr, transport)
 	default:
@@ -39,7 +58,9 @@ func entrypoint(args []string, stdout, stderr io.Writer, transport http.RoundTri
 const usage = `Usage: thras run [OPTIONS] 'question'
        thras chat [OPTIONS]
        thras resume [OPTIONS] [SESSION_ID]
-Options: --model MODEL, --output text|json|jsonl, --non-interactive`
+       thras accounts login openai
+       thras models list --provider chatgpt
+Options: --provider openai|chatgpt, --model MODEL, --output text|json|jsonl, --non-interactive`
 
 const maxPrompt = 32768
 
@@ -49,6 +70,7 @@ func run(ctx context.Context, command string, args []string, stdout, stderr io.W
 	flags.SetOutput(io.Discard)
 	format := flags.String("output", "text", "output format")
 	model := flags.String("model", "gpt-4.1-mini", "OpenAI Responses model ID")
+	providerName := flags.String("provider", "", "model provider")
 	nonInteractive := flags.Bool("non-interactive", false, "refuse tools that require approval")
 	if err := flags.Parse(args); err != nil {
 		if err == flag.ErrHelp {
@@ -93,14 +115,21 @@ func run(ctx context.Context, command string, args []string, stdout, stderr io.W
 	}
 	explicitModel := false
 	flags.Visit(func(f *flag.Flag) { explicitModel = explicitModel || f.Name == "model" })
+	var apiKey string
+	if *providerName == "" || *providerName == "openai" {
+		apiKey = os.Getenv("OPENAI_API_KEY")
+	}
 	s, err := app.Open(app.Config{
-		Model: *model, ExplicitModel: explicitModel, OpenAIKey: os.Getenv("OPENAI_API_KEY"),
+		Provider: *providerName, Model: *model, ExplicitModel: explicitModel, OpenAIKey: apiKey,
 		ProjectCheck: os.Getenv("THRAS_PROJECT_CHECK"), Resume: command == "resume", SessionID: sessionID, Transport: transport,
 	})
 	if err != nil {
 		return output.fail("setup", "", err.Error())
 	}
 	defer s.Close()
+	if *providerName == "chatgpt" {
+		fmt.Fprintln(stderr, "Using ChatGPT plan.", provider.ChatGPTEndpoint, "model:", *model, "· Manage usage:", provider.ChatGPTUsageURL)
+	}
 	var approve agent.Approve
 	if !*nonInteractive {
 		approve = terminalApproval(os.Stdin, stderr)

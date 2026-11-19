@@ -47,9 +47,11 @@ type Header struct {
 	Device                uint64 `json:"device"`
 	Inode                 uint64 `json:"inode"`
 	Provider              string `json:"provider"`
+	Endpoint              string `json:"endpoint,omitempty"`
+	Account               string `json:"account,omitempty"`
 	Model                 string `json:"model"`
 	CheckDigest           string `json:"project_check_digest,omitempty"`
-	CredentialFingerprint string `json:"credential_fingerprint"`
+	CredentialFingerprint string `json:"credential_fingerprint,omitempty"`
 }
 
 type Log struct {

@@ -23,12 +23,12 @@ const readTool = "read_file"
 
 type Workspace struct {
 	workspace *os.Root
-	secret    string
+	secrets   []string
 	check     projectCheck
 }
 
-func Open(workspace, secret, checkConfig string) (*Workspace, error) {
-	check, err := parseCheck(workspace, secret, checkConfig)
+func Open(workspace, checkConfig string, secrets ...string) (*Workspace, error) {
+	check, err := parseCheck(workspace, checkConfig, secrets)
 	if err != nil {
 		return nil, err
 	}
@@ -45,7 +45,7 @@ func Open(workspace, secret, checkConfig string) (*Workspace, error) {
 		root.Close()
 		return nil, errors.New("select a plain workspace or conventional Git checkout, not Git metadata or a linked checkout")
 	}
-	return &Workspace{workspace: root, secret: secret, check: check}, nil
+	return &Workspace{workspace: root, secrets: secrets, check: check}, nil
 }
 
 func (b *Workspace) Close() error { return b.workspace.Close() }
@@ -102,7 +102,7 @@ func (b *Workspace) read(args string) agent.ToolResult {
 	if !utf8.Valid(data) || strings.IndexByte(string(data), 0) >= 0 {
 		return fail("read_file requires a UTF-8 text file")
 	}
-	content, capped := textsafe.CapUTF8(textsafe.Redact(string(data), b.secret), readLimit)
+	content, capped := textsafe.CapUTF8(textsafe.Redact(string(data), b.secrets...), readLimit)
 	return agent.ToolResult{Content: content, Truncated: truncated || capped}
 }
 

@@ -6,11 +6,22 @@ import (
 	"unicode/utf8"
 )
 
-func Redact(text, secret string) string {
-	if secret == "" {
-		return text
+func Redact(text string, secrets ...string) string {
+	for _, secret := range secrets {
+		if secret != "" {
+			text = strings.ReplaceAll(text, secret, "[REDACTED]")
+		}
 	}
-	return strings.ReplaceAll(text, secret, "[REDACTED]")
+	return text
+}
+
+func ContainsSecret(text string, secrets ...string) bool {
+	for _, secret := range secrets {
+		if secret != "" && strings.Contains(text, secret) {
+			return true
+		}
+	}
+	return false
 }
 
 // CapUTF8 bounds already valid UTF-8 without cutting a rune in half.

@@ -1,21 +1,17 @@
-// Package app opens M0 coding sessions and runs turns without a CLI or terminal.
+// Package app opens coding sessions and runs turns without a CLI or terminal.
 package app
 
 import (
 	"context"
-	"crypto/sha256"
 	"errors"
-	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
 	"regexp"
-	"strings"
 	"syscall"
 
 	"thrasymedes/internal/agent"
 	"thrasymedes/internal/broker"
-	"thrasymedes/internal/provider"
 	"thrasymedes/internal/session"
 	"thrasymedes/internal/textsafe"
 )
@@ -24,26 +20,20 @@ var validModel = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}$`)
 
 type Config struct {
 	Workspace, Model, OpenAIKey, ProjectCheck string
+	Provider                                  string
 	ExplicitModel, Resume                     bool
 	SessionID                                 string
 	Transport                                 http.RoundTripper
 }
 
 type Session struct {
-	log    *session.Log
-	tools  *broker.Workspace
-	model  agent.Provider
-	secret string
+	log     *session.Log
+	tools   *broker.Workspace
+	model   agent.Provider
+	secrets []string
 }
 
 func Open(cfg Config) (*Session, error) {
-	key := strings.TrimSpace(cfg.OpenAIKey)
-	if key == "" {
-		return nil, errors.New("set OPENAI_API_KEY to use the OpenAI Responses provider")
-	}
-	if !validModel.MatchString(cfg.Model) || strings.Contains(cfg.Model, key) {
-		return nil, errors.New("invalid OpenAI model ID; specify a supported Responses model with --model")
-	}
 	workspace := cfg.Workspace
 	var err error
 	if workspace == "" {
@@ -55,14 +45,21 @@ func Open(cfg Config) (*Session, error) {
 	if err == nil {
 		workspace, err = filepath.EvalSymlinks(workspace)
 	}
-	if err != nil || strings.Contains(workspace, key) {
+	if err != nil {
 		return nil, errors.New("could not determine the workspace directory")
 	}
-	tools, err := broker.Open(workspace, key, cfg.ProjectCheck)
+	route, err := resolveRoute(cfg, workspace)
 	if err != nil {
 		return nil, err
 	}
-	s := &Session{tools: tools, secret: key}
+	if textsafe.ContainsSecret(workspace, route.secrets...) {
+		return nil, errors.New("could not determine the workspace directory")
+	}
+	tools, err := broker.Open(workspace, cfg.ProjectCheck, route.secrets...)
+	if err != nil {
+		return nil, err
+	}
+	s := &Session{tools: tools, secrets: route.secrets}
 	opened := false
 	defer func() {
 		if !opened {
@@ -75,8 +72,8 @@ func Open(cfg Config) (*Session, error) {
 	}
 	st := identity.Sys().(*syscall.Stat_t)
 	header := session.Header{Workspace: workspace, Device: uint64(st.Dev), Inode: uint64(st.Ino),
-		Provider: "openai", Model: cfg.Model, CheckDigest: tools.CheckDigest(),
-		CredentialFingerprint: fmt.Sprintf("%x", sha256.Sum256([]byte("thras/openai/credential/v1\x00"+key)))}
+		Provider: route.provider, Endpoint: route.endpoint, Account: route.account, Model: cfg.Model,
+		CheckDigest: tools.CheckDigest(), CredentialFingerprint: route.credentialFingerprint}
 	if cfg.Resume {
 		s.log, err = session.Open(cfg.SessionID, identity)
 	} else {
@@ -86,22 +83,22 @@ func Open(cfg Config) (*Session, error) {
 		return nil, err
 	}
 	if cfg.Resume {
-		if err := checkResume(s.log.Header, header, cfg.ExplicitModel, key); err != nil {
+		if err := checkResume(s.log.Header, header, cfg.ExplicitModel, route.secrets); err != nil {
 			return nil, err
 		}
 	}
-	s.model = provider.NewOpenAI(s.log.Header.Model, key, cfg.Transport)
+	s.model = route.newModel(s.log.Header.Model)
 	opened = true
 	return s, nil
 }
 
-func checkResume(saved, selected session.Header, explicitModel bool, key string) error {
+func checkResume(saved, selected session.Header, explicitModel bool, secrets []string) error {
 	switch {
 	case selected.Workspace != saved.Workspace || selected.Device != saved.Device || selected.Inode != saved.Inode:
 		return errors.New("session workspace differs; resume from the original workspace directory")
 	case selected.CredentialFingerprint != saved.CredentialFingerprint:
 		return errors.New("session OpenAI credential differs or is unbound; use the original credential or start a new session")
-	case saved.Provider != selected.Provider || !validModel.MatchString(saved.Model) || strings.Contains(saved.Model, key) ||
+	case saved.Provider != selected.Provider || !validModel.MatchString(saved.Model) || textsafe.ContainsSecret(saved.Model, secrets...) ||
 		(explicitModel && selected.Model != saved.Model):
 		return errors.New("session model route differs; omit --model or use the original model")
 	case selected.CheckDigest != saved.CheckDigest:
@@ -153,7 +150,7 @@ func (s *Session) Turn(ctx context.Context, prompt string, approve agent.Approve
 	if err != nil {
 		outcome = agent.Outcome{Status: "failed", Error: err.Error()}
 	} else {
-		outcome = agent.Turn(ctx, s.model, s.tools, approve, history, textsafe.Redact(prompt, s.secret), taskID, emit)
+		outcome = agent.Turn(ctx, s.model, s.tools, approve, history, textsafe.Redact(prompt, s.secrets...), taskID, emit)
 	}
 	finished, err := s.log.Record(taskID, "task.finished", taskID, outcome)
 	return finished, outcome, err
