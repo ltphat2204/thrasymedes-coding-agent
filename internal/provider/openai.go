@@ -266,8 +266,13 @@ func (p *OpenAI) items(output []responses.ResponseOutputItemUnion, encryptedByID
 			if call.CallID == "" || call.Name == "" || (call.Status != "" && call.Status != "completed") {
 				return nil, errors.New("OpenAI returned an incomplete function call")
 			}
-			if p.plan && call.Namespace != chatGPTToolNamespace {
-				return nil, errors.New("ChatGPT returned a call outside the Thrasymedes tool namespace; no pending tools were run")
+			if p.plan {
+				if call.Namespace != chatGPTToolNamespace {
+					return nil, errors.New("ChatGPT returned a call outside the Thrasymedes tool namespace; no pending tools were run")
+				}
+				if !json.Valid([]byte(call.Arguments)) {
+					return nil, errors.New("ChatGPT returned incomplete or malformed function arguments; no pending tools were run")
+				}
 			}
 			if p.hasSecret(call.CallID) || p.hasSecret(call.Name) || p.hasSecret(call.Arguments) {
 				return nil, errors.New("OpenAI returned a credential in a tool call; no pending tools were run")
