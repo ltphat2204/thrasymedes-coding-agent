@@ -49,30 +49,35 @@ func toolServer(t *testing.T, name string, calls []obj, result func(obj)) *httpt
 			w.WriteHeader(http.StatusBadRequest)
 			return
 		}
-		var req struct {
-			Input []struct {
-				Type, Output string
-				ID           string `json:"call_id"`
-			}
-		}
-		if err := json.Unmarshal([]byte(body), &req); err != nil {
-			t.Error(err)
-		}
-		results := obj{}
-		for _, item := range req.Input {
-			if item.Type == "function_call_output" {
-				var toolResult obj
-				if err := json.Unmarshal([]byte(item.Output), &toolResult); err != nil {
-					t.Error(err)
-				}
-				results[item.ID] = toolResult
-			}
-		}
-		result(results)
+		result(toolResults(t, body))
 		answer(w, "Tool outcome received.", nil)
 	}))
 	t.Cleanup(server.Close)
 	return server
+}
+
+func toolResults(t *testing.T, body string) obj {
+	t.Helper()
+	var req struct {
+		Input []struct {
+			Type, Output string
+			ID           string `json:"call_id"`
+		}
+	}
+	if err := json.Unmarshal([]byte(body), &req); err != nil {
+		t.Error(err)
+	}
+	results := obj{}
+	for _, item := range req.Input {
+		if item.Type == "function_call_output" {
+			var toolResult obj
+			if err := json.Unmarshal([]byte(item.Output), &toolResult); err != nil {
+				t.Error(err)
+			}
+			results[item.ID] = toolResult
+		}
+	}
+	return results
 }
 
 func (c cliFixture) content(path, want string) {
