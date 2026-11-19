@@ -160,7 +160,7 @@ func TestChatGPTInterruptDoesNotReplayEarlierTool(t *testing.T) {
 	continuing := make(chan struct{})
 	call := planTool(editCall("edit", "note.txt", "after"))
 	server := planServer(t, "", func(w http.ResponseWriter, r *http.Request) {
-		planCodingRequest(t, r)
+		request := planCodingRequest(t, r)
 		switch rounds.Add(1) {
 		case 1:
 			complete(w, []obj{call}, nil)
@@ -168,6 +168,23 @@ func TestChatGPTInterruptDoesNotReplayEarlierTool(t *testing.T) {
 			sse(w, "response.output_item.done", obj{"item": planTool(editCall("edit", "note.txt", "replayed"))})
 			close(continuing)
 			<-r.Context().Done()
+		case 3:
+			complete(w, []obj{planTool(editCall("edit", "note.txt", "replayed"))}, nil)
+		case 4:
+			var pair []obj
+			// planCodingRequest already consumed the body; inspect its decoded input.
+			for _, item := range request["input"].([]any) {
+				m := item.(map[string]any)
+				if m["call_id"] == "edit" {
+					pair = append(pair, m)
+				}
+			}
+			if len(pair) != 2 {
+				t.Errorf("repeated ID poisoned original call/result: %v", pair)
+			} else {
+				assertPlanToolResult(t, pair[0], pair[1], call)
+			}
+			planReply(w)
 		default:
 			t.Error("interrupted turn made another inference request")
 			w.WriteHeader(http.StatusBadRequest)
@@ -188,11 +205,20 @@ func TestChatGPTInterruptDoesNotReplayEarlierTool(t *testing.T) {
 	if err := cmd.Process.Signal(os.Interrupt); err != nil {
 		t.Fatal(err)
 	}
-	toolHistory(t, c, wait(130), "stopped", "approval.requested", "approval.decided", "tool.started", "tool.completed")
-	c.content("note.txt", "after")
-	if rounds.Load() != 2 {
-		t.Fatalf("expected exactly the original request and continuation, got %d", rounds.Load())
+	events := wait(130)
+	toolHistory(t, c, events, "stopped", "approval.requested", "approval.decided", "tool.started", "tool.completed")
+	id := events[0]["session_id"].(string)
+	duplicate := c.chatGPT(server.URL, "", testKey, "resume", "--non-interactive", id)
+	duplicate.Stdin = strings.NewReader("continue once\n")
+	if out, err := duplicate.CombinedOutput(); err == nil || !strings.Contains(string(out), "repeated a tool call ID") {
+		t.Fatalf("reused ID was not rejected: %v\n%s", err, out)
 	}
+	resume := c.chatGPT(server.URL, "", testKey, "resume", id)
+	resume.Stdin = strings.NewReader("finish without edits\n")
+	if out, err := resume.CombinedOutput(); err != nil || !strings.Contains(string(out), "Pinned plan reply") || rounds.Load() != 4 {
+		t.Fatalf("resume lost the original exchange: %v\n%s", err, out)
+	}
+	c.content("note.txt", "after")
 }
 
 func assertPlanToolResult(t *testing.T, call, result, want obj) obj {

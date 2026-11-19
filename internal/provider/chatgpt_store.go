@@ -129,10 +129,8 @@ func chatGPTDir(create bool, workspace string) (string, error) {
 		return "", errChatGPTStore
 	}
 	dir := filepath.Join(base, "thras")
-	if workspace != "" {
-		if err := requireChatGPTOutside(dir, workspace); err != nil {
-			return "", err
-		}
+	if workspace != "" && !outsideWorkspace(dir, workspace) {
+		return "", errors.New("ChatGPT credentials must be outside the workspace; set XDG_CONFIG_HOME")
 	}
 	if create {
 		if err := os.MkdirAll(dir, 0700); err != nil {
@@ -150,46 +148,52 @@ func chatGPTDir(create bool, workspace string) (string, error) {
 	if err != nil {
 		return "", errChatGPTStore
 	}
-	if workspace != "" {
-		if err := requireChatGPTOutside(resolved, workspace); err != nil {
-			return "", err
-		}
+	if workspace != "" && !outsideWorkspace(resolved, workspace) {
+		return "", errors.New("ChatGPT credentials must be outside the workspace; set XDG_CONFIG_HOME")
 	}
 	return resolved, nil
 }
 
 // Compare directory identities, not path spelling: case aliases and symlinks
-// must not allow a workspace to contain the credential store.
-func requireChatGPTOutside(path, workspace string) error {
+// must not let a workspace control provider configuration or state.
+func outsideWorkspace(path, workspace string) bool {
 	ws, err := os.Stat(workspace)
 	if err != nil {
-		return errChatGPTStore
+		return false
+	}
+	// A link controlled by the workspace is untrusted even when its target
+	// resolves outside it. Check both the path used and the resolved path.
+	for candidate := path; ; candidate = filepath.Dir(candidate) {
+		info, err := os.Stat(candidate)
+		if (err == nil && os.SameFile(info, ws)) || (err != nil && !errors.Is(err, os.ErrNotExist)) {
+			return false
+		}
+		if filepath.Dir(candidate) == candidate {
+			break
+		}
 	}
 	for {
 		resolved, err := filepath.EvalSymlinks(path)
 		if err == nil {
 			for ; ; resolved = filepath.Dir(resolved) {
 				info, err := os.Stat(resolved)
-				if err != nil {
-					return errChatGPTStore
-				}
-				if os.SameFile(info, ws) {
-					return errors.New("ChatGPT credentials must be outside the workspace; set XDG_CONFIG_HOME")
+				if err != nil || os.SameFile(info, ws) {
+					return false
 				}
 				if filepath.Dir(resolved) == resolved {
-					return nil
+					return true
 				}
 			}
 		}
 		parent := filepath.Dir(path)
 		if !errors.Is(err, os.ErrNotExist) || parent == path {
-			return errChatGPTStore
+			return false
 		}
 		path = parent
 	}
 }
 
-func privateChatGPTRead(dir, name string) ([]byte, error) {
+func readPrivateProviderFile(dir, name string) ([]byte, error) {
 	fd, err := unix.Open(filepath.Join(dir, name), unix.O_RDONLY|unix.O_NOFOLLOW|unix.O_NONBLOCK|unix.O_CLOEXEC, 0)
 	if err != nil {
 		return nil, err
@@ -212,7 +216,7 @@ func readChatGPTConnection(dir string) (*ChatGPTConnection, error) {
 }
 
 func readChatGPTRegistration(dir, name string) (*ChatGPTConnection, error) {
-	b, err := privateChatGPTRead(dir, name)
+	b, err := readPrivateProviderFile(dir, name)
 	if err != nil {
 		if os.IsNotExist(err) {
 			return nil, err
@@ -223,7 +227,7 @@ func readChatGPTRegistration(dir, name string) (*ChatGPTConnection, error) {
 	if json.Unmarshal(b, &c) != nil || c.Issuer != chatGPTIssuer || c.Subject == "" || c.ClientID == "" || c.ClientID == dynamicClient || c.HostID == "" {
 		return nil, errChatGPTStore
 	}
-	host, err := privateChatGPTRead(dir, chatGPTHostFile)
+	host, err := readPrivateProviderFile(dir, chatGPTHostFile)
 	if err != nil || c.HostID != string(host) {
 		return nil, errChatGPTStore
 	}
@@ -259,11 +263,11 @@ func writeChatGPTRegistration(dir, name string, conn *ChatGPTConnection) error {
 	if err != nil {
 		return errChatGPTStore
 	}
-	return privateChatGPTWrite(dir, name, b)
+	return writePrivateProviderFile(dir, name, b)
 }
 
-func privateChatGPTWrite(dir, name string, b []byte) error {
-	f, err := os.CreateTemp(dir, ".chatgpt-*")
+func writePrivateProviderFile(dir, name string, b []byte) error {
+	f, err := os.CreateTemp(dir, ".provider-*")
 	if err != nil {
 		return errChatGPTStore
 	}
@@ -279,7 +283,7 @@ func privateChatGPTWrite(dir, name string, b []byte) error {
 }
 
 func chatGPTHostID(dir string) (string, error) {
-	b, err := privateChatGPTRead(dir, chatGPTHostFile)
+	b, err := readPrivateProviderFile(dir, chatGPTHostFile)
 	if err == nil {
 		if len(b) != len("urn:uuid:00000000-0000-0000-0000-000000000000") || !strings.HasPrefix(string(b), "urn:uuid:") {
 			return "", errChatGPTStore
@@ -294,7 +298,7 @@ func chatGPTHostID(dir string) (string, error) {
 	id[6] = (id[6] & 0x0f) | 0x40
 	id[8] = (id[8] & 0x3f) | 0x80
 	host := fmt.Sprintf("urn:uuid:%x-%x-%x-%x-%x", id[0:4], id[4:6], id[6:8], id[8:10], id[10:])
-	return host, privateChatGPTWrite(dir, chatGPTHostFile, []byte(host))
+	return host, writePrivateProviderFile(dir, chatGPTHostFile, []byte(host))
 }
 
 var errChatGPTBusy = errors.New("another thras process is updating the ChatGPT connection; try again shortly")

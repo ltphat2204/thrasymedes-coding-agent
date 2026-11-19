@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"syscall"
 
 	"go.yaml.in/yaml/v3"
 
@@ -19,6 +20,8 @@ import (
 
 const CustomKind = "openai-chat-completions"
 
+var ErrInvalidCustomConfig = errors.New("invalid user config; use the thras.config/v1 schema in ~/.config/thras/config.yaml")
+
 var (
 	customName     = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$`)
 	customModel    = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,255}$`)
@@ -26,23 +29,26 @@ var (
 )
 
 type customEndpointConfig struct {
-	Kind     string `yaml:"kind"`
-	BaseURL  string `yaml:"base_url"`
-	Disabled bool   `yaml:"disabled"`
+	Kind        string `yaml:"kind"`
+	BaseURL     string `yaml:"base_url"`
+	ToolSupport string `yaml:"tool_support"`
+	Disabled    bool   `yaml:"disabled"`
 }
 
 type customAccountConfig struct {
 	Endpoint   string `yaml:"endpoint"`
 	Credential string `yaml:"credential"`
+	QuotaScope string `yaml:"quota_scope"`
 	Disabled   bool   `yaml:"disabled"`
 }
 
 type customRouteConfig struct {
-	Account    string   `yaml:"account"`
-	Model      string   `yaml:"model"`
-	RoundRobin []string `yaml:"round_robin"`
-	Authorized bool     `yaml:"authorized"` // Operator authorization for every pool member.
-	Disabled   bool     `yaml:"disabled"`
+	Account     string   `yaml:"account"`
+	Model       string   `yaml:"model"`
+	ToolSupport string   `yaml:"tool_support"`
+	RoundRobin  []string `yaml:"round_robin"`
+	Authorized  bool     `yaml:"authorized"` // Operator authorization for every pool member.
+	Disabled    bool     `yaml:"disabled"`
 }
 
 // CustomConfig contains only the user configuration fields relevant to custom
@@ -57,53 +63,95 @@ type CustomConfig struct {
 	Routes    map[string]customRouteConfig    `yaml:"routes"`
 }
 
-func LoadCustomConfig() (*CustomConfig, error) {
+func LoadCustomConfig(workspace string) (*CustomConfig, error) {
 	unreadable := errors.New("could not read trusted user config ~/.config/thras/config.yaml")
 	home, err := os.UserHomeDir()
 	if err != nil || !filepath.IsAbs(home) {
 		return nil, unreadable
 	}
+	if workspace == "" {
+		workspace, err = os.Getwd()
+		if err != nil {
+			return nil, unreadable
+		}
+	}
+	if !outsideWorkspace(filepath.Join(home, ".config", "thras"), workspace) {
+		return nil, unreadable
+	}
 	home, err = filepath.EvalSymlinks(home)
+	if err != nil || !outsideWorkspace(filepath.Join(home, ".config", "thras"), workspace) {
+		return nil, unreadable
+	}
+	root, err := os.OpenRoot(home)
 	if err != nil {
 		return nil, unreadable
 	}
-	filename := filepath.Join(home, ".config", "thras", "config.yaml")
-	resolved, err := filepath.EvalSymlinks(filename)
+	defer root.Close()
+	if info, err := root.Stat("."); err != nil || !trustedConfigOwner(info) {
+		return nil, unreadable
+	}
+	for _, name := range []string{".config", "thras"} {
+		info, err := root.Lstat(name)
+		if errors.Is(err, os.ErrNotExist) {
+			return &CustomConfig{}, nil
+		}
+		if err != nil || !info.IsDir() || !trustedConfigOwner(info) {
+			return nil, unreadable
+		}
+		next, err := root.OpenRoot(name)
+		if err != nil {
+			return nil, unreadable
+		}
+		defer next.Close()
+		if opened, err := next.Stat("."); err != nil || !os.SameFile(info, opened) {
+			return nil, unreadable
+		}
+		root = next
+	}
+	info, err := root.Lstat("config.yaml")
 	if errors.Is(err, os.ErrNotExist) {
 		return &CustomConfig{}, nil
 	}
-	if err != nil || resolved != filename {
+	if err != nil || !trustedConfigFile(info) {
 		return nil, unreadable
 	}
-	info, err := os.Lstat(filename)
-	if err != nil || !info.Mode().IsRegular() || info.Mode().Perm()&0022 != 0 {
-		return nil, unreadable
-	}
-	file, err := os.Open(filename)
+	file, err := root.OpenFile("config.yaml", os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
 	if err != nil {
 		return nil, unreadable
 	}
 	defer file.Close()
+	if opened, err := file.Stat(); err != nil || !os.SameFile(info, opened) || !trustedConfigFile(opened) {
+		return nil, unreadable
+	}
 	const maxConfigBytes = 128 << 10
 	data, err := io.ReadAll(io.LimitReader(file, maxConfigBytes+1))
 	if err != nil || len(data) > maxConfigBytes {
 		return nil, unreadable
 	}
-	invalid := errors.New("invalid user config; use the thras.config/v1 schema in ~/.config/thras/config.yaml")
 	decoder := yaml.NewDecoder(bytes.NewReader(data))
 	var config CustomConfig
 	if decoder.Decode(&config) != nil || config.Schema != "thras.config/v1" {
-		return nil, invalid
+		return &config, ErrInvalidCustomConfig
 	}
 	if err := decoder.Decode(new(any)); err != io.EOF {
-		return nil, invalid
+		return &config, ErrInvalidCustomConfig
 	}
 	return &config, nil
+}
+
+func trustedConfigFile(info os.FileInfo) bool {
+	return info.Mode().IsRegular() && trustedConfigOwner(info) && info.Sys().(*syscall.Stat_t).Nlink == 1
+}
+
+func trustedConfigOwner(info os.FileInfo) bool {
+	stat, ok := info.Sys().(*syscall.Stat_t)
+	return ok && stat.Uid == uint32(os.Geteuid()) && info.Mode().Perm()&0022 == 0
 }
 
 type CustomRoute struct {
 	Endpoint, Account, Model string
 	baseURL, credential      string
+	quotaScope               string
 }
 
 // EndpointIdentity includes the API prefix as well as the origin, so changing
@@ -112,6 +160,34 @@ func (r CustomRoute) EndpointIdentity() string { return r.Endpoint + " " + r.bas
 func (r CustomRoute) Secret() string           { return r.credential }
 
 func (c *CustomConfig) resolveAccount(name string) (CustomRoute, error) {
+	route, err := c.loadAccount(name)
+	if err != nil {
+		return CustomRoute{}, err
+	}
+	return route, c.checkDistinctCredential(route)
+}
+
+func (c *CustomConfig) checkDistinctCredential(route CustomRoute) error {
+	origin := customOriginIdentity(route.baseURL)
+	ref := c.Accounts[route.Account].Credential
+	for name, other := range c.Accounts {
+		endpoint := c.Providers[other.Endpoint]
+		if name == route.Account || other.Disabled || endpoint.Disabled || endpoint.Kind != CustomKind {
+			continue
+		}
+		base, err := customBaseURL(endpoint.BaseURL)
+		if err != nil || customOriginIdentity(base) == origin {
+			continue
+		}
+		variable, ok := strings.CutPrefix(other.Credential, "env:")
+		if ok && credentialName.MatchString(variable) && (other.Credential == ref || os.Getenv(variable) == route.credential) {
+			return errors.New("custom accounts on distinct endpoint origins must not share credentials")
+		}
+	}
+	return nil
+}
+
+func (c *CustomConfig) loadAccount(name string) (CustomRoute, error) {
 	account, ok := c.Accounts[name]
 	if !ok || !customName.MatchString(name) || account.Disabled || !customName.MatchString(account.Endpoint) {
 		return CustomRoute{}, errors.New("custom account is missing, invalid, or disabled")
@@ -135,7 +211,14 @@ func (c *CustomConfig) resolveAccount(name string) (CustomRoute, error) {
 	if textsafe.ContainsSecret(name, key) || textsafe.ContainsSecret(account.Endpoint, key) || textsafe.ContainsSecret(baseURL, key) {
 		return CustomRoute{}, errors.New("custom route must not contain credential material")
 	}
-	return CustomRoute{Endpoint: account.Endpoint, Account: name, baseURL: baseURL, credential: key}, nil
+	scope := "custom-origin-account\x00" + customOriginIdentity(baseURL) + "\x00" + name
+	if account.QuotaScope != "" {
+		if !customName.MatchString(account.QuotaScope) || textsafe.ContainsSecret(account.QuotaScope, key) {
+			return CustomRoute{}, errors.New("invalid custom quota_scope; use a non-secret scope name")
+		}
+		scope = "custom-explicit\x00" + account.QuotaScope
+	}
+	return CustomRoute{Endpoint: account.Endpoint, Account: name, baseURL: baseURL, credential: key, quotaScope: scope}, nil
 }
 
 func customBaseURL(raw string) (string, error) {
@@ -163,6 +246,7 @@ func customBaseURL(raw string) (string, error) {
 type CustomSelection struct {
 	Route     CustomRoute
 	PoolAlias string
+	PlanModel string
 	poolSlots []CustomRoute
 }
 
@@ -188,6 +272,15 @@ func (c *CustomConfig) ResolveRoute(alias string, explicit bool) (selection Cust
 	if r.RoundRobin != nil || r.Authorized {
 		slots, err := c.poolRoutes(r)
 		return CustomSelection{PoolAlias: alias, poolSlots: slots}, true, err
+	}
+	account := c.Accounts[r.Account]
+	if strings.HasPrefix(account.Credential, "chatgpt-plan:") {
+		endpoint := c.Providers[account.Endpoint]
+		if !customName.MatchString(r.Account) || account.Disabled || !customName.MatchString(account.Endpoint) || endpoint.Disabled ||
+			account.Credential != "chatgpt-plan:active" || endpoint.Kind != "openai-responses" || endpoint.BaseURL != ChatGPTEndpoint || !customModel.MatchString(r.Model) {
+			return CustomSelection{}, true, errors.New("named ChatGPT route requires the active plan, fixed OpenAI Responses endpoint, and a valid model ID")
+		}
+		return CustomSelection{PlanModel: r.Model}, true, nil
 	}
 	route, err := c.resolveAccount(r.Account)
 	if err != nil {

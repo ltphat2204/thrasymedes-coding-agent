@@ -73,6 +73,142 @@ func customCommand(c cliFixture, endpoint string, args ...string) *exec.Cmd {
 	return cmd
 }
 
+func TestMalformedAmbientCustomConfigKeepsLegacyDefaultButNeverFallsBackFromSelectedRoute(t *testing.T) {
+	var requests atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
+		answer(w, "legacy reply", nil)
+	}))
+	defer server.Close()
+	c := customCLI(t, server.URL)
+	writeConfig := func(config string) {
+		if err := os.WriteFile(filepath.Join(c.home, ".config", "thras", "config.yaml"), []byte(config), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeConfig("malformed: [")
+	if out, err := c.cmd(server.URL, "run", "hello").CombinedOutput(); err != nil || !strings.Contains(string(out), "legacy reply") {
+		t.Fatalf("ambient malformed config blocked the default API-key route: %v\n%s", err, out)
+	}
+	if out, err := c.cmd(server.URL, "run", "--model", "custom-a", "hello").CombinedOutput(); err == nil || requests.Load() != 1 {
+		t.Fatalf("explicit selection must not fall back: %v\n%s", err, out)
+	}
+	writeConfig("schema: thras.config/v1\nmodel: {default_route: missing}\n")
+	if out, err := c.cmd(server.URL, "run", "hello").CombinedOutput(); err == nil || requests.Load() != 1 {
+		t.Fatalf("configured default must not fall back: %v\n%s", err, out)
+	}
+	if out, err := c.cmd(server.URL, "run", "--provider", "openai", "hello").CombinedOutput(); err != nil || requests.Load() != 2 {
+		t.Fatalf("explicit OpenAI override did not bypass custom config: %v\n%s", err, out)
+	}
+}
+
+func TestDirectCustomRouteRequiresDistinctCredentialsAcrossOrigins(t *testing.T) {
+	var requests atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
+		customChoice(w, obj{"content": "hello"}, "stop")
+		fmt.Fprint(w, "data: [DONE]\n\n")
+	}))
+	defer server.Close()
+	for _, tc := range []struct {
+		name, ref, value string
+		reject           bool
+	}{
+		{"same reference", "LAB_A_KEY", "", true},
+		{"same value", "LAB_B_KEY", customKey, true},
+		{"unavailable unrelated credential", "LAB_B_KEY", "", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c := customCLI(t, server.URL)
+			config := strings.Replace(customConfig(server.URL), "accounts:\n", "  lab-b: {kind: openai-chat-completions, base_url: 'https://elsewhere.invalid/v1'}\naccounts:\n  gateway-b: {endpoint: lab-b, credential: 'env:"+tc.ref+"'}\n", 1)
+			if err := os.WriteFile(filepath.Join(c.home, ".config", "thras", "config.yaml"), []byte(config), 0600); err != nil {
+				t.Fatal(err)
+			}
+			before := requests.Load()
+			cmd := customCommand(c, server.URL, "run", "--model", "custom-a", "hello")
+			cmd.Env = append(cmd.Env, "LAB_B_KEY="+tc.value)
+			out, err := cmd.CombinedOutput()
+			if tc.reject {
+				if err == nil || requests.Load() != before || !strings.Contains(string(out), "must not share credentials") || strings.Contains(string(out), customKey) {
+					t.Fatalf("shared credential reached inference: %v\n%s", err, out)
+				}
+			} else if err != nil || requests.Load() != before+1 {
+				t.Fatalf("unavailable unrelated account blocked route: %v\n%s", err, out)
+			}
+		})
+	}
+}
+
+func TestWorkspaceControlledHomeLinkCannotAuthorizeCredentialDestination(t *testing.T) {
+	var requests atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
+		fmt.Fprint(w, `{"data":[{"id":"lab/model"}]}`)
+	}))
+	defer server.Close()
+	c := customCLI(t, server.URL)
+	link := filepath.Join(c.workspace, "home-link")
+	if err := os.Symlink(c.home, link); err != nil {
+		t.Fatal(err)
+	}
+	cmd := customCommand(c, server.URL, "models", "list", "--endpoint", "lab-a")
+	cmd.Env = append(cmd.Env, "HOME="+link, "XDG_STATE_HOME="+t.TempDir())
+	out, err := cmd.CombinedOutput()
+	if err == nil || requests.Load() != 0 || !strings.Contains(string(out), "trusted user config") || strings.Contains(string(out), link) {
+		t.Fatalf("workspace-controlled HOME alias authorized a credential destination: %v\n%s", err, out)
+	}
+}
+
+func TestCustomConfigInsideWorkspaceCannotAuthorizeCredentialDestination(t *testing.T) {
+	var requests atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
+		fmt.Fprint(w, `{"data":[{"id":"lab/model"}]}`)
+	}))
+	defer server.Close()
+	c := customCLI(t, server.URL)
+	c.workspace = c.home
+	cmd := customCommand(c, server.URL, "models", "list", "--endpoint", "lab-a")
+	cmd.Env = append(cmd.Env, "XDG_STATE_HOME="+t.TempDir())
+	out, err := cmd.CombinedOutput()
+	if err == nil || requests.Load() != 0 || !strings.Contains(string(out), "trusted user config") || strings.Contains(string(out), c.home) {
+		t.Fatalf("workspace must not authorize a credential destination: %s", out)
+	}
+}
+
+func TestCustomToolProbeTargetsOneExplicitModelWithoutExecutingTheCall(t *testing.T) {
+	var requests atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/custom/v1/chat/completions" || r.Header.Get("Authorization") != "Bearer "+customKey {
+			t.Error("probe targeted the wrong custom endpoint or credential")
+		}
+		var request struct {
+			Model    string
+			Tools    []obj
+			Messages []obj
+		}
+		if json.NewDecoder(r.Body).Decode(&request) != nil || request.Model != "vendor/probe-model" || len(request.Tools) != 1 || len(request.Messages) != 2 {
+			t.Errorf("expected a synthetic probe for the explicit model: %+v", request)
+		}
+		if requests.Add(1) == 1 {
+			customChoice(w, obj{"tool_calls": []obj{{"index": 0, "id": "probe-call", "type": "function", "function": obj{"name": "probe", "arguments": "{}"}}}}, nil)
+			customChoice(w, obj{}, "tool_calls")
+		} else {
+			customChoice(w, obj{"content": "cannot call tools"}, "stop")
+		}
+		fmt.Fprint(w, "data: [DONE]\n\n")
+	}))
+	defer server.Close()
+	c := customCLI(t, server.URL)
+	for i := int32(1); i <= 2; i++ {
+		out, err := customCommand(c, server.URL, "models", "probe", "--endpoint", "lab-a", "--model", "vendor/probe-model").CombinedOutput()
+		if requests.Load() != i || (i == 1 && (err != nil || !strings.Contains(string(out), "no tool was executed"))) ||
+			(i == 2 && (err == nil || !strings.Contains(string(out), "did not complete the probe tool call"))) {
+			t.Fatalf("unexpected probe %d: %v\n%s", i, err, out)
+		}
+	}
+}
+
 func TestCustomCatalogUsesFreshEndpointModels(t *testing.T) {
 	var requests atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

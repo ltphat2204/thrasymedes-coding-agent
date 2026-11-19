@@ -23,6 +23,9 @@ var errChatGPTReauthorize = errors.New("ChatGPT authorization is no longer renew
 // PrepareChatGPTConnection makes the current secrets available before a turn
 // records its prompt. Each model round rechecks the pin and active credentials.
 func PrepareChatGPTConnection(ctx context.Context, workspace, account string, transport http.RoundTripper) (*ChatGPTConnection, error) {
+	if err := (cooldown{workspace, chatGPTQuotaScope}).check(); err != nil {
+		return nil, err
+	}
 	conn, unlock, err := acquireChatGPTCredential(ctx, workspace, account, transport)
 	if err != nil {
 		return nil, err
@@ -44,6 +47,10 @@ type pinnedChatGPTModel struct {
 }
 
 func (p pinnedChatGPTModel) Stream(ctx context.Context, request agent.ModelRequest, emit func(string) error) (*agent.ModelResponse, error) {
+	limit := cooldown{p.workspace, chatGPTQuotaScope}
+	if err := limit.check(); err != nil {
+		return nil, err
+	}
 	conn, unlock, err := acquireChatGPTCredential(ctx, p.workspace, p.account, p.transport)
 	if err != nil {
 		return nil, err
@@ -54,7 +61,9 @@ func (p pinnedChatGPTModel) Stream(ctx context.Context, request agent.ModelReque
 		return nil, err
 	}
 	transport := chatGPTDispatch{p.transport, unlock}
-	return NewChatGPTResponses(p.model, conn.AccessToken, transport, secrets...).Stream(ctx, request, emit)
+	model := NewChatGPTResponses(p.model, conn.AccessToken, transport, secrets...)
+	model.cooldown = limit
+	return model.Stream(ctx, request, emit)
 }
 
 // Hold the account lock through dispatch, but not while consuming a stream.

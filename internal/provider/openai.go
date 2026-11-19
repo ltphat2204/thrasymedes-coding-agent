@@ -22,10 +22,11 @@ const maxResponseBytes = 1 << 20
 const chatGPTToolNamespace = "thras"
 
 type OpenAI struct {
-	service responses.ResponseService
-	model   string
-	secrets []string
-	plan    bool
+	service  responses.ResponseService
+	model    string
+	secrets  []string
+	plan     bool
+	cooldown cooldown
 }
 
 func NewOpenAI(model, key string, transport http.RoundTripper) *OpenAI {
@@ -61,7 +62,7 @@ func (p *OpenAI) Stream(ctx context.Context, request agent.ModelRequest, emit fu
 	params := responses.ResponseNewParams{
 		Model:        shared.ResponsesModel(p.model),
 		Input:        responses.ResponseNewParamsInputUnion{OfInputItemList: input},
-		Instructions: openai.String(request.Instructions),
+		Instructions: openai.String(p.redact(request.Instructions)),
 		Store:        openai.Bool(false),
 		Include:      []responses.ResponseIncludable{responses.ResponseIncludableReasoningEncryptedContent},
 	}
@@ -90,26 +91,11 @@ func (p *OpenAI) Stream(ctx context.Context, request agent.ModelRequest, emit fu
 		return nil, errors.New("OpenAI Responses redirect refused")
 	}
 
-	var pending string
+	redactor := streamRedactor{secrets: p.secrets}
 	var encryptedByID map[string]string
 	displayed := false
 	push := func(chunk string, flush bool) error {
-		// Hold any suffix that could be the start of the credential, so splitting
-		// it across arbitrarily many deltas cannot bypass redaction.
-		clean := p.redact(pending + chunk)
-		pending = ""
-		if !flush {
-			hold := 0
-			for _, secret := range p.secrets {
-				for n := min(len(clean), len(secret)-1); n > hold; n-- {
-					if strings.HasSuffix(clean, secret[:n]) {
-						hold = n
-						break
-					}
-				}
-			}
-			pending, clean = clean[len(clean)-hold:], clean[:len(clean)-hold]
-		}
+		clean := redactor.push(chunk, flush)
 		if clean == "" {
 			return nil
 		}
@@ -137,10 +123,10 @@ func (p *OpenAI) Stream(ctx context.Context, request agent.ModelRequest, emit fu
 			}
 		case "response.completed", "response.incomplete", "response.failed":
 			result := p.diagnostic(httpResponse, usage(event.Response.Usage))
-			if event.Type == "response.failed" {
-				code := string(event.Response.Error.Code)
+			code := string(event.Response.Error.Code)
+			if event.Type == "response.failed" || (event.Type == "response.incomplete" && responsesLimit(0, code) != "") {
 				result.ErrorCode = p.safePlanErrorCode(code)
-				return result, p.streamRejection(ctx, stream, httpResponse, 0, code, "", event.Response.Error.Message)
+				return p.streamRejection(ctx, stream, httpResponse, result, 0, code, "", event.Response.Error.Message)
 			}
 			if event.Type == "response.incomplete" {
 				result.StopReason = "incomplete"
@@ -166,7 +152,7 @@ func (p *OpenAI) Stream(ctx context.Context, request agent.ModelRequest, emit fu
 					result.StopReason = "refusal"
 				}
 			}
-			if !displayed && pending == "" {
+			if !displayed && redactor.pending == "" {
 				for _, item := range items {
 					if err := push(item.Text+item.Refusal, false); err != nil {
 						return result, err
@@ -180,7 +166,7 @@ func (p *OpenAI) Stream(ctx context.Context, request agent.ModelRequest, emit fu
 				diagnostic = p.diagnostic(httpResponse, usage(event.Response.Usage))
 				diagnostic.ErrorCode = p.safePlanErrorCode(event.Code)
 			}
-			return diagnostic, p.streamRejection(ctx, stream, httpResponse, 0, event.Code, event.Param, event.Message)
+			return p.streamRejection(ctx, stream, httpResponse, diagnostic, 0, event.Code, event.Param, event.Message)
 		}
 	}
 	if err := stream.Err(); err != nil {
@@ -193,10 +179,10 @@ func (p *OpenAI) Stream(ctx context.Context, request agent.ModelRequest, emit fu
 			if diagnostic != nil {
 				diagnostic.ErrorCode = p.safePlanErrorCode(apiErr.Code)
 			}
-			return diagnostic, p.streamRejection(ctx, stream, httpResponse, apiErr.StatusCode, apiErr.Code, apiErr.Param, apiErr.Message)
+			return p.streamRejection(ctx, stream, httpResponse, diagnostic, apiErr.StatusCode, apiErr.Code, apiErr.Param, apiErr.Message)
 		}
 		if httpResponse != nil && httpResponse.StatusCode >= 400 {
-			return diagnostic, p.streamRejection(ctx, stream, httpResponse, httpResponse.StatusCode, "", "", "")
+			return p.streamRejection(ctx, stream, httpResponse, diagnostic, httpResponse.StatusCode, "", "", "")
 		}
 		return nil, errors.New("OpenAI Responses request or stream failed; check network connectivity and the configured model")
 	}
@@ -254,19 +240,21 @@ func (p *OpenAI) items(output []responses.ResponseOutputItemUnion, encryptedByID
 	for _, item := range output {
 		switch item.Type {
 		case "message":
-			for _, part := range item.Content {
+			redactor := streamRedactor{secrets: p.secrets}
+			for i, part := range item.Content {
+				last := i == len(item.Content)-1
 				switch part.Type {
 				case "output_text":
-					items = append(items, agent.Item{Text: p.redact(part.Text)})
+					items = append(items, agent.Item{Text: redactor.push(part.Text, last)})
 				case "refusal":
-					items = append(items, agent.Item{Refusal: p.redact(part.Refusal)})
+					items = append(items, agent.Item{Refusal: redactor.push(part.Refusal, last)})
 				default:
 					return nil, errors.New("OpenAI returned unsupported assistant content; select a text Responses model")
 				}
 			}
 		case "function_call":
 			call := item.AsFunctionCall()
-			if call.CallID == "" || call.Name == "" || (call.Status != "" && call.Status != "completed") {
+			if !customName.MatchString(call.CallID) || !customName.MatchString(call.Name) || (call.Status != "" && call.Status != "completed") {
 				return nil, errors.New("OpenAI returned an incomplete function call")
 			}
 			if p.plan {
@@ -304,29 +292,16 @@ func (p *OpenAI) items(output []responses.ResponseOutputItemUnion, encryptedByID
 	return items, nil
 }
 
-// Inspect every decoded string, including object keys and overwritten values.
-// Leave unescaped malformed arguments to the broker after the raw check.
+// Leave unescaped malformed arguments to the M0 broker after the raw check.
 func (p *OpenAI) checkEscapedArguments(args string) error {
-	if !strings.Contains(args, `\`) {
-		return nil
-	}
-	if !json.Valid([]byte(args)) {
+	secret, malformed := inspectEscapedArguments(args, p.hasSecret)
+	if malformed {
 		return errors.New("OpenAI returned malformed escaped tool arguments; no pending tools were run")
 	}
-	decoder := json.NewDecoder(strings.NewReader(args))
-	decoder.UseNumber()
-	for {
-		token, err := decoder.Token()
-		if err == io.EOF {
-			return nil
-		}
-		if err != nil {
-			return errors.New("OpenAI returned malformed escaped tool arguments; no pending tools were run")
-		}
-		if text, ok := token.(string); ok && p.hasSecret(text) {
-			return errors.New("OpenAI returned a credential in a tool call; no pending tools were run")
-		}
+	if secret {
+		return errors.New("OpenAI returned a credential in a tool call; no pending tools were run")
 	}
+	return nil
 }
 
 func (p *OpenAI) project(history []agent.Message) ([]responses.ResponseInputItemUnionParam, error) {
@@ -336,28 +311,48 @@ func (p *OpenAI) project(history []agent.Message) ([]responses.ResponseInputItem
 		case "user":
 			input = append(input, responses.ResponseInputItemParamOfMessage(p.redact(message.Text), responses.EasyInputMessageRoleUser))
 		case "assistant":
+			var text strings.Builder
+			flushText := func() {
+				if text.Len() > 0 {
+					input = append(input, responses.ResponseInputItemParamOfMessage(p.redact(text.String()), responses.EasyInputMessageRoleAssistant))
+					text.Reset()
+				}
+			}
 			for _, item := range message.Items {
 				switch {
 				case item.Call != nil:
-					part := responses.ResponseInputItemParamOfFunctionCall(item.Call.Arguments, item.Call.ID, item.Call.Name)
+					flushText()
+					call := item.Call
+					if !customName.MatchString(call.ID) || !customName.MatchString(call.Name) || p.hasSecret(call.ID) || p.hasSecret(call.Name) ||
+						p.hasSecret(call.Arguments) || p.checkEscapedArguments(call.Arguments) != nil {
+						return nil, errors.New("unsafe tool call in OpenAI continuation history")
+					}
+					part := responses.ResponseInputItemParamOfFunctionCall(call.Arguments, call.ID, call.Name)
 					if p.plan {
 						part.OfFunctionCall.Namespace = openai.String(chatGPTToolNamespace)
 					}
 					input = append(input, part)
 				case len(item.Continuation) > 0:
+					flushText()
 					var state reasoning
-					if err := json.Unmarshal(item.Continuation, &state); err != nil {
+					if err := json.Unmarshal(item.Continuation, &state); err != nil || state.ID == "" || state.Encrypted == "" ||
+						p.hasSecret(state.ID) || p.hasSecret(state.Encrypted) {
 						return nil, errors.New("invalid OpenAI continuation metadata")
 					}
 					part := responses.ResponseInputItemParamOfReasoning(state.ID, []responses.ResponseReasoningItemSummaryParam{})
 					part.OfReasoning.EncryptedContent = openai.String(state.Encrypted)
 					input = append(input, part)
-				case item.Text != "" || item.Refusal != "":
-					input = append(input, responses.ResponseInputItemParamOfMessage(item.Text+item.Refusal, responses.EasyInputMessageRoleAssistant))
+				default:
+					text.WriteString(item.Text)
+					text.WriteString(item.Refusal)
 				}
 			}
+			flushText()
 		case "tool":
-			data, err := json.Marshal(message.Result)
+			if message.Result == nil || !customName.MatchString(message.CallID) || p.hasSecret(message.CallID) {
+				return nil, errors.New("unsafe tool result in OpenAI continuation history")
+			}
+			data, err := marshalRedactedResult(message.Result, p.redact)
 			if err != nil {
 				return nil, errors.New("could not encode tool result")
 			}

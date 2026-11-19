@@ -12,7 +12,7 @@
 
 [Parent spec](../spec.md) · [ADR-0008](../../../docs/adr/0008-use-chatgpt-plan-for-openai-inference.md) · Covers custom assignment and pinning in [M1-AC-03](../../../docs/spec/0001-go-coding-harness/ats.md#m1--dedicated-provider-management).
 
-## Offline evidence
+## Comments
 
 - [CLI subprocess scenarios](../../../cmd/thras/custom_pool_test.go): A/B/A across two loopback origins with the same model ID and separate credentials; eight concurrent starts split four/four while the first inference is blocked. Also exercised catalog listing, direct routes, failed setup and refused redirect, all with no extra assignments. The plan probe uses its separate explicit path and does not open a CLI session; no custom live probe was added.
 - Failure review: no authorization, empty/ineligible pools, duplicate aliases/destinations, ChatGPT registrations and shared credentials are rejected before HTTP. Disabled and incompatible slots are skipped. Resume survives alias/default removal; missing, disabled or retargeted pinned endpoints/accounts are refused. HTTP 429 waits one second when requested, clamps an oversized value to five seconds, and stops without retry or fallback; manual resume stays pinned to A and the next new session gets B.

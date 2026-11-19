@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -31,6 +32,53 @@ func startPinnedPlan(t *testing.T, c cliFixture, server string) string {
 
 func planReply(w http.ResponseWriter) {
 	complete(w, []obj{{"type": "message", "role": "assistant", "content": []obj{{"type": "output_text", "text": "Pinned plan reply"}}}}, nil)
+}
+
+func TestNamedChatGPTDefaultRouteUsesTheFixedPlanEndpointAndPinsModel(t *testing.T) {
+	c := newCLI(t)
+	var requests atomic.Int32
+	server := planServer(t, "", func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v1/responses" || r.Header.Get("Authorization") != "Bearer "+planAccess {
+			t.Error("named route did not use the active plan at the fixed origin")
+		}
+		var body obj
+		if json.NewDecoder(r.Body).Decode(&body) != nil || body["model"] != "pinned-plan-model" {
+			t.Error("named route did not use the configured model")
+		}
+		requests.Add(1)
+		planReply(w)
+	})
+	loginPlan(t, c, server.URL)
+	config := `schema: thras.config/v1
+model: {default_route: primary}
+providers:
+  openai-main: {kind: openai-responses, base_url: 'https://api.openai.com/v1'}
+accounts:
+  chatgpt: {endpoint: openai-main, credential: 'chatgpt-plan:active'}
+routes:
+  primary: {account: chatgpt, model: pinned-plan-model}
+`
+	writeConfig := func(data string) {
+		path := filepath.Join(c.home, ".config", "thras")
+		if err := os.MkdirAll(path, 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(path, "config.yaml"), []byte(data), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeConfig(config)
+	out := expectExit(t, c.chatGPT(server.URL, "", testKey, "run", "--output", "jsonl", "start"), 0)
+	id := finishedSession(t, out, "Pinned plan reply")
+	writeConfig(strings.Replace(config, "https://api.openai.com/v1", server.URL, 1))
+	if out, err := c.chatGPT(server.URL, "", testKey, "run", "--model", "primary", "start").CombinedOutput(); err == nil || requests.Load() != 1 {
+		t.Fatalf("untrusted plan endpoint accepted or caused fallback: %v\n%s", err, out)
+	}
+	cmd := c.chatGPT(server.URL, "", testKey, "resume", id)
+	cmd.Stdin = strings.NewReader("continue\n")
+	if out, err := cmd.CombinedOutput(); err != nil || requests.Load() != 2 {
+		t.Fatalf("resume did not keep the stored plan route: %v\n%s", err, out)
+	}
 }
 
 func TestChatGPTResumeInfersSavedRouteWithoutConsultingCatalog(t *testing.T) {
@@ -87,10 +135,12 @@ func TestChatGPTResumeRejectsDifferentExplicitOrPersistedRoute(t *testing.T) {
 
 func TestChatGPTResumeRefreshKeepsTheSavedPin(t *testing.T) {
 	c := newCLI(t)
+	c.file("note.txt", "earlier tool output: "+rotatedRefresh)
 	var requests, exchanges atomic.Int32
 	server := planServer(t, "expiring-session", func(w http.ResponseWriter, r *http.Request) {
 		want := planAccess
-		if requests.Add(1) == 2 {
+		n := requests.Add(1)
+		if n == 3 {
 			want = rotatedAccess
 		}
 		var body obj
@@ -98,8 +148,21 @@ func TestChatGPTResumeRefreshKeepsTheSavedPin(t *testing.T) {
 			t.Error("refresh did not keep the saved endpoint, account and model")
 		}
 		input := fmt.Sprint(body["input"])
-		if strings.Contains(input, rotatedAccess) || strings.Contains(input, rotatedRefresh) {
-			t.Error("refresh credentials leaked into model input")
+		switch n {
+		case 1:
+			complete(w, []obj{planTool(toolCall("safe-history-read", "read_file", `{"path":"note.txt"}`))}, nil)
+			return
+		case 2:
+			cut := len(rotatedAccess) / 2
+			complete(w, []obj{{"type": "message", "role": "assistant", "content": []obj{
+				{"type": "output_text", "text": "Pinned plan reply; earlier assistant data: " + rotatedAccess[:cut]},
+				{"type": "refusal", "refusal": rotatedAccess[cut:]},
+			}}}, nil)
+			return
+		}
+		if strings.Contains(input, rotatedAccess) || strings.Contains(input, rotatedRefresh) || !strings.Contains(input, "earlier assistant data: [REDACTED]") ||
+			!strings.Contains(input, "earlier tool output: [REDACTED]") || strings.Count(input, "call_id:safe-history-read") != 2 {
+			t.Error("historical assistant text, refusal, and tool output were not safely correlated and re-sanitized after refresh")
 		}
 		planReply(w)
 	}, func(w http.ResponseWriter, r *http.Request) {
@@ -115,12 +178,46 @@ func TestChatGPTResumeRefreshKeepsTheSavedPin(t *testing.T) {
 	cmd := c.chatGPT(server.URL, "", testKey, "resume", id)
 	cmd.Stdin = strings.NewReader("resume with rotation " + rotatedAccess + " " + rotatedRefresh + "\n")
 	out, err := cmd.CombinedOutput()
-	if err != nil || !strings.Contains(string(out), "Pinned plan reply") || requests.Load() != 2 || exchanges.Load() != 1 {
+	if err != nil || !strings.Contains(string(out), "Pinned plan reply") || requests.Load() != 3 || exchanges.Load() != 1 {
 		t.Fatalf("expired session did not resume after one refresh: %s (%v)", out, err)
 	}
 	_, after := c.session(id)
-	if !strings.HasPrefix(after, before) || strings.Contains(after+string(out), rotatedAccess) || strings.Contains(after+string(out), rotatedRefresh) {
-		t.Fatal("refresh changed the saved route/history or exposed credentials")
+	if !strings.HasPrefix(after, before) || strings.Contains(strings.TrimPrefix(after, before)+string(out), rotatedAccess) || strings.Contains(strings.TrimPrefix(after, before)+string(out), rotatedRefresh) {
+		t.Fatal("refresh changed the saved route/history or newly exposed credentials")
+	}
+}
+
+func TestChatGPTResumeRejectsEncodedCredentialInHistoricalCallAfterRefresh(t *testing.T) {
+	c := newCLI(t)
+	c.file(rotatedAccess, "inert fixture content")
+	var requests, exchanges atomic.Int32
+	server := planServer(t, "expiring-session", func(w http.ResponseWriter, r *http.Request) {
+		switch requests.Add(1) {
+		case 1:
+			arguments := `{"path":"\u0073` + rotatedAccess[1:] + `"}`
+			complete(w, []obj{planTool(toolCall("historical-read", "read_file", arguments))}, nil)
+		case 2:
+			planReply(w)
+		default:
+			t.Error("unsafe historical call reached inference after refresh")
+			w.WriteHeader(http.StatusBadRequest)
+		}
+	}, func(w http.ResponseWriter, r *http.Request) {
+		exchanges.Add(1)
+		fmt.Fprintf(w, `{"access_token":%q,"refresh_token":%q,"token_type":"Bearer","expires_in":3600}`, rotatedAccess, rotatedRefresh)
+	})
+	loginPlan(t, c, server.URL)
+	id := startPinnedPlan(t, c, server.URL)
+	_, before := c.session(id)
+	if !strings.Contains(before, "historical-read") || !strings.Contains(before, "inert fixture content") {
+		t.Fatal("the original call/result pair was not persisted")
+	}
+	time.Sleep(3 * time.Second)
+	cmd := c.chatGPT(server.URL, "", testKey, "resume", id)
+	cmd.Stdin = strings.NewReader("continue after rotation\n")
+	out, err := cmd.CombinedOutput()
+	if err == nil || requests.Load() != 2 || exchanges.Load() != 1 || !strings.Contains(string(out), "unsafe tool call in OpenAI continuation history") || strings.Contains(string(out), rotatedAccess) {
+		t.Fatalf("encoded historical credential was not rejected safely: %v\n%s", err, out)
 	}
 }
 

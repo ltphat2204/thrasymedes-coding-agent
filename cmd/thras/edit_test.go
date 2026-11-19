@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -398,16 +399,16 @@ func TestRunRejectsUnsafeOrUnreviewableEditTargetsBeforeApproval(t *testing.T) {
 	paths := []string{outside, "../outside.txt", "dir/./file.txt", "dir//file.txt", " ambiguous.txt", "invisible\u200b.txt", "escape",
 		"alias/file.txt", "leaf", "git-alias/config", ".GiT/config", "hardlink", "nested/file.txt", "separate/HEAD", "missing.txt", "large.txt", "expanded.txt"}
 	calls := make([]obj, 0, len(paths))
-	for _, path := range paths {
-		calls = append(calls, editCall(path, path, "new"))
+	for i, path := range paths {
+		calls = append(calls, editCall(fmt.Sprintf("call-%d", i), path, "new"))
 	}
 	// Stay within the turn's tool budget; each batch is a separate invocation.
 	for offset := 0; offset < len(calls); offset += 10 {
 		end := min(offset+10, len(calls))
 		server := editServer(t, calls[offset:end], func(results obj) {
-			for _, path := range paths[offset:end] {
-				if result, ok := results[path].(obj); !ok || result["error"] == nil {
-					t.Errorf("unsafe edit was not rejected for %q: %v", path, result)
+			for i := offset; i < end; i++ {
+				if result, ok := results[fmt.Sprintf("call-%d", i)].(obj); !ok || result["error"] == nil {
+					t.Errorf("unsafe edit was not rejected for %q: %v", paths[i], result)
 				}
 			}
 		})

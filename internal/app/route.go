@@ -25,7 +25,7 @@ type resolvedRoute struct {
 
 func resolveRoute(cfg Config, workspace string) (resolvedRoute, error) {
 	if !cfg.Resume && cfg.Provider == "" {
-		if route, found, err := resolveCustomRoute(cfg); found || err != nil {
+		if route, found, err := resolveCustomRoute(cfg, workspace); found || err != nil {
 			return route, err
 		}
 	}
@@ -47,7 +47,7 @@ func resolveRoute(cfg Config, workspace string) (resolvedRoute, error) {
 		return resolveChatGPT(cfg, workspace)
 	case provider.CustomKind:
 		if cfg.saved != nil {
-			return resolvePinnedCustomRoute(cfg)
+			return resolvePinnedCustomRoute(cfg, workspace)
 		}
 	}
 	return resolvedRoute{}, errors.New("unknown provider; choose openai or chatgpt")

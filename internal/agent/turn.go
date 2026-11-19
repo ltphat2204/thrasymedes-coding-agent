@@ -69,8 +69,9 @@ type Usage struct {
 // Quota is independent of token usage and local execution budgets. A limit
 // observation identifies a rejection, not the amount of remaining capacity.
 type Quota struct {
-	Remaining     string `json:"remaining"`
-	ObservedLimit string `json:"observed_limit,omitempty"`
+	Remaining           string `json:"remaining"`
+	ObservedLimit       string `json:"observed_limit,omitempty"`
+	ObservedLimitSource string `json:"observed_limit_source,omitempty"`
 }
 
 type ModelResponse struct {
@@ -152,6 +153,14 @@ func Turn(ctx context.Context, provider Provider, broker Broker, approve Approve
 		Tools:        broker.Tools(),
 	}
 	usedCalls := make(map[string]bool)
+	for _, message := range history {
+		for _, item := range message.Items {
+			if item.Call != nil {
+				usedCalls[item.Call.ID] = true
+			}
+		}
+	}
+	toolCount := 0
 	for round := 0; round < maxModels; round++ {
 		if err := ctx.Err(); err != nil {
 			return end(err)
@@ -170,27 +179,50 @@ func Turn(ctx context.Context, provider Provider, broker Broker, approve Approve
 		if response == nil {
 			return end(streamErr)
 		}
+		var calls []Call
+		if streamErr == nil {
+			for _, item := range response.Message.Items {
+				if item.Call == nil {
+					continue
+				}
+				if item.Call.ID == "" || item.Call.Name == "" {
+					streamErr = errors.New("provider returned an invalid tool call")
+					break
+				}
+				if usedCalls[item.Call.ID] {
+					streamErr = errors.New("provider repeated a tool call ID")
+					break
+				}
+				usedCalls[item.Call.ID] = true
+				calls = append(calls, *item.Call)
+			}
+			if streamErr != nil {
+				response.StopReason = "incomplete"
+				response.ErrorCode = "invalid_tool_call"
+			}
+		}
+		if streamErr != nil {
+			// Keep safe diagnostics, but never journal an invalid callable
+			// response or its opaque continuation as conversation history.
+			var safe []Item
+			for _, item := range response.Message.Items {
+				if item.Call == nil && len(item.Continuation) == 0 {
+					safe = append(safe, item)
+				}
+			}
+			response.Message.Items = safe
+		}
 		modelResponseEventID, err := emit("model.response", taskID, response)
 		if err != nil || streamErr != nil {
 			return end(errors.Join(err, streamErr))
 		}
 		history = append(history, response.Message)
-
-		var calls []Call
-		for _, item := range response.Message.Items {
-			if item.Call != nil {
-				if usedCalls[item.Call.ID] {
-					return end(errors.New("provider repeated a tool call ID"))
-				}
-				usedCalls[item.Call.ID] = true
-				calls = append(calls, *item.Call)
-			}
-		}
 		if len(calls) == 0 {
 			return end(nil)
 		}
 		// Don't start work when no next model round can consume its results.
-		if round == maxModels-1 || len(usedCalls) > maxTools {
+		toolCount += len(calls)
+		if round == maxModels-1 || toolCount > maxTools {
 			return end(errors.New("turn model or tool call limit reached"))
 		}
 		for _, call := range calls {

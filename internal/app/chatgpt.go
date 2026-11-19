@@ -33,7 +33,7 @@ func resolveChatGPT(cfg Config, workspace string) (resolvedRoute, error) {
 	}
 	account := conn.AccountID()
 	return resolvedRoute{
-		provider: "chatgpt", endpoint: provider.ChatGPTEndpoint, account: account, secrets: secrets,
+		provider: "chatgpt", endpoint: provider.ChatGPTEndpoint, account: account, model: cfg.Model, secrets: secrets,
 		prepareModel: func(ctx context.Context, s *Session) (agent.Provider, error) {
 			current, err := provider.PrepareChatGPTConnection(ctx, workspace, account, cfg.Transport)
 			if err != nil {

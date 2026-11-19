@@ -88,7 +88,10 @@ func Open(cfg Config) (*Session, error) {
 		}
 		err = session.AssignPool(workspaceInfo, pool.PoolAlias, func(cursor uint64) (*session.Log, uint64, error) {
 			selected, next := pool.NextPoolRoute(cursor)
-			err := s.openRoute(cfg, workspace, bindCustomRoute(selected, cfg.Transport))
+			if err := selected.CheckCooldown(workspace); err != nil {
+				return nil, cursor, err
+			}
+			err := s.openRoute(cfg, workspace, bindCustomRoute(selected, workspace, cfg.Transport))
 			return s.log, next, err
 		})
 	} else {

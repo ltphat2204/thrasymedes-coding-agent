@@ -12,8 +12,25 @@ import (
 	"thrasymedes/internal/textsafe"
 )
 
+// CustomProbeModel resolves one explicit endpoint and model without allocating a pool slot.
+func CustomProbeModel(endpoint, model string, transport http.RoundTripper) (*CustomChat, error) {
+	config, err := LoadCustomConfig("")
+	if err != nil {
+		return nil, err
+	}
+	route, err := config.catalogRoute(endpoint)
+	if err != nil {
+		return nil, err
+	}
+	route, err = route.withModel(model)
+	if err != nil {
+		return nil, err
+	}
+	return route.ChatModel("", transport), nil
+}
+
 func ListCustomModels(ctx context.Context, endpoint string, transport http.RoundTripper) ([]ListedModel, error) {
-	config, err := LoadCustomConfig()
+	config, err := LoadCustomConfig("")
 	if err != nil {
 		return nil, err
 	}
