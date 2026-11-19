@@ -158,6 +158,34 @@ func (r CustomRoute) EndpointIdentity() string { return r.Endpoint + " " + r.bas
 func (r CustomRoute) Secret() string           { return r.credential }
 
 func (c *CustomConfig) resolveAccount(name string) (CustomRoute, error) {
+	route, err := c.loadAccount(name)
+	if err != nil {
+		return CustomRoute{}, err
+	}
+	return route, c.checkDistinctCredential(route)
+}
+
+func (c *CustomConfig) checkDistinctCredential(route CustomRoute) error {
+	origin := customOriginIdentity(route.baseURL)
+	ref := c.Accounts[route.Account].Credential
+	for name, other := range c.Accounts {
+		endpoint := c.Providers[other.Endpoint]
+		if name == route.Account || other.Disabled || endpoint.Disabled || endpoint.Kind != CustomKind {
+			continue
+		}
+		base, err := customBaseURL(endpoint.BaseURL)
+		if err != nil || customOriginIdentity(base) == origin {
+			continue
+		}
+		variable, ok := strings.CutPrefix(other.Credential, "env:")
+		if ok && credentialName.MatchString(variable) && (other.Credential == ref || os.Getenv(variable) == route.credential) {
+			return errors.New("custom accounts on distinct endpoint origins must not share credentials")
+		}
+	}
+	return nil
+}
+
+func (c *CustomConfig) loadAccount(name string) (CustomRoute, error) {
 	account, ok := c.Accounts[name]
 	if !ok || !customName.MatchString(name) || account.Disabled || !customName.MatchString(account.Endpoint) {
 		return CustomRoute{}, errors.New("custom account is missing, invalid, or disabled")

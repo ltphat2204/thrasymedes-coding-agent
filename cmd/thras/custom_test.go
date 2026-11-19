@@ -102,6 +102,43 @@ func TestMalformedAmbientCustomConfigKeepsLegacyDefaultButNeverFallsBackFromSele
 	}
 }
 
+func TestDirectCustomRouteRequiresDistinctCredentialsAcrossOrigins(t *testing.T) {
+	var requests atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
+		customChoice(w, obj{"content": "hello"}, "stop")
+		fmt.Fprint(w, "data: [DONE]\n\n")
+	}))
+	defer server.Close()
+	for _, tc := range []struct {
+		name, ref, value string
+		reject           bool
+	}{
+		{"same reference", "LAB_A_KEY", "", true},
+		{"same value", "LAB_B_KEY", customKey, true},
+		{"unavailable unrelated credential", "LAB_B_KEY", "", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c := customCLI(t, server.URL)
+			config := strings.Replace(customConfig(server.URL), "accounts:\n", "  lab-b: {kind: openai-chat-completions, base_url: 'https://elsewhere.invalid/v1'}\naccounts:\n  gateway-b: {endpoint: lab-b, credential: 'env:"+tc.ref+"'}\n", 1)
+			if err := os.WriteFile(filepath.Join(c.home, ".config", "thras", "config.yaml"), []byte(config), 0600); err != nil {
+				t.Fatal(err)
+			}
+			before := requests.Load()
+			cmd := customCommand(c, server.URL, "run", "--model", "custom-a", "hello")
+			cmd.Env = append(cmd.Env, "LAB_B_KEY="+tc.value)
+			out, err := cmd.CombinedOutput()
+			if tc.reject {
+				if err == nil || requests.Load() != before || !strings.Contains(string(out), "must not share credentials") || strings.Contains(string(out), customKey) {
+					t.Fatalf("shared credential reached inference: %v\n%s", err, out)
+				}
+			} else if err != nil || requests.Load() != before+1 {
+				t.Fatalf("unavailable unrelated account blocked route: %v\n%s", err, out)
+			}
+		})
+	}
+}
+
 func TestCustomConfigInsideWorkspaceCannotAuthorizeCredentialDestination(t *testing.T) {
 	var requests atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

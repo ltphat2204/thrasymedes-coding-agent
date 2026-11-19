@@ -33,7 +33,7 @@ func (c *CustomConfig) poolRoutes(pool customRouteConfig) ([]CustomRoute, error)
 		if !ok || !customName.MatchString(alias) || member.Disabled || member.RoundRobin != nil || member.Authorized {
 			continue
 		}
-		route, err := c.resolveAccount(member.Account)
+		route, err := c.loadAccount(member.Account)
 		if err != nil {
 			continue
 		}
@@ -54,6 +54,14 @@ func (c *CustomConfig) poolRoutes(pool customRouteConfig) ([]CustomRoute, error)
 	if !eligible {
 		return nil, errors.New("custom pool has no eligible routes; check enabled Chat Completions endpoints, credentials, and model IDs")
 	}
+	// Keep the pool-specific diagnostics above for duplicates within the pool.
+	for _, route := range slots {
+		if route.Model != "" {
+			if err := c.checkDistinctCredential(route); err != nil {
+				return nil, err
+			}
+		}
+	}
 	return slots, nil
 }
 
@@ -71,7 +79,12 @@ func (s CustomSelection) NextPoolRoute(cursor uint64) (CustomRoute, uint64) {
 // Host spelling and default ports don't turn the same API base into
 // independent capacity. This comparison never rewrites the request destination.
 func poolBaseIdentity(base string) string {
-	u, _ := url.Parse(base) // Already validated by resolveAccount.
+	u, _ := url.Parse(base) // Already validated by loadAccount.
+	return customOriginIdentity(base) + "\x00" + u.EscapedPath()
+}
+
+func customOriginIdentity(base string) string {
+	u, _ := url.Parse(base) // Already validated by customBaseURL.
 	host := strings.TrimSuffix(u.Hostname(), ".")
 	if ip, err := netip.ParseAddr(host); err == nil {
 		host = ip.Unmap().String()
@@ -83,5 +96,5 @@ func poolBaseIdentity(base string) string {
 	if (u.Scheme == "https" && port == "443") || (u.Scheme == "http" && port == "80") {
 		port = ""
 	}
-	return strings.Join([]string{u.Scheme, host, port, u.EscapedPath()}, "\x00")
+	return strings.Join([]string{u.Scheme, host, port}, "\x00")
 }
