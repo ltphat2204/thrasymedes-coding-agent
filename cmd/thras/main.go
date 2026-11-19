@@ -46,6 +46,9 @@ func entrypointWithBrowser(args []string, stdout, stderr io.Writer, transport ht
 		fmt.Fprintln(stdout, "ChatGPT connection authorized. Using ChatGPT plan. Manage usage:", provider.ChatGPTUsageURL)
 		return 0
 	case "models":
+		if len(args) > 1 && args[1] == "probe" {
+			return probeModel(ctx, args[2:], stdout, stderr, transport)
+		}
 		return listModels(ctx, args[1:], stdout, stderr, transport)
 	case "run", "chat", "resume":
 		return run(ctx, args[0], args[1:], stdout, stderr, transport)
@@ -60,6 +63,7 @@ const usage = `Usage: thras run [OPTIONS] 'question'
        thras resume [OPTIONS] [SESSION_ID]
        thras accounts login openai
        thras models list --provider chatgpt
+       thras models probe --provider chatgpt --model MODEL
 Options: --provider openai|chatgpt, --model MODEL, --output text|json|jsonl, --non-interactive`
 
 const maxPrompt = 32768
