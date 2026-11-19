@@ -135,10 +135,12 @@ func TestChatGPTResumeRejectsDifferentExplicitOrPersistedRoute(t *testing.T) {
 
 func TestChatGPTResumeRefreshKeepsTheSavedPin(t *testing.T) {
 	c := newCLI(t)
+	c.file("note.txt", "earlier tool output: "+rotatedRefresh)
 	var requests, exchanges atomic.Int32
 	server := planServer(t, "expiring-session", func(w http.ResponseWriter, r *http.Request) {
 		want := planAccess
-		if requests.Add(1) == 2 {
+		n := requests.Add(1)
+		if n == 3 {
 			want = rotatedAccess
 		}
 		var body obj
@@ -146,12 +148,21 @@ func TestChatGPTResumeRefreshKeepsTheSavedPin(t *testing.T) {
 			t.Error("refresh did not keep the saved endpoint, account and model")
 		}
 		input := fmt.Sprint(body["input"])
-		if want == planAccess {
-			answer(w, "Pinned plan reply; earlier assistant data: "+rotatedAccess, nil)
+		switch n {
+		case 1:
+			complete(w, []obj{planTool(toolCall("safe-history-read", "read_file", `{"path":"note.txt"}`))}, nil)
+			return
+		case 2:
+			cut := len(rotatedAccess) / 2
+			complete(w, []obj{{"type": "message", "role": "assistant", "content": []obj{
+				{"type": "output_text", "text": "Pinned plan reply; earlier assistant data: " + rotatedAccess[:cut]},
+				{"type": "refusal", "refusal": rotatedAccess[cut:]},
+			}}}, nil)
 			return
 		}
-		if strings.Contains(input, rotatedAccess) || strings.Contains(input, rotatedRefresh) || !strings.Contains(input, "earlier assistant data: [REDACTED]") {
-			t.Error("historical assistant text was not re-sanitized after refresh")
+		if strings.Contains(input, rotatedAccess) || strings.Contains(input, rotatedRefresh) || !strings.Contains(input, "earlier assistant data: [REDACTED]") ||
+			!strings.Contains(input, "earlier tool output: [REDACTED]") || strings.Count(input, "call_id:safe-history-read") != 2 {
+			t.Error("historical assistant text, refusal, and tool output were not safely correlated and re-sanitized after refresh")
 		}
 		planReply(w)
 	}, func(w http.ResponseWriter, r *http.Request) {
@@ -167,12 +178,46 @@ func TestChatGPTResumeRefreshKeepsTheSavedPin(t *testing.T) {
 	cmd := c.chatGPT(server.URL, "", testKey, "resume", id)
 	cmd.Stdin = strings.NewReader("resume with rotation " + rotatedAccess + " " + rotatedRefresh + "\n")
 	out, err := cmd.CombinedOutput()
-	if err != nil || !strings.Contains(string(out), "Pinned plan reply") || requests.Load() != 2 || exchanges.Load() != 1 {
+	if err != nil || !strings.Contains(string(out), "Pinned plan reply") || requests.Load() != 3 || exchanges.Load() != 1 {
 		t.Fatalf("expired session did not resume after one refresh: %s (%v)", out, err)
 	}
 	_, after := c.session(id)
-	if !strings.HasPrefix(after, before) || strings.Contains(strings.TrimPrefix(after, before)+string(out), rotatedAccess) || strings.Contains(after+string(out), rotatedRefresh) {
+	if !strings.HasPrefix(after, before) || strings.Contains(strings.TrimPrefix(after, before)+string(out), rotatedAccess) || strings.Contains(strings.TrimPrefix(after, before)+string(out), rotatedRefresh) {
 		t.Fatal("refresh changed the saved route/history or newly exposed credentials")
+	}
+}
+
+func TestChatGPTResumeRejectsEncodedCredentialInHistoricalCallAfterRefresh(t *testing.T) {
+	c := newCLI(t)
+	c.file(rotatedAccess, "inert fixture content")
+	var requests, exchanges atomic.Int32
+	server := planServer(t, "expiring-session", func(w http.ResponseWriter, r *http.Request) {
+		switch requests.Add(1) {
+		case 1:
+			arguments := `{"path":"\u0073` + rotatedAccess[1:] + `"}`
+			complete(w, []obj{planTool(toolCall("historical-read", "read_file", arguments))}, nil)
+		case 2:
+			planReply(w)
+		default:
+			t.Error("unsafe historical call reached inference after refresh")
+			w.WriteHeader(http.StatusBadRequest)
+		}
+	}, func(w http.ResponseWriter, r *http.Request) {
+		exchanges.Add(1)
+		fmt.Fprintf(w, `{"access_token":%q,"refresh_token":%q,"token_type":"Bearer","expires_in":3600}`, rotatedAccess, rotatedRefresh)
+	})
+	loginPlan(t, c, server.URL)
+	id := startPinnedPlan(t, c, server.URL)
+	_, before := c.session(id)
+	if !strings.Contains(before, "historical-read") || !strings.Contains(before, "inert fixture content") {
+		t.Fatal("the original call/result pair was not persisted")
+	}
+	time.Sleep(3 * time.Second)
+	cmd := c.chatGPT(server.URL, "", testKey, "resume", id)
+	cmd.Stdin = strings.NewReader("continue after rotation\n")
+	out, err := cmd.CombinedOutput()
+	if err == nil || requests.Load() != 2 || exchanges.Load() != 1 || !strings.Contains(string(out), "unsafe tool call in OpenAI continuation history") || strings.Contains(string(out), rotatedAccess) {
+		t.Fatalf("encoded historical credential was not rejected safely: %v\n%s", err, out)
 	}
 }
 

@@ -62,7 +62,7 @@ func (p *OpenAI) Stream(ctx context.Context, request agent.ModelRequest, emit fu
 	params := responses.ResponseNewParams{
 		Model:        shared.ResponsesModel(p.model),
 		Input:        responses.ResponseNewParamsInputUnion{OfInputItemList: input},
-		Instructions: openai.String(request.Instructions),
+		Instructions: openai.String(p.redact(request.Instructions)),
 		Store:        openai.Bool(false),
 		Include:      []responses.ResponseIncludable{responses.ResponseIncludableReasoningEncryptedContent},
 	}
@@ -337,9 +337,17 @@ func (p *OpenAI) project(history []agent.Message) ([]responses.ResponseInputItem
 		case "user":
 			input = append(input, responses.ResponseInputItemParamOfMessage(p.redact(message.Text), responses.EasyInputMessageRoleUser))
 		case "assistant":
+			var text strings.Builder
+			flushText := func() {
+				if text.Len() > 0 {
+					input = append(input, responses.ResponseInputItemParamOfMessage(p.redact(text.String()), responses.EasyInputMessageRoleAssistant))
+					text.Reset()
+				}
+			}
 			for _, item := range message.Items {
 				switch {
 				case item.Call != nil:
+					flushText()
 					call := item.Call
 					if !customName.MatchString(call.ID) || !customName.MatchString(call.Name) || p.hasSecret(call.ID) || p.hasSecret(call.Name) ||
 						p.hasSecret(call.Arguments) || p.checkEscapedArguments(call.Arguments) != nil {
@@ -351,6 +359,7 @@ func (p *OpenAI) project(history []agent.Message) ([]responses.ResponseInputItem
 					}
 					input = append(input, part)
 				case len(item.Continuation) > 0:
+					flushText()
 					var state reasoning
 					if err := json.Unmarshal(item.Continuation, &state); err != nil || state.ID == "" || state.Encrypted == "" ||
 						p.hasSecret(state.ID) || p.hasSecret(state.Encrypted) {
@@ -359,10 +368,12 @@ func (p *OpenAI) project(history []agent.Message) ([]responses.ResponseInputItem
 					part := responses.ResponseInputItemParamOfReasoning(state.ID, []responses.ResponseReasoningItemSummaryParam{})
 					part.OfReasoning.EncryptedContent = openai.String(state.Encrypted)
 					input = append(input, part)
-				case item.Text != "" || item.Refusal != "":
-					input = append(input, responses.ResponseInputItemParamOfMessage(p.redact(item.Text+item.Refusal), responses.EasyInputMessageRoleAssistant))
+				default:
+					text.WriteString(item.Text)
+					text.WriteString(item.Refusal)
 				}
 			}
+			flushText()
 		case "tool":
 			if message.Result == nil || !customName.MatchString(message.CallID) || p.hasSecret(message.CallID) {
 				return nil, errors.New("unsafe tool result in OpenAI continuation history")
