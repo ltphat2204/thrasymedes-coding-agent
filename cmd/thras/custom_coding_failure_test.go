@@ -171,6 +171,7 @@ func TestCustomContinuationStopsWithoutReplayingEffects(t *testing.T) {
 	for _, tc := range []struct {
 		name, observed, want string
 	}{
+		{"repeated_completed_call", "", "repeated a tool call ID"},
 		{"eof_mid_call", "", "ended without a complete response"},
 		{"finished_without_done", "", "ended without a complete response"},
 		{"http_rate_limit", "http_429", "rate limit or quota reached"},
@@ -198,6 +199,12 @@ func TestCustomContinuationStopsWithoutReplayingEffects(t *testing.T) {
 					if tc.name == "http_rate_limit" {
 						w.WriteHeader(http.StatusTooManyRequests)
 						fmt.Fprintf(w, `{"error":{"message":%q}}`, customKey)
+						return
+					}
+					if tc.name == "repeated_completed_call" {
+						chatCalls(w, chatCall(0, "edit", "edit_file", `{"path":"work.txt","content":"wrong"}`))
+						customChoice(w, obj{}, "tool_calls")
+						chatDone(w)
 						return
 					}
 					if tc.name == "eof_mid_call" {
@@ -242,6 +249,9 @@ func TestCustomContinuationStopsWithoutReplayingEffects(t *testing.T) {
 				t.Fatal("missing safe model response for the failed continuation")
 			}
 			last := responses[1]
+			if message, _ := last["message"].(obj); message["items"] != nil {
+				t.Fatal("failed continuation recorded replayed or otherwise non-executable tool calls")
+			}
 			assertCustomAccounting(t, last, tc.observed)
 			if tc.name == "finished_without_done" || tc.name == "stream_rate_limit" {
 				usage, _ := last["usage"].(obj)

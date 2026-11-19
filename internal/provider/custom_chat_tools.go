@@ -77,12 +77,15 @@ func (calls *pendingChatCalls) add(delta chatCallDelta) error {
 	return nil
 }
 
-func (calls pendingChatCalls) complete(p *CustomChat) ([]agent.Item, error) {
+func (calls pendingChatCalls) complete(p *CustomChat, priorCalls map[string]bool) ([]agent.Item, error) {
 	items := make([]agent.Item, 0, len(calls))
 	ids := make(map[string]bool, len(calls))
 	for _, call := range calls {
 		if call == nil || call.kind != "function" || !customName.MatchString(call.id) || !customName.MatchString(call.name) || ids[call.id] {
 			return nil, invalidChatStream
+		}
+		if priorCalls[call.id] {
+			return nil, errors.New("custom endpoint repeated a tool call ID; no pending tools were run")
 		}
 		args := call.arguments.String()
 		if !json.Valid([]byte(args)) {

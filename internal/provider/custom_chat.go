@@ -121,8 +121,16 @@ func (p *CustomChat) Stream(ctx context.Context, request agent.ModelRequest, emi
 	if media != "text/event-stream" {
 		return result, errors.New("custom endpoint did not return a Chat Completions event stream")
 	}
+	// Reject repeats before the loop records a response; otherwise a duplicate
+	// could make the earlier completed call/result pair ambiguous on resume.
+	priorCalls := make(map[string]bool)
+	for _, message := range messages {
+		for _, call := range message.ToolCalls {
+			priorCalls[call.ID] = true
+		}
+	}
 	res.Body = boundedBody{Reader: io.LimitReader(res.Body, maxResponseBytes), Closer: res.Body}
-	return p.consume(ctx, ssestream.NewDecoder(res), result, emit)
+	return p.consume(ctx, ssestream.NewDecoder(res), result, priorCalls, emit)
 }
 
 type chatChunk struct {
@@ -168,7 +176,7 @@ func (u chatUsage) normalize() *agent.Usage {
 	return &usage
 }
 
-func (p *CustomChat) consume(ctx context.Context, stream ssestream.Decoder, result *agent.ModelResponse, emit func(string) error) (*agent.ModelResponse, error) {
+func (p *CustomChat) consume(ctx context.Context, stream ssestream.Decoder, result *agent.ModelResponse, priorCalls map[string]bool, emit func(string) error) (*agent.ModelResponse, error) {
 	var finish string
 	var calls pendingChatCalls
 	var text strings.Builder
@@ -208,7 +216,7 @@ func (p *CustomChat) consume(ctx context.Context, stream ssestream.Decoder, resu
 			if finish == "" {
 				return result, incomplete
 			}
-			items, err := calls.complete(p)
+			items, err := calls.complete(p, priorCalls)
 			if err != nil {
 				return result, err
 			}
