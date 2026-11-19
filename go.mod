@@ -2,7 +2,11 @@ module thrasymedes
 
 go 1.25.0
 
-require github.com/openai/openai-go/v3 v3.67.0
+require (
+	github.com/creack/pty v1.1.24
+	github.com/openai/openai-go/v3 v3.67.0
+	golang.org/x/sys v0.47.0
+)
 
 require (
 	github.com/coder/websocket v1.8.15 // indirect

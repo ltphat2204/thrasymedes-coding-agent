@@ -28,13 +28,16 @@ Model requests will go to the configured provider. Workspace and session operati
 
 Runtime packages will live under `internal/` as each capability is implemented. The [SAD](docs/spec/0001-go-coding-harness/sad.md) describes the intended package boundaries. The [ATS](docs/spec/0001-go-coding-harness/ats.md) defines acceptance scenarios and the internal benchmark and developer pilot.
 
-## Run the scaffold
+## Run the CLI
 
-Requires Go 1.25 or newer.
+Requires Go 1.25 or newer. Build `thras`, then run it from a trusted, disposable workspace with `OPENAI_API_KEY` set:
 
 ```sh
-go run ./cmd/thras
+go build -o thras ./cmd/thras
+thras run --output jsonl 'Review and fix the bug'
 go test ./...
 ```
 
-The command prints the scaffold status. The evaluation catalog describes planned cases that need executable fixtures and independent checks.
+`run` can read files and propose replacements of existing regular UTF-8 files. An edit shows the workspace, target and complete quoted before/after contents on stderr. Type `yes` and press Enter to approve just that proposal. Stdin and stderr must refer to the same terminal; stdout can be redirected independently. `--non-interactive` or unavailable approval records the blocked request and exits **3** (`approval_required`). Denied or stale edits leave the file unchanged and return a refusal to the model. Cancellation exits **130** and does not undo published changes.
+
+The broker supports plain trees and conventional Git checkouts, not gitfiles, linked worktrees or bare repositories. It rejects links and Git metadata. Edit publication uses an atomic replacement that retains basic permission bits, not inode identity, ACLs or extended attributes. Keep the workspace in place; the stale-file checks detect changes made while reviewing, but replacement is not compare-and-swap against a concurrent writer. This is not an OS sandbox.

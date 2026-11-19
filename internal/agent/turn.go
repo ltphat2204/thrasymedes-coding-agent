@@ -72,8 +72,26 @@ type Provider interface {
 
 type Broker interface {
 	Tools() []Tool
-	Execute(context.Context, Call) ToolResult
+	Prepare(context.Context, Call) (Action, ToolResult)
 }
+
+// An action with a review requires a fresh decision. Run must record start
+// before any effect, and may refuse without recording a start.
+type Action struct {
+	Review string
+	Run    func(ctx context.Context, start func() error) (ToolResult, error)
+}
+
+type Approve func(context.Context, string) Decision
+
+type Decision string
+
+const (
+	Approved    Decision = "approved"
+	Denied      Decision = "denied"
+	Unavailable Decision = "unavailable"
+	Cancelled   Decision = "cancelled"
+)
 
 // Emit records a durable event before returning its correlation ID, except for
 // transient model.delta events, which only reach the presentation layer.
@@ -85,7 +103,7 @@ type Outcome struct {
 	Error  string `json:"error,omitempty"`
 }
 
-func Turn(ctx context.Context, provider Provider, broker Broker, history []Message, prompt, taskID string, emit Emit) Outcome {
+func Turn(ctx context.Context, provider Provider, broker Broker, approve Approve, history []Message, prompt, taskID string, emit Emit) Outcome {
 	ctx, cancel := context.WithTimeout(ctx, turnTime)
 	defer cancel()
 
@@ -154,14 +172,12 @@ func Turn(ctx context.Context, provider Provider, broker Broker, history []Messa
 			if err := ctx.Err(); err != nil {
 				return end(err)
 			}
-			startID, err := emit("tool.started", modelID, call)
-			if err != nil {
+			message, blocked, err := dispatch(ctx, broker, approve, call, modelID, emit)
+			if err != nil || ctx.Err() != nil {
 				return end(err)
 			}
-			result := broker.Execute(ctx, call)
-			message := Message{Role: "tool", CallID: call.ID, Result: &result}
-			if _, err := emit("tool.completed", startID, message); err != nil {
-				return end(err)
+			if blocked {
+				return Outcome{Status: "approval_required", Text: text.String(), Error: message.Result.Error}
 			}
 			history = append(history, message)
 		}

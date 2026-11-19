@@ -38,7 +38,7 @@ func entrypoint(args []string, stdout, stderr io.Writer, transport http.RoundTri
 	return run(ctx, args[1:], stdout, stderr, transport)
 }
 
-const usage = "Usage: thras run [--model MODEL] [--output text|json|jsonl] 'question'"
+const usage = "Usage: thras run [--model MODEL] [--output text|json|jsonl] [--non-interactive] 'question'"
 
 var modelID = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}$`)
 
@@ -48,6 +48,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, transport
 	flags.SetOutput(io.Discard)
 	format := flags.String("output", "text", "output format")
 	model := flags.String("model", "gpt-4.1-mini", "OpenAI Responses model ID")
+	nonInteractive := flags.Bool("non-interactive", false, "refuse tools that require approval")
 	if err := flags.Parse(args); err != nil {
 		if err == flag.ErrHelp {
 			fmt.Fprintln(stdout, usage)
@@ -118,7 +119,11 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, transport
 	} else {
 		prompt = strings.ReplaceAll(prompt, key, "[REDACTED]")
 		openai := provider.NewOpenAI(*model, key, transport)
-		outcome = agent.Turn(ctx, openai, tools, nil, prompt, taskID, emit)
+		var approve agent.Approve
+		if !*nonInteractive {
+			approve = terminalApproval(os.Stdin, stderr)
+		}
+		outcome = agent.Turn(ctx, openai, tools, approve, nil, prompt, taskID, emit)
 	}
 	finished, err := log.Record(taskID, "task.finished", taskID, outcome)
 	if err != nil {
@@ -133,6 +138,8 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, transport
 		return 0
 	case "stopped":
 		return 130
+	case "approval_required":
+		return 3
 	default:
 		return 1
 	}
