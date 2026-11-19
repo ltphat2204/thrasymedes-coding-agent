@@ -72,7 +72,7 @@ func Open(cfg Config) (*Session, error) {
 			return nil, err
 		}
 		if (cfg.Provider != "" && cfg.Provider != saved.Provider) ||
-			(cfg.ExplicitModel && cfg.Model != saved.Model) || !validModel.MatchString(saved.Model) {
+			(cfg.ExplicitModel && cfg.Model != saved.Model) {
 			return nil, errModelRoute
 		}
 		cfg.Provider, cfg.Model, cfg.saved = saved.Provider, saved.Model, saved
@@ -80,6 +80,9 @@ func Open(cfg Config) (*Session, error) {
 	route, err := resolveRoute(cfg, workspace)
 	if err != nil {
 		return nil, err
+	}
+	if route.model != "" {
+		cfg.Model = route.model
 	}
 	if textsafe.ContainsSecret(workspace, route.secrets...) {
 		return nil, errors.New("could not determine the workspace directory")

@@ -14,7 +14,7 @@ func resolveChatGPT(cfg Config, workspace string) (resolvedRoute, error) {
 	if cfg.saved == nil && (!cfg.ExplicitModel || !validModel.MatchString(cfg.Model)) {
 		return resolvedRoute{}, errors.New("select a ChatGPT model with --model; see thras models list --provider chatgpt")
 	}
-	if cfg.saved != nil && (cfg.saved.Endpoint != provider.ChatGPTEndpoint || cfg.saved.Account == "") {
+	if cfg.saved != nil && (!validModel.MatchString(cfg.Model) || cfg.saved.Endpoint != provider.ChatGPTEndpoint || cfg.saved.Account == "") {
 		return resolvedRoute{}, errModelRoute
 	}
 	conn, err := provider.LoadChatGPTConnection(workspace)
