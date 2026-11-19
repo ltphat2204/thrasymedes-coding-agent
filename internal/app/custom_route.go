@@ -1,0 +1,37 @@
+package app
+
+import (
+	"net/http"
+
+	"thrasymedes/internal/agent"
+	"thrasymedes/internal/provider"
+)
+
+func resolveCustomRoute(cfg Config) (resolvedRoute, bool, error) {
+	config, err := provider.LoadCustomConfig()
+	if err != nil {
+		return resolvedRoute{}, true, err
+	}
+	route, found, err := config.ResolveRoute(cfg.Model, cfg.ExplicitModel)
+	if err != nil || !found {
+		return resolvedRoute{}, found, err
+	}
+	return bindCustomRoute(route, cfg.Transport), true, nil
+}
+
+func bindCustomRoute(route provider.CustomRoute, transport http.RoundTripper) resolvedRoute {
+	return resolvedRoute{
+		provider: provider.CustomKind, endpoint: route.EndpointIdentity(), account: route.Account, model: route.Model,
+		secrets:  []string{route.Secret()},
+		newModel: func(string) agent.Provider { return route.ChatModel(transport) },
+	}
+}
+
+// CustomModelRoute is the concrete route from the session header, not an alias.
+func (s *Session) CustomModelRoute() (endpoint, account, model string, ok bool) {
+	h := s.log.Header
+	if h.Provider != provider.CustomKind {
+		return "", "", "", false
+	}
+	return h.Endpoint, h.Account, h.Model, true
+}

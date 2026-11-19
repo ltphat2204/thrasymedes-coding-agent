@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"thrasymedes/internal/agent"
+	"thrasymedes/internal/provider"
+	"thrasymedes/internal/textsafe"
 )
 
 // ProbeChatGPTTools sends one synthetic request on the selected plan route.
@@ -19,7 +21,13 @@ func ProbeChatGPTTools(ctx context.Context, model string, transport http.RoundTr
 	}
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
-	response, err := route.newModel(model).Stream(ctx, agent.ModelRequest{
+	pinned := provider.NewPinnedChatGPTModel(model, "", route.account, transport, func(current ...string) ([]string, error) {
+		if textsafe.ContainsSecret(model, current...) {
+			return nil, errors.New("invalid ChatGPT model ID")
+		}
+		return append(route.secrets, current...), nil
+	})
+	response, err := pinned.Stream(ctx, agent.ModelRequest{
 		Instructions: "For this capability check, call the probe tool exactly once with an empty object.",
 		History:      []agent.Message{{Role: "user", Text: "Call the probe tool now."}},
 		Tools: []agent.Tool{{Name: "probe", Description: "Demonstrate tool calling without performing an action", Schema: map[string]any{

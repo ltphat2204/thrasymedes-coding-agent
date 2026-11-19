@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"crypto/sha256"
 	"errors"
 	"fmt"
@@ -8,19 +9,25 @@ import (
 
 	"thrasymedes/internal/agent"
 	"thrasymedes/internal/provider"
-	"thrasymedes/internal/textsafe"
 )
 
 // resolvedRoute keeps adapter construction and route identity together at the
 // application seam. Session setup and the broker do not select a fallback.
 type resolvedRoute struct {
 	provider, endpoint, account string
+	model                       string // concrete model when selected by alias
 	secrets                     []string
 	credentialFingerprint       string
 	newModel                    func(model string) agent.Provider
+	prepareModel                func(context.Context, *Session) (agent.Provider, error)
 }
 
 func resolveRoute(cfg Config, workspace string) (resolvedRoute, error) {
+	if !cfg.Resume && cfg.Provider == "" {
+		if route, found, err := resolveCustomRoute(cfg); found || err != nil {
+			return route, err
+		}
+	}
 	switch cfg.Provider {
 	case "", "openai":
 		key := strings.TrimSpace(cfg.OpenAIKey)
@@ -36,30 +43,7 @@ func resolveRoute(cfg Config, workspace string) (resolvedRoute, error) {
 			newModel:              func(model string) agent.Provider { return provider.NewOpenAI(model, key, cfg.Transport) },
 		}, nil
 	case "chatgpt":
-		if cfg.Resume {
-			return resolvedRoute{}, errors.New("ChatGPT plan resume is not available in this slice; start a new session")
-		}
-		if !cfg.ExplicitModel || !validModel.MatchString(cfg.Model) {
-			return resolvedRoute{}, errors.New("select a ChatGPT model with --model; see thras models list --provider chatgpt")
-		}
-		conn, err := provider.LoadChatGPTConnection(workspace)
-		if err != nil {
-			return resolvedRoute{}, err
-		}
-		token, err := conn.InferenceCredential()
-		if err != nil {
-			return resolvedRoute{}, err
-		}
-		secrets := conn.Secrets()
-		if textsafe.ContainsSecret(cfg.Model, secrets...) {
-			return resolvedRoute{}, errors.New("invalid ChatGPT model ID")
-		}
-		return resolvedRoute{
-			provider: "chatgpt", endpoint: provider.ChatGPTEndpoint, account: conn.AccountID(), secrets: secrets,
-			newModel: func(model string) agent.Provider {
-				return provider.NewChatGPTResponses(model, token, cfg.Transport, secrets...)
-			},
-		}, nil
+		return resolveChatGPT(cfg, workspace)
 	default:
 		return resolvedRoute{}, errors.New("unknown provider; choose openai or chatgpt")
 	}

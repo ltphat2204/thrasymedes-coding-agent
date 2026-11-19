@@ -24,13 +24,15 @@ type Config struct {
 	ExplicitModel, Resume                     bool
 	SessionID                                 string
 	Transport                                 http.RoundTripper
+	saved                                     *session.Header
 }
 
 type Session struct {
-	log     *session.Log
-	tools   *broker.Workspace
-	model   agent.Provider
-	secrets []string
+	log          *session.Log
+	tools        *broker.Workspace
+	model        agent.Provider
+	prepareModel func(context.Context, *Session) (agent.Provider, error)
+	secrets      []string
 }
 
 func Open(cfg Config) (*Session, error) {
@@ -48,9 +50,39 @@ func Open(cfg Config) (*Session, error) {
 	if err != nil {
 		return nil, errors.New("could not determine the workspace directory")
 	}
+	s := &Session{}
+	opened := false
+	defer func() {
+		if !opened {
+			s.Close()
+		}
+	}()
+	var workspaceInfo os.FileInfo
+	if cfg.Resume {
+		workspaceInfo, err = os.Stat(workspace)
+		if err != nil {
+			return nil, errors.New("could not identify the workspace directory")
+		}
+		s.log, err = session.Open(cfg.SessionID, workspaceInfo)
+		if err != nil {
+			return nil, err
+		}
+		saved := &s.log.Header
+		if err := checkWorkspace(*saved, workspace, workspaceInfo); err != nil {
+			return nil, err
+		}
+		if (cfg.Provider != "" && cfg.Provider != saved.Provider) ||
+			(cfg.ExplicitModel && cfg.Model != saved.Model) {
+			return nil, errModelRoute
+		}
+		cfg.Provider, cfg.Model, cfg.saved = saved.Provider, saved.Model, saved
+	}
 	route, err := resolveRoute(cfg, workspace)
 	if err != nil {
 		return nil, err
+	}
+	if route.model != "" {
+		cfg.Model = route.model
 	}
 	if textsafe.ContainsSecret(workspace, route.secrets...) {
 		return nil, errors.New("could not determine the workspace directory")
@@ -59,13 +91,7 @@ func Open(cfg Config) (*Session, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Session{tools: tools, secrets: route.secrets}
-	opened := false
-	defer func() {
-		if !opened {
-			s.Close()
-		}
-	}()
+	s.tools, s.secrets = tools, route.secrets
 	identity, err := tools.Identity()
 	if err != nil {
 		return nil, errors.New("could not identify the workspace directory")
@@ -75,32 +101,43 @@ func Open(cfg Config) (*Session, error) {
 		Provider: route.provider, Endpoint: route.endpoint, Account: route.account, Model: cfg.Model,
 		CheckDigest: tools.CheckDigest(), CredentialFingerprint: route.credentialFingerprint}
 	if cfg.Resume {
-		s.log, err = session.Open(cfg.SessionID, identity)
+		if err := checkWorkspace(*cfg.saved, workspace, identity); err != nil {
+			return nil, err
+		}
+		if err := checkResume(*cfg.saved, header, route.secrets); err != nil {
+			return nil, err
+		}
 	} else {
 		s.log, err = session.Create(header, identity)
-	}
-	if err != nil {
-		return nil, err
-	}
-	if cfg.Resume {
-		if err := checkResume(s.log.Header, header, cfg.ExplicitModel, route.secrets); err != nil {
+		if err != nil {
 			return nil, err
 		}
 	}
-	s.model = route.newModel(s.log.Header.Model)
+	if route.newModel != nil {
+		s.model = route.newModel(s.log.Header.Model)
+	}
+	s.prepareModel = route.prepareModel
 	opened = true
 	return s, nil
 }
 
-func checkResume(saved, selected session.Header, explicitModel bool, secrets []string) error {
-	switch {
-	case selected.Workspace != saved.Workspace || selected.Device != saved.Device || selected.Inode != saved.Inode:
+var errModelRoute = errors.New("session model route differs; omit --provider and --model or use the original route")
+
+func checkWorkspace(saved session.Header, workspace string, identity os.FileInfo) error {
+	st := identity.Sys().(*syscall.Stat_t)
+	if workspace != saved.Workspace || uint64(st.Dev) != saved.Device || uint64(st.Ino) != saved.Inode {
 		return errors.New("session workspace differs; resume from the original workspace directory")
+	}
+	return nil
+}
+
+func checkResume(saved, selected session.Header, secrets []string) error {
+	switch {
 	case selected.CredentialFingerprint != saved.CredentialFingerprint:
 		return errors.New("session OpenAI credential differs or is unbound; use the original credential or start a new session")
-	case saved.Provider != selected.Provider || !validModel.MatchString(saved.Model) || textsafe.ContainsSecret(saved.Model, secrets...) ||
-		(explicitModel && selected.Model != saved.Model):
-		return errors.New("session model route differs; omit --model or use the original model")
+	case saved.Provider != selected.Provider || saved.Endpoint != selected.Endpoint || saved.Account != selected.Account ||
+		saved.Model != selected.Model || textsafe.ContainsSecret(saved.Model, secrets...):
+		return errModelRoute
 	case selected.CheckDigest != saved.CheckDigest:
 		return errors.New("session project check differs; set THRAS_PROJECT_CHECK to the original argv or leave it unset if originally disabled")
 	}
@@ -111,10 +148,17 @@ func (s *Session) Close() {
 	if s.log != nil {
 		_ = s.log.Close()
 	}
-	_ = s.tools.Close()
+	if s.tools != nil {
+		_ = s.tools.Close()
+	}
 }
 
 func (s *Session) ID() string { return s.log.ID }
+
+func (s *Session) Route() (provider, endpoint, model string) {
+	h := s.log.Header
+	return h.Provider, h.Endpoint, h.Model
+}
 
 func (s *Session) UnknownOutcomes() ([]session.Unknown, error) {
 	_, unknown, err := s.log.History()
@@ -150,7 +194,18 @@ func (s *Session) Turn(ctx context.Context, prompt string, approve agent.Approve
 	if err != nil {
 		outcome = agent.Outcome{Status: "failed", Error: err.Error()}
 	} else {
-		outcome = agent.Turn(ctx, s.model, s.tools, approve, history, textsafe.Redact(prompt, s.secrets...), taskID, emit)
+		model := s.model
+		if s.prepareModel != nil {
+			model, err = s.prepareModel(ctx, s)
+		}
+		switch {
+		case err != nil && errors.Is(ctx.Err(), context.Canceled):
+			outcome = agent.Outcome{Status: "stopped", Error: "turn cancelled"}
+		case err != nil:
+			outcome = agent.Outcome{Status: "failed", Error: err.Error()}
+		default:
+			outcome = agent.Turn(ctx, model, s.tools, approve, history, textsafe.Redact(prompt, s.secrets...), taskID, emit)
+		}
 	}
 	finished, err := s.log.Record(taskID, "task.finished", taskID, outcome)
 	return finished, outcome, err

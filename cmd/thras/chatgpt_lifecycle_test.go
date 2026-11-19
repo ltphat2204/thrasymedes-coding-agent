@@ -1,0 +1,410 @@
+package main
+
+import (
+	"bufio"
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"os"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+)
+
+func loginPlan(t *testing.T, c cliFixture, server string) {
+	t.Helper()
+	if out, err := c.chatGPT(server, "", "", "accounts", "login", "openai").CombinedOutput(); err != nil {
+		t.Fatalf("login fixture failed: %s (%v)", out, err)
+	}
+}
+
+func startPinnedPlan(t *testing.T, c cliFixture, server string) string {
+	t.Helper()
+	out, err := c.chatGPT(server, "", "", "run", "--provider", "chatgpt", "--model", "pinned-plan-model", "--output", "jsonl", "original question").Output()
+	if err != nil {
+		t.Fatalf("start fixture failed: %s (%v)", out, err)
+	}
+	return records(t, string(out))[0]["session_id"].(string)
+}
+
+func planReply(w http.ResponseWriter) {
+	complete(w, []obj{{"type": "message", "role": "assistant", "content": []obj{{"type": "output_text", "text": "Pinned plan reply"}}}}, nil)
+}
+
+func TestChatGPTResumeInfersSavedRouteWithoutConsultingCatalog(t *testing.T) {
+	c := newCLI(t)
+	var requests atomic.Int32
+	server := planServer(t, "", func(w http.ResponseWriter, r *http.Request) {
+		var body obj
+		if r.URL.Path != "/v1/responses" || r.Header.Get("Authorization") != "Bearer "+planAccess || json.NewDecoder(r.Body).Decode(&body) != nil || body["model"] != "pinned-plan-model" {
+			t.Error("request did not use the saved plan route and model")
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		if requests.Add(1) == 2 && !strings.Contains(fmt.Sprint(body["input"]), "original question") {
+			t.Error("resume did not restore local history")
+		}
+		planReply(w)
+	})
+	loginPlan(t, c, server.URL)
+	id := startPinnedPlan(t, c, server.URL)
+	cmd := c.chatGPT(server.URL, "", testKey, "resume", "--output", "jsonl", id)
+	cmd.Stdin = strings.NewReader("follow-up\n")
+	out, err := cmd.CombinedOutput()
+	if err != nil || requests.Load() != 2 || !strings.Contains(string(out), "model: pinned-plan-model") || !strings.Contains(string(out), "Pinned plan reply") {
+		t.Fatalf("resume did not select the saved plan route: %s (%v)", out, err)
+	}
+	_, persisted := c.session(id)
+	if strings.Contains(persisted, planAccess) || strings.Contains(persisted, planRefresh) || strings.Contains(persisted, "scripted-subject") {
+		t.Fatal("session persisted private ChatGPT data")
+	}
+}
+
+func TestChatGPTResumeRejectsDifferentExplicitOrPersistedRoute(t *testing.T) {
+	c := newCLI(t)
+	server := planServer(t, "", func(w http.ResponseWriter, r *http.Request) { planReply(w) })
+	loginPlan(t, c, server.URL)
+	id := startPinnedPlan(t, c, server.URL)
+	for _, flags := range [][]string{{"--provider", "openai"}, {"--model", "other-model"}} {
+		args := append(append([]string{"resume"}, flags...), id)
+		assertResumeRefused(t, c.chatGPT("", "", testKey, args...), "model route differs")
+	}
+	_, persisted := c.session(id)
+	broken := strings.Replace(persisted, `"endpoint":"https://api.openai.com/v1"`, `"endpoint":"https://another.example/v1"`, 1)
+	if broken == persisted {
+		t.Fatal("test fixture did not replace the persisted endpoint")
+	}
+	if err := os.WriteFile(c.logPath(id), []byte(broken), 0600); err != nil {
+		t.Fatal(err)
+	}
+	assertResumeRefused(t, c.chatGPT("", "", testKey, "resume", id), "model route differs")
+	if data, err := os.ReadFile(c.logPath(id)); err != nil || string(data) != broken {
+		t.Fatal("refused route change appended to the session")
+	}
+}
+
+func TestChatGPTResumeRefreshKeepsTheSavedPin(t *testing.T) {
+	c := newCLI(t)
+	var requests, exchanges atomic.Int32
+	server := planServer(t, "expiring-session", func(w http.ResponseWriter, r *http.Request) {
+		want := planAccess
+		if requests.Add(1) == 2 {
+			want = rotatedAccess
+		}
+		var body obj
+		if r.URL.Path != "/v1/responses" || r.Header.Get("Authorization") != "Bearer "+want || json.NewDecoder(r.Body).Decode(&body) != nil || body["model"] != "pinned-plan-model" {
+			t.Error("refresh did not keep the saved endpoint, account and model")
+		}
+		input := fmt.Sprint(body["input"])
+		if strings.Contains(input, rotatedAccess) || strings.Contains(input, rotatedRefresh) {
+			t.Error("refresh credentials leaked into model input")
+		}
+		planReply(w)
+	}, func(w http.ResponseWriter, r *http.Request) {
+		if exchanges.Add(1) != 1 || r.Form.Get("refresh_token") != planRefresh || r.Form.Get("client_id") != "oaiapp_scripted" {
+			t.Error("unexpected refresh token or registration")
+		}
+		fmt.Fprintf(w, `{"access_token":%q,"refresh_token":%q,"token_type":"Bearer","expires_in":3600}`, rotatedAccess, rotatedRefresh)
+	})
+	loginPlan(t, c, server.URL)
+	id := startPinnedPlan(t, c, server.URL)
+	_, before := c.session(id)
+	time.Sleep(3 * time.Second)
+	cmd := c.chatGPT(server.URL, "", testKey, "resume", id)
+	cmd.Stdin = strings.NewReader("resume with rotation " + rotatedAccess + " " + rotatedRefresh + "\n")
+	out, err := cmd.CombinedOutput()
+	if err != nil || !strings.Contains(string(out), "Pinned plan reply") || requests.Load() != 2 || exchanges.Load() != 1 {
+		t.Fatalf("expired session did not resume after one refresh: %s (%v)", out, err)
+	}
+	_, after := c.session(id)
+	if !strings.HasPrefix(after, before) || strings.Contains(after+string(out), rotatedAccess) || strings.Contains(after+string(out), rotatedRefresh) {
+		t.Fatal("refresh changed the saved route/history or exposed credentials")
+	}
+}
+
+func TestChatGPTResumeRejectsAnotherActiveIdentityBeforeRefreshOrInference(t *testing.T) {
+	c := newCLI(t)
+	var requests atomic.Int32
+	original := planServer(t, "", func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/.well-known/openid-configuration":
+			fmt.Fprint(w, `{"revocation_endpoint":"https://auth.openai.com/api/accounts/oauth/revoke"}`)
+		case "/api/accounts/oauth/revoke":
+		case "/v1/responses":
+			if r.Header.Get("Authorization") != "Bearer "+planAccess {
+				t.Error("original account used a replacement credential")
+			}
+			requests.Add(1)
+			planReply(w)
+		default:
+			t.Error("unexpected credential request")
+		}
+	})
+	loginPlan(t, c, original.URL)
+	id := startPinnedPlan(t, c, original.URL)
+	events, before := c.session(id)
+	account := events[0]["data"].(obj)["account"].(string)
+	logout := func(server string) {
+		t.Helper()
+		if out, err := c.chatGPT(server, "", "", "accounts", "logout", "openai").CombinedOutput(); err != nil {
+			t.Fatalf("logout failed: %s (%v)", out, err)
+		}
+	}
+	logout(original.URL)
+	other := planServer(t, "near-expiry-other", func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/.well-known/openid-configuration":
+			fmt.Fprint(w, `{"revocation_endpoint":"https://auth.openai.com/api/accounts/oauth/revoke"}`)
+		case "/api/accounts/oauth/revoke":
+		default:
+			t.Error("resume sent a model request using the other account")
+		}
+	}, func(w http.ResponseWriter, r *http.Request) {
+		t.Error("resume tried to refresh the other account")
+		w.WriteHeader(http.StatusBadRequest)
+	})
+	out, err := c.chatGPT(other.URL, "", "", "accounts", "login", "openai", "--new").CombinedOutput()
+	if err != nil || !strings.Contains(string(out), "Using ChatGPT plan") {
+		t.Fatalf("could not explicitly sign in as a different account: %s (%v)", out, err)
+	}
+	cmd := c.chatGPT(other.URL, "", testKey, "resume", id)
+	cmd.Stdin = strings.NewReader("do not send this\n")
+	out, err = cmd.CombinedOutput()
+	if err == nil || !strings.Contains(string(out), "different ChatGPT account") || !strings.Contains(string(out), "original account") {
+		t.Fatalf("different account refusal was not actionable: %s (%v)", out, err)
+	}
+	_, after := c.session(id)
+	if before != after {
+		t.Fatal("refused resume changed the session")
+	}
+	logout(other.URL)
+	out, err = c.chatGPT(original.URL, "signed-out-returning", "", "accounts", "login", "openai", "--account", account).CombinedOutput()
+	if err != nil || !strings.Contains(string(out), "Using ChatGPT plan") {
+		t.Fatalf("original registration could not be reused: %s (%v)", out, err)
+	}
+	cmd = c.chatGPT(original.URL, "", testKey, "resume")
+	cmd.Stdin = strings.NewReader("now resume\n")
+	if out, err := cmd.CombinedOutput(); err != nil || requests.Load() != 2 || !strings.Contains(string(out), "Pinned plan reply") {
+		t.Fatalf("original account could not resume its latest session: %s (%v)", out, err)
+	}
+}
+
+func TestChatGPTLogoutClearsTokensAndStopsAnOpenConversation(t *testing.T) {
+	for _, mode := range []string{"success", "transient", "unconfirmed", "off-origin", "redirect"} {
+		t.Run(mode, func(t *testing.T) {
+			c := newCLI(t)
+			var revokes, requests atomic.Int32
+			server := planServer(t, "", func(w http.ResponseWriter, r *http.Request) {
+				switch r.URL.Path {
+				case "/.well-known/openid-configuration":
+					if r.Method != "GET" || r.Header.Get("Authorization") != "" {
+						t.Error("discovery must not receive credentials")
+					}
+					host := "auth.openai.com"
+					if mode == "off-origin" {
+						host = "api.openai.com"
+					}
+					fmt.Fprintf(w, `{"revocation_endpoint":"https://%s/api/accounts/oauth/revoke"}`, host)
+				case "/api/accounts/oauth/revoke":
+					if r.ParseForm() != nil || r.Method != "POST" || !strings.HasPrefix(r.Header.Get("Content-Type"), "application/x-www-form-urlencoded") || r.Form.Get("token") != planRefresh || r.Form.Get("token_type_hint") != "refresh_token" || r.Form.Get("client_id") != "oaiapp_scripted" || r.Header.Get("Authorization") != "" {
+						t.Error("wrong revocation request")
+					}
+					n := revokes.Add(1)
+					if mode == "unconfirmed" || (mode == "transient" && n == 1) {
+						w.WriteHeader(http.StatusServiceUnavailable)
+						fmt.Fprint(w, planRefresh)
+					} else if mode == "redirect" {
+						w.Header().Set("Location", "https://api.openai.com/v1/models")
+						w.WriteHeader(http.StatusTemporaryRedirect)
+					}
+				case "/v1/responses":
+					requests.Add(1)
+					planReply(w)
+				default:
+					t.Error("unexpected credential request")
+				}
+			})
+			loginPlan(t, c, server.URL)
+			id := startPinnedPlan(t, c, server.URL)
+			conversation := c.chatGPT(server.URL, "", testKey, "resume", id)
+			stdin, err := conversation.StdinPipe()
+			if err != nil {
+				t.Fatal(err)
+			}
+			stderr, err := conversation.StderrPipe()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := conversation.Start(); err != nil {
+				t.Fatal(err)
+			}
+			defer conversation.Wait()
+			defer stdin.Close()
+			scan := bufio.NewScanner(stderr)
+			for scan.Scan() && !strings.Contains(scan.Text(), "[session_id: ") {
+			}
+			if !strings.Contains(scan.Text(), id) {
+				t.Fatalf("conversation did not open: %s (%v)", scan.Text(), scan.Err())
+			}
+			out, err := c.chatGPT(server.URL, "", testKey, "accounts", "logout", "openai").CombinedOutput()
+			want := "remote revocation confirmed"
+			if mode == "unconfirmed" || mode == "off-origin" || mode == "redirect" {
+				want = "remote revocation was not confirmed"
+			}
+			if err != nil || !strings.Contains(string(out), want) || strings.Contains(string(out), planRefresh) {
+				t.Fatalf("logout did not report redacted revocation result: %s (%v)", out, err)
+			}
+			counts := map[string]int32{"success": 1, "transient": 2, "unconfirmed": 3, "off-origin": 0, "redirect": 1}
+			if revokes.Load() != counts[mode] {
+				t.Fatalf("unexpected revocation attempts: %d", revokes.Load())
+			}
+			fmt.Fprintln(stdin, "after sign-out")
+			stdin.Close()
+			var diagnostics bytes.Buffer
+			for scan.Scan() {
+				fmt.Fprintln(&diagnostics, scan.Text())
+			}
+			if err := conversation.Wait(); err == nil || requests.Load() != 1 || !strings.Contains(diagnostics.String(), "accounts login openai") {
+				t.Fatalf("open conversation sent a request after sign-out: %s (%v)", &diagnostics, err)
+			}
+			out, err = c.chatGPT(server.URL, "signed-out-returning", "", "accounts", "login", "openai").CombinedOutput()
+			if err != nil || !strings.Contains(string(out), "Using ChatGPT plan") {
+				t.Fatalf("logout did not clear the ID hint and retain the registration: %s (%v)", out, err)
+			}
+		})
+	}
+}
+
+const rotatedAccess = "scripted-plan-rotated-access-private"
+const rotatedRefresh = "scripted-plan-rotated-refresh-private"
+
+func TestChatGPTRevokedRefreshRequiresSameAccountReauthorization(t *testing.T) {
+	c := newCLI(t)
+	var exchanges atomic.Int32
+	revoked := planServer(t, "short-access", nil, func(w http.ResponseWriter, r *http.Request) {
+		exchanges.Add(1)
+		w.WriteHeader(http.StatusBadRequest)
+		fmt.Fprintf(w, `{"error":"refresh_token_invalidated","error_description":%q}`, planRefresh)
+	})
+	loginPlan(t, c, revoked.URL)
+	for range 2 {
+		out, err := c.chatGPT(revoked.URL, "", testKey, "models", "list", "--provider", "chatgpt").CombinedOutput()
+		if err == nil || !strings.Contains(string(out), "accounts login openai") || strings.Contains(string(out), planRefresh) {
+			t.Fatalf("revoked connection did not stop safely: %s (%v)", out, err)
+		}
+	}
+	if exchanges.Load() != 1 {
+		t.Fatal("a revoked refresh token was sent again")
+	}
+	other := planServer(t, "different-subject", nil)
+	out, err := c.chatGPT(other.URL, "returning", "", "accounts", "login", "openai").CombinedOutput()
+	if err == nil || !strings.Contains(string(out), "different ChatGPT identity") {
+		t.Fatalf("returning authorization did not reject the different subject: %s (%v)", out, err)
+	}
+	restored := planServer(t, "", func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v1/responses" || r.Header.Get("Authorization") != "Bearer "+planAccess {
+			t.Error("restored authorization did not use the original plan")
+		}
+		planReply(w)
+	})
+	out, err = c.chatGPT(restored.URL, "returning", "", "accounts", "login", "openai").CombinedOutput()
+	if err != nil || !strings.Contains(string(out), "Using ChatGPT plan") {
+		t.Fatalf("could not restore the original registration: %s (%v)", out, err)
+	}
+	startPinnedPlan(t, c, restored.URL)
+}
+
+func TestChatGPTRefreshCannotUseAReducedPlanGrant(t *testing.T) {
+	c := newCLI(t)
+	var exchanges atomic.Int32
+	server := planServer(t, "short-access", nil, func(w http.ResponseWriter, r *http.Request) {
+		exchanges.Add(1)
+		fmt.Fprintf(w, `{"access_token":%q,"refresh_token":%q,"token_type":"Bearer","expires_in":3600,"scope":""}`, rotatedAccess, rotatedRefresh)
+	})
+	loginPlan(t, c, server.URL)
+	for range 2 {
+		out, err := c.chatGPT(server.URL, "", testKey, "models", "list", "--provider", "chatgpt").CombinedOutput()
+		if err == nil || !strings.Contains(string(out), "plan permission was not granted") || strings.Contains(string(out), rotatedAccess) || strings.Contains(string(out), rotatedRefresh) {
+			t.Fatalf("reduced grant did not stop plan requests: %s (%v)", out, err)
+		}
+	}
+	if exchanges.Load() != 1 {
+		t.Fatal("refresh did not persist the reduced grant")
+	}
+}
+
+func TestChatGPTToolProbeRefreshesTheActiveConnection(t *testing.T) {
+	c := newCLI(t)
+	var exchanges, requests atomic.Int32
+	server := planServer(t, "short-access", func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
+		var body obj
+		if r.URL.Path != "/v1/responses" || r.Header.Get("Authorization") != "Bearer "+rotatedAccess || json.NewDecoder(r.Body).Decode(&body) != nil || body["model"] != "scripted-coding" {
+			t.Error("probe did not use the refreshed plan credential on the selected route")
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		complete(w, []obj{planTool(toolCall("probe_call", "probe", `{}`))}, nil)
+	}, func(w http.ResponseWriter, r *http.Request) {
+		exchanges.Add(1)
+		if r.Form.Get("refresh_token") != planRefresh || r.Form.Get("client_id") != "oaiapp_scripted" {
+			t.Error("probe refreshed a different ChatGPT registration")
+		}
+		fmt.Fprintf(w, `{"access_token":%q,"refresh_token":%q,"token_type":"Bearer","expires_in":3600}`, rotatedAccess, rotatedRefresh)
+	})
+	loginPlan(t, c, server.URL)
+	out, err := c.chatGPT(server.URL, "", testKey, "models", "probe", "--provider", "chatgpt", "--model", "scripted-coding").CombinedOutput()
+	if err != nil || !strings.Contains(string(out), "Tool calling verified") || exchanges.Load() != 1 || requests.Load() != 1 || strings.Contains(string(out), rotatedAccess) || strings.Contains(string(out), rotatedRefresh) {
+		t.Fatalf("probe did not complete after one refresh and one inference without leaking credentials: %s (%v), refreshes=%d, requests=%d", out, err, exchanges.Load(), requests.Load())
+	}
+}
+
+func TestChatGPTConcurrentCatalogAndInferenceShareRotatingRefresh(t *testing.T) {
+	c := newCLI(t)
+	var exchanges, requests atomic.Int32
+	server := planServer(t, "short-access", func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer "+rotatedAccess {
+			t.Error("request did not use the refreshed ChatGPT credential")
+		}
+		requests.Add(1)
+		switch r.URL.Path {
+		case "/v1/models":
+			fmt.Fprint(w, `{"models":[{"visibility":"list","slug":"scripted-new","display_name":"`+rotatedRefresh+`"}]}`)
+		case "/v1/responses":
+			planReply(w)
+		default:
+			t.Error("refresh switched endpoint")
+		}
+	}, func(w http.ResponseWriter, r *http.Request) {
+		if exchanges.Add(1) != 1 || r.Method != "POST" || r.Form.Get("client_id") != "oaiapp_scripted" || r.Form.Get("refresh_token") != planRefresh || r.Form.Get("resource") != "https://api.openai.com/v1" || r.Form.Has("scope") || r.Header.Get("Authorization") != "" {
+			t.Error("refresh did not use the single issued client and rotating token")
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		time.Sleep(200 * time.Millisecond)
+		fmt.Fprintf(w, `{"access_token":%q,"refresh_token":%q,"token_type":"Bearer","expires_in":3600}`, rotatedAccess, rotatedRefresh)
+	})
+	loginPlan(t, c, server.URL)
+	time.Sleep(time.Second)
+	results := make(chan error, 2)
+	for _, args := range [][]string{{"models", "list", "--provider", "chatgpt"}, {"run", "--provider", "chatgpt", "--model", "pinned-plan-model", "question"}} {
+		go func() {
+			out, err := c.chatGPT(server.URL, "", testKey, args...).CombinedOutput()
+			if err != nil || strings.Contains(string(out), rotatedAccess) || strings.Contains(string(out), rotatedRefresh) {
+				results <- fmt.Errorf("plan operation failed or leaked credentials: %s (%v)", out, err)
+				return
+			}
+			results <- nil
+		}()
+	}
+	for range 2 {
+		if err := <-results; err != nil {
+			t.Error(err)
+		}
+	}
+	if exchanges.Load() != 1 || requests.Load() != 2 {
+		t.Fatal("concurrent operations did not both proceed with one refresh")
+	}
+}
