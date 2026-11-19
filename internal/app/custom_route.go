@@ -7,8 +7,8 @@ import (
 	"thrasymedes/internal/provider"
 )
 
-func resolveCustomRoute(cfg Config) (resolvedRoute, bool, error) {
-	config, err := provider.LoadCustomConfig()
+func resolveCustomRoute(cfg Config, workspace string) (resolvedRoute, bool, error) {
+	config, err := provider.LoadCustomConfig(workspace)
 	if err != nil {
 		return resolvedRoute{}, true, err
 	}
@@ -22,8 +22,8 @@ func resolveCustomRoute(cfg Config) (resolvedRoute, bool, error) {
 	return bindCustomRoute(selection.Route, cfg.Transport), true, nil
 }
 
-func resolvePinnedCustomRoute(cfg Config) (resolvedRoute, error) {
-	config, err := provider.LoadCustomConfig()
+func resolvePinnedCustomRoute(cfg Config, workspace string) (resolvedRoute, error) {
+	config, err := provider.LoadCustomConfig(workspace)
 	if err != nil {
 		return resolvedRoute{}, err
 	}

@@ -13,7 +13,7 @@ import (
 )
 
 func ListCustomModels(ctx context.Context, endpoint string, transport http.RoundTripper) ([]ListedModel, error) {
-	config, err := LoadCustomConfig()
+	config, err := LoadCustomConfig("")
 	if err != nil {
 		return nil, err
 	}

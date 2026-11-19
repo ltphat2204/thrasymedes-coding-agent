@@ -73,6 +73,23 @@ func customCommand(c cliFixture, endpoint string, args ...string) *exec.Cmd {
 	return cmd
 }
 
+func TestCustomConfigInsideWorkspaceCannotAuthorizeCredentialDestination(t *testing.T) {
+	var requests atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
+		fmt.Fprint(w, `{"data":[{"id":"lab/model"}]}`)
+	}))
+	defer server.Close()
+	c := customCLI(t, server.URL)
+	c.workspace = c.home
+	cmd := customCommand(c, server.URL, "models", "list", "--endpoint", "lab-a")
+	cmd.Env = append(cmd.Env, "XDG_STATE_HOME="+t.TempDir())
+	out, err := cmd.CombinedOutput()
+	if err == nil || requests.Load() != 0 || !strings.Contains(string(out), "trusted user config") || strings.Contains(string(out), c.home) {
+		t.Fatalf("workspace must not authorize a credential destination: %s", out)
+	}
+}
+
 func TestCustomCatalogUsesFreshEndpointModels(t *testing.T) {
 	var requests atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

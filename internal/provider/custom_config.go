@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"syscall"
 
 	"go.yaml.in/yaml/v3"
 
@@ -57,7 +58,7 @@ type CustomConfig struct {
 	Routes    map[string]customRouteConfig    `yaml:"routes"`
 }
 
-func LoadCustomConfig() (*CustomConfig, error) {
+func LoadCustomConfig(workspace string) (*CustomConfig, error) {
 	unreadable := errors.New("could not read trusted user config ~/.config/thras/config.yaml")
 	home, err := os.UserHomeDir()
 	if err != nil || !filepath.IsAbs(home) {
@@ -67,23 +68,62 @@ func LoadCustomConfig() (*CustomConfig, error) {
 	if err != nil {
 		return nil, unreadable
 	}
+	if workspace == "" {
+		workspace, err = os.Getwd()
+		if err != nil {
+			return nil, unreadable
+		}
+	}
+	workspace, err = filepath.EvalSymlinks(workspace)
+	if err != nil {
+		return nil, unreadable
+	}
 	filename := filepath.Join(home, ".config", "thras", "config.yaml")
-	resolved, err := filepath.EvalSymlinks(filename)
+	rel, err := filepath.Rel(workspace, filename)
+	if err != nil || (rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))) {
+		return nil, unreadable
+	}
+	root, err := os.OpenRoot(home)
+	if err != nil {
+		return nil, unreadable
+	}
+	defer root.Close()
+	if info, err := root.Stat("."); err != nil || !trustedConfigOwner(info) {
+		return nil, unreadable
+	}
+	for _, name := range []string{".config", "thras"} {
+		info, err := root.Lstat(name)
+		if errors.Is(err, os.ErrNotExist) {
+			return &CustomConfig{}, nil
+		}
+		if err != nil || !info.IsDir() || !trustedConfigOwner(info) {
+			return nil, unreadable
+		}
+		next, err := root.OpenRoot(name)
+		if err != nil {
+			return nil, unreadable
+		}
+		defer next.Close()
+		if opened, err := next.Stat("."); err != nil || !os.SameFile(info, opened) {
+			return nil, unreadable
+		}
+		root = next
+	}
+	info, err := root.Lstat("config.yaml")
 	if errors.Is(err, os.ErrNotExist) {
 		return &CustomConfig{}, nil
 	}
-	if err != nil || resolved != filename {
+	if err != nil || !info.Mode().IsRegular() || !trustedConfigOwner(info) || info.Sys().(*syscall.Stat_t).Nlink != 1 {
 		return nil, unreadable
 	}
-	info, err := os.Lstat(filename)
-	if err != nil || !info.Mode().IsRegular() || info.Mode().Perm()&0022 != 0 {
-		return nil, unreadable
-	}
-	file, err := os.Open(filename)
+	file, err := root.Open("config.yaml")
 	if err != nil {
 		return nil, unreadable
 	}
 	defer file.Close()
+	if opened, err := file.Stat(); err != nil || !os.SameFile(info, opened) || !trustedConfigOwner(opened) {
+		return nil, unreadable
+	}
 	const maxConfigBytes = 128 << 10
 	data, err := io.ReadAll(io.LimitReader(file, maxConfigBytes+1))
 	if err != nil || len(data) > maxConfigBytes {
@@ -99,6 +139,11 @@ func LoadCustomConfig() (*CustomConfig, error) {
 		return nil, invalid
 	}
 	return &config, nil
+}
+
+func trustedConfigOwner(info os.FileInfo) bool {
+	stat, ok := info.Sys().(*syscall.Stat_t)
+	return ok && stat.Uid == uint32(os.Geteuid()) && info.Mode().Perm()&0022 == 0
 }
 
 type CustomRoute struct {
