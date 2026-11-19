@@ -28,10 +28,11 @@ type Config struct {
 }
 
 type Session struct {
-	log     *session.Log
-	tools   *broker.Workspace
-	model   agent.Provider
-	secrets []string
+	log          *session.Log
+	tools        *broker.Workspace
+	model        agent.Provider
+	prepareModel func(context.Context, *Session) (agent.Provider, error)
+	secrets      []string
 }
 
 func Open(cfg Config) (*Session, error) {
@@ -109,7 +110,10 @@ func Open(cfg Config) (*Session, error) {
 			return nil, err
 		}
 	}
-	s.model = route.newModel(s.log.Header.Model)
+	if route.newModel != nil {
+		s.model = route.newModel(s.log.Header.Model)
+	}
+	s.prepareModel = route.prepareModel
 	opened = true
 	return s, nil
 }
@@ -187,7 +191,18 @@ func (s *Session) Turn(ctx context.Context, prompt string, approve agent.Approve
 	if err != nil {
 		outcome = agent.Outcome{Status: "failed", Error: err.Error()}
 	} else {
-		outcome = agent.Turn(ctx, s.model, s.tools, approve, history, textsafe.Redact(prompt, s.secrets...), taskID, emit)
+		model := s.model
+		if s.prepareModel != nil {
+			model, err = s.prepareModel(ctx, s)
+		}
+		switch {
+		case err != nil && errors.Is(ctx.Err(), context.Canceled):
+			outcome = agent.Outcome{Status: "stopped", Error: "turn cancelled"}
+		case err != nil:
+			outcome = agent.Outcome{Status: "failed", Error: err.Error()}
+		default:
+			outcome = agent.Turn(ctx, model, s.tools, approve, history, textsafe.Redact(prompt, s.secrets...), taskID, emit)
+		}
 	}
 	finished, err := s.log.Record(taskID, "task.finished", taskID, outcome)
 	return finished, outcome, err

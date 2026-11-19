@@ -100,7 +100,7 @@ const planAccess = "scripted-plan-access-private"
 const planRefresh = "scripted-plan-refresh-private"
 const planPermission = "openid profile email offline_access resource.invoke chatgpt.tokens.use.direct"
 
-func planServer(t *testing.T, mode string, inference http.HandlerFunc) *httptest.Server {
+func planServer(t *testing.T, mode string, inference http.HandlerFunc, refresh ...http.HandlerFunc) *httptest.Server {
 	t.Helper()
 	key, err := rsa.GenerateKey(rand.Reader, 2048)
 	if err != nil {
@@ -112,6 +112,10 @@ func planServer(t *testing.T, mode string, inference http.HandlerFunc) *httptest
 		case "/api/accounts/oauth/token":
 			if err := r.ParseForm(); err != nil {
 				t.Error(err)
+			}
+			if r.Form.Get("grant_type") == "refresh_token" && len(refresh) > 0 {
+				refresh[0](w, r)
+				return
 			}
 			code, err := base64.RawURLEncoding.DecodeString(r.Form.Get("code"))
 			auth, queryErr := url.ParseQuery(string(code))
@@ -147,7 +151,11 @@ func planServer(t *testing.T, mode string, inference http.HandlerFunc) *httptest
 			if mode == "bad-signature" {
 				signature[0] ^= 1
 			}
-			_ = json.NewEncoder(w).Encode(obj{"access_token": planAccess, "refresh_token": planRefresh, "token_type": "Bearer", "expires_in": 3600, "scope": scopes, "id_token": unsigned + "." + base64.RawURLEncoding.EncodeToString(signature)})
+			expires := 3600
+			if mode == "short-access" {
+				expires = 1
+			}
+			_ = json.NewEncoder(w).Encode(obj{"access_token": planAccess, "refresh_token": planRefresh, "token_type": "Bearer", "expires_in": expires, "scope": scopes, "id_token": unsigned + "." + base64.RawURLEncoding.EncodeToString(signature)})
 		case "/.well-known/jwks.json":
 			if r.Method != "GET" || r.Header.Get("Authorization") != "" {
 				t.Error("unexpected JWKS request")

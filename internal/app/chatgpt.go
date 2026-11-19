@@ -1,7 +1,9 @@
 package app
 
 import (
+	"context"
 	"errors"
+	"slices"
 
 	"thrasymedes/internal/agent"
 	"thrasymedes/internal/provider"
@@ -22,18 +24,40 @@ func resolveChatGPT(cfg Config, workspace string) (resolvedRoute, error) {
 	if cfg.saved != nil && cfg.saved.Account != conn.AccountID() {
 		return resolvedRoute{}, errors.New("session belongs to a different ChatGPT account; reconnect the original account or start a new session")
 	}
-	token, err := conn.InferenceCredential()
-	if err != nil {
+	if err := conn.RequirePlan(); err != nil {
 		return resolvedRoute{}, err
 	}
 	secrets := conn.Secrets()
 	if textsafe.ContainsSecret(cfg.Model, secrets...) {
 		return resolvedRoute{}, errors.New("invalid ChatGPT model ID")
 	}
+	account := conn.AccountID()
 	return resolvedRoute{
-		provider: "chatgpt", endpoint: provider.ChatGPTEndpoint, account: conn.AccountID(), secrets: secrets,
-		newModel: func(model string) agent.Provider {
-			return provider.NewChatGPTResponses(model, token, cfg.Transport, secrets...)
+		provider: "chatgpt", endpoint: provider.ChatGPTEndpoint, account: account, secrets: secrets,
+		prepareModel: func(ctx context.Context, s *Session) (agent.Provider, error) {
+			current, err := provider.PrepareChatGPTConnection(ctx, workspace, account, cfg.Transport)
+			if err != nil {
+				return nil, err
+			}
+			if _, err := s.protectChatGPTSecrets(current.Secrets()...); err != nil {
+				return nil, err
+			}
+			return provider.NewPinnedChatGPTModel(cfg.Model, workspace, account, cfg.Transport, s.protectChatGPTSecrets), nil
 		},
 	}, nil
+}
+
+func (s *Session) protectChatGPTSecrets(secrets ...string) ([]string, error) {
+	if textsafe.ContainsSecret(s.log.Header.Workspace, secrets...) || textsafe.ContainsSecret(s.log.Header.Model, secrets...) {
+		return nil, errors.New("session route contains private ChatGPT data; choose a different workspace or model")
+	}
+	if err := s.tools.ProtectSecrets(secrets...); err != nil {
+		return nil, err
+	}
+	for _, secret := range secrets {
+		if secret != "" && !slices.Contains(s.secrets, secret) {
+			s.secrets = append(s.secrets, secret)
+		}
+	}
+	return s.secrets, nil
 }

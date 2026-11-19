@@ -19,20 +19,17 @@ type ListedModel struct {
 }
 
 func ListChatGPTModels(ctx context.Context, transport http.RoundTripper) ([]ListedModel, error) {
-	conn, err := LoadChatGPTConnection("")
+	conn, unlock, err := acquireChatGPTCredential(ctx, "", "", transport)
 	if err != nil {
 		return nil, err
 	}
-	key, err := conn.InferenceCredential()
-	if err != nil {
-		return nil, err
-	}
+	defer unlock()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, ChatGPTEndpoint+"/models", nil)
 	if err != nil {
 		return nil, errors.New("could not prepare ChatGPT model catalog request")
 	}
-	req.Header.Set("Authorization", "Bearer "+key)
-	res, err := chatGPTHTTPClient(transport).Do(req)
+	req.Header.Set("Authorization", "Bearer "+conn.AccessToken)
+	res, err := chatGPTHTTPClient(chatGPTDispatch{transport, unlock}).Do(req)
 	if err != nil {
 		return nil, errors.New("ChatGPT model catalog request failed; check connectivity")
 	}

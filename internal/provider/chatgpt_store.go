@@ -1,6 +1,7 @@
 package provider
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/json"
@@ -62,11 +63,28 @@ func (c *ChatGPTConnection) HasPlanPermission() bool {
 	return false
 }
 
-func (c *ChatGPTConnection) InferenceCredential() (string, error) {
-	if !c.HasPlanPermission() {
-		return "", errChatGPTPermission
+func (c *ChatGPTConnection) RequirePlan() error {
+	if c.AccessToken == "" && c.RefreshToken == "" {
+		return errChatGPTReauthorize
 	}
-	if c.AccessToken == "" || !strings.EqualFold(c.TokenType, "Bearer") || c.ExpiresIn <= 0 || c.ExpiresIn > int64((1<<63-1)/time.Second) || !time.Now().Before(c.SavedAt.Add(time.Duration(c.ExpiresIn)*time.Second)) {
+	if !c.HasPlanPermission() {
+		return errChatGPTPermission
+	}
+	return nil
+}
+
+func (c *ChatGPTConnection) expiresAt() time.Time {
+	if c.ExpiresIn <= 0 || c.ExpiresIn > int64((1<<63-1)/time.Second) {
+		return time.Time{}
+	}
+	return c.SavedAt.Add(time.Duration(c.ExpiresIn) * time.Second)
+}
+
+func (c *ChatGPTConnection) InferenceCredential() (string, error) {
+	if err := c.RequirePlan(); err != nil {
+		return "", err
+	}
+	if c.AccessToken == "" || !strings.EqualFold(c.TokenType, "Bearer") || !time.Now().Before(c.expiresAt()) {
 		return "", errors.New("ChatGPT plan authorization expired or is invalid; restore the ChatGPT connection")
 	}
 	return c.AccessToken, nil
@@ -191,6 +209,14 @@ func readChatGPTConnection(dir string) (*ChatGPTConnection, error) {
 	return &c, nil
 }
 
+func saveChatGPTConnection(dir string, conn *ChatGPTConnection) error {
+	b, err := json.Marshal(conn)
+	if err != nil {
+		return errChatGPTStore
+	}
+	return privateChatGPTWrite(dir, chatGPTConnectionFile, b)
+}
+
 func privateChatGPTWrite(dir, name string, b []byte) error {
 	f, err := os.CreateTemp(dir, ".chatgpt-*")
 	if err != nil {
@@ -226,6 +252,29 @@ func chatGPTHostID(dir string) (string, error) {
 	return host, privateChatGPTWrite(dir, chatGPTHostFile, []byte(host))
 }
 
+var errChatGPTBusy = errors.New("another thras process is updating the ChatGPT connection; try again shortly")
+
+func waitChatGPTLock(ctx context.Context, dir string) (func(), error) {
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	ticker := time.NewTicker(20 * time.Millisecond)
+	defer ticker.Stop()
+	for {
+		if ctx.Err() != nil {
+			return nil, errChatGPTBusy
+		}
+		unlock, err := lockChatGPT(dir)
+		if !errors.Is(err, errChatGPTBusy) {
+			return unlock, err
+		}
+		select {
+		case <-ctx.Done():
+			return nil, errChatGPTBusy
+		case <-ticker.C:
+		}
+	}
+}
+
 func lockChatGPT(dir string) (func(), error) {
 	fd, err := unix.Open(filepath.Join(dir, "chatgpt.lock"), unix.O_CREAT|unix.O_NOFOLLOW|unix.O_CLOEXEC|unix.O_RDWR, 0600)
 	if err != nil {
@@ -233,7 +282,10 @@ func lockChatGPT(dir string) (func(), error) {
 	}
 	if err := unix.Flock(fd, unix.LOCK_EX|unix.LOCK_NB); err != nil {
 		_ = unix.Close(fd)
-		return nil, errors.New("another thras process is updating the ChatGPT connection; try again shortly")
+		if errors.Is(err, unix.EWOULDBLOCK) || errors.Is(err, unix.EINTR) {
+			return nil, errChatGPTBusy
+		}
+		return nil, errChatGPTStore
 	}
 	return func() { _ = unix.Close(fd) }, nil
 }

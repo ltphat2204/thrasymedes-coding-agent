@@ -7,6 +7,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 )
 
 func loginPlan(t *testing.T, c cliFixture, server string) {
@@ -55,5 +56,56 @@ func TestChatGPTResumeInfersSavedRouteWithoutConsultingCatalog(t *testing.T) {
 	_, persisted := c.session(id)
 	if strings.Contains(persisted, planAccess) || strings.Contains(persisted, planRefresh) || strings.Contains(persisted, "scripted-subject") {
 		t.Fatal("session persisted private ChatGPT data")
+	}
+}
+
+const rotatedAccess = "scripted-plan-rotated-access-private"
+const rotatedRefresh = "scripted-plan-rotated-refresh-private"
+
+func TestChatGPTConcurrentCatalogAndInferenceShareRotatingRefresh(t *testing.T) {
+	c := newCLI(t)
+	var exchanges, requests atomic.Int32
+	server := planServer(t, "short-access", func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer "+rotatedAccess {
+			t.Error("request did not use the refreshed ChatGPT credential")
+		}
+		requests.Add(1)
+		switch r.URL.Path {
+		case "/v1/models":
+			fmt.Fprint(w, `{"models":[{"visibility":"list","slug":"scripted-new","display_name":"`+rotatedRefresh+`"}]}`)
+		case "/v1/responses":
+			planReply(w)
+		default:
+			t.Error("refresh switched endpoint")
+		}
+	}, func(w http.ResponseWriter, r *http.Request) {
+		if exchanges.Add(1) != 1 || r.Method != "POST" || r.Form.Get("client_id") != "oaiapp_scripted" || r.Form.Get("refresh_token") != planRefresh || r.Form.Get("resource") != "https://api.openai.com/v1" || r.Form.Has("scope") || r.Header.Get("Authorization") != "" {
+			t.Error("refresh did not use the single issued client and rotating token")
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		time.Sleep(200 * time.Millisecond)
+		fmt.Fprintf(w, `{"access_token":%q,"refresh_token":%q,"token_type":"Bearer","expires_in":3600}`, rotatedAccess, rotatedRefresh)
+	})
+	loginPlan(t, c, server.URL)
+	time.Sleep(time.Second)
+	results := make(chan error, 2)
+	for _, args := range [][]string{{"models", "list", "--provider", "chatgpt"}, {"run", "--provider", "chatgpt", "--model", "pinned-plan-model", "question"}} {
+		go func() {
+			out, err := c.chatGPT(server.URL, "", testKey, args...).CombinedOutput()
+			if err != nil || strings.Contains(string(out), rotatedAccess) || strings.Contains(string(out), rotatedRefresh) {
+				results <- fmt.Errorf("plan operation failed or leaked credentials: %s (%v)", out, err)
+				return
+			}
+			results <- nil
+		}()
+	}
+	for range 2 {
+		if err := <-results; err != nil {
+			t.Error(err)
+		}
+	}
+	if exchanges.Load() != 1 || requests.Load() != 2 {
+		t.Fatal("concurrent operations did not both proceed with one refresh")
 	}
 }

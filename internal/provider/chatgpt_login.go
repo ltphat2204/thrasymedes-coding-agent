@@ -54,7 +54,7 @@ func LoginChatGPT(ctx context.Context, transport http.RoundTripper, browser Brow
 	if err != nil && !os.IsNotExist(err) {
 		return err
 	}
-	if existing != nil && existing.HasPlanPermission() {
+	if existing != nil && existing.HasPlanPermission() && (existing.AccessToken != "" || existing.RefreshToken != "") {
 		return errors.New("a ChatGPT connection already exists; sign out before replacing it")
 	}
 	hostID, err := chatGPTHostID(dir)
@@ -76,11 +76,7 @@ func LoginChatGPT(ctx context.Context, transport http.RoundTripper, browser Brow
 	if existing != nil && conn.AccountID() != existing.AccountID() {
 		return errors.New("authorization returned a different ChatGPT identity; original connection unchanged")
 	}
-	b, err := json.Marshal(conn)
-	if err != nil {
-		return errChatGPTStore
-	}
-	if err := privateChatGPTWrite(dir, chatGPTConnectionFile, b); err != nil {
+	if err := saveChatGPTConnection(dir, conn); err != nil {
 		return err
 	}
 	if !conn.HasPlanPermission() {
@@ -122,13 +118,8 @@ func exchangeChatGPTGrant(ctx context.Context, client *http.Client, grant chatGP
 	if json.NewDecoder(res.Body).Decode(&conn.chatGPTTokens) != nil || conn.IDToken == "" {
 		return nil, errChatGPTIdentity
 	}
-	keys := oidc.NewRemoteKeySet(oidc.ClientContext(ctx, client), chatGPTIssuer+"/.well-known/jwks.json")
-	verifier := oidc.NewVerifier(chatGPTIssuer, keys, &oidc.Config{ClientID: grant.clientID, SupportedSigningAlgs: []string{oidc.RS256}})
-	id, err := verifier.Verify(ctx, conn.IDToken)
-	if err != nil || id.Subject == "" || id.IssuedAt.IsZero() || subtle.ConstantTimeCompare([]byte(id.Nonce), []byte(grant.nonce)) != 1 {
-		return nil, errChatGPTIdentity
-	}
-	if id.AccessTokenHash != "" && id.VerifyAccessToken(conn.AccessToken) != nil {
+	id, err := verifyChatGPTIdentity(ctx, client, grant.clientID, conn.IDToken, conn.AccessToken)
+	if err != nil || subtle.ConstantTimeCompare([]byte(id.Nonce), []byte(grant.nonce)) != 1 {
 		return nil, errChatGPTIdentity
 	}
 	conn.Subject = id.Subject
@@ -138,6 +129,16 @@ func exchangeChatGPTGrant(ctx context.Context, client *http.Client, grant chatGP
 		}
 	}
 	return conn, nil
+}
+
+func verifyChatGPTIdentity(ctx context.Context, client *http.Client, clientID, token, access string) (*oidc.IDToken, error) {
+	keys := oidc.NewRemoteKeySet(oidc.ClientContext(ctx, client), chatGPTIssuer+"/.well-known/jwks.json")
+	verifier := oidc.NewVerifier(chatGPTIssuer, keys, &oidc.Config{ClientID: clientID, SupportedSigningAlgs: []string{oidc.RS256}})
+	id, err := verifier.Verify(ctx, token)
+	if err != nil || id.Subject == "" || id.IssuedAt.IsZero() || (id.AccessTokenHash != "" && id.VerifyAccessToken(access) != nil) {
+		return nil, errChatGPTIdentity
+	}
+	return id, nil
 }
 
 type chatGPTGrant struct {

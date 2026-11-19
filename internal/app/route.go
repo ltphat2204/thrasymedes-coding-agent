@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"crypto/sha256"
 	"errors"
 	"fmt"
@@ -17,6 +18,7 @@ type resolvedRoute struct {
 	secrets                     []string
 	credentialFingerprint       string
 	newModel                    func(model string) agent.Provider
+	prepareModel                func(context.Context, *Session) (agent.Provider, error)
 }
 
 func resolveRoute(cfg Config, workspace string) (resolvedRoute, error) {
