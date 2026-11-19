@@ -59,8 +59,8 @@ const usage = `Usage: thras run [OPTIONS] 'question'
        thras chat [OPTIONS]
        thras resume [OPTIONS] [SESSION_ID]
        thras accounts login openai
-       thras models list --provider chatgpt
-Options: --provider openai|chatgpt, --model MODEL, --output text|json|jsonl, --non-interactive`
+       thras models list --provider chatgpt | --endpoint ENDPOINT
+Options: --provider openai|chatgpt, --model MODEL_OR_ROUTE, --output text|json|jsonl, --non-interactive`
 
 const maxPrompt = 32768
 
@@ -127,6 +127,9 @@ func run(ctx context.Context, command string, args []string, stdout, stderr io.W
 		return output.fail("setup", "", err.Error())
 	}
 	defer s.Close()
+	if endpoint, account, model, ok := s.CustomModelRoute(); ok {
+		fmt.Fprintln(stderr, "Using custom endpoint:", endpoint, "· account:", account, "· model:", model, "· quota: unknown")
+	}
 	if *providerName == "chatgpt" {
 		fmt.Fprintln(stderr, "Using ChatGPT plan.", provider.ChatGPTEndpoint, "model:", *model, "· Manage usage:", provider.ChatGPTUsageURL)
 	}

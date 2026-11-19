@@ -15,12 +15,18 @@ import (
 // application seam. Session setup and the broker do not select a fallback.
 type resolvedRoute struct {
 	provider, endpoint, account string
+	model                       string // concrete model when selected by alias
 	secrets                     []string
 	credentialFingerprint       string
 	newModel                    func(model string) agent.Provider
 }
 
 func resolveRoute(cfg Config, workspace string) (resolvedRoute, error) {
+	if !cfg.Resume && cfg.Provider == "" {
+		if route, found, err := resolveCustomRoute(cfg); found || err != nil {
+			return route, err
+		}
+	}
 	switch cfg.Provider {
 	case "", "openai":
 		key := strings.TrimSpace(cfg.OpenAIKey)

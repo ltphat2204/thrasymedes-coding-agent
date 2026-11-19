@@ -52,6 +52,9 @@ func Open(cfg Config) (*Session, error) {
 	if err != nil {
 		return nil, err
 	}
+	if route.model != "" {
+		cfg.Model = route.model
+	}
 	if textsafe.ContainsSecret(workspace, route.secrets...) {
 		return nil, errors.New("could not determine the workspace directory")
 	}
