@@ -60,7 +60,7 @@ func (c cliFixture) cmd(server string, args ...string) *exec.Cmd {
 	cmd.Env = append(os.Environ(), "HOME="+c.home, "XDG_STATE_HOME="+filepath.Join(c.home, "state"),
 		"OPENAI_API_KEY="+testKey, "OPENAI_BASE_URL=http://must-not-be-used.invalid",
 		"OPENAI_ORG_ID=must-not-be-used", "OPENAI_PROJECT_ID=must-not-be-used",
-		"OPENAI_CUSTOM_HEADERS=Authorization: Bearer must-not-be-used", "THRAS_TEST_SERVER="+server)
+		"OPENAI_CUSTOM_HEADERS=Authorization: Bearer must-not-be-used", "THRAS_PROJECT_CHECK=", "THRAS_TEST_SERVER="+server)
 	cmd.WaitDelay = 5 * time.Second
 	return cmd
 }

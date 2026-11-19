@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"strconv"
 	"time"
 
 	"thrasymedes/internal/agent"
@@ -43,8 +44,12 @@ func (p presentation) emit(event session.Event, data any) error {
 			_, err := fmt.Fprintf(p.stdout, "\n[tool %q started]\n", data.(agent.Call).Name)
 			return err
 		case "tool.completed":
+			result := data.(agent.Message).Result
+			if result.Check != nil {
+				return p.projectCheck(*result)
+			}
 			status := "completed"
-			if message := data.(agent.Message); message.Result.Error != "" {
+			if result.Error != "" {
 				status = "rejected or failed"
 			}
 			_, err := fmt.Fprintf(p.stdout, "[tool %s]\n", status)
@@ -52,6 +57,30 @@ func (p presentation) emit(event session.Event, data any) error {
 		}
 	}
 	return nil
+}
+
+func (p presentation) projectCheck(result agent.ToolResult) error {
+	check := result.Check
+	status := check.Status
+	if check.ExitCode != nil {
+		status += fmt.Sprintf("; exit code %d", *check.ExitCode)
+	}
+	if check.Signal != "" {
+		status += "; signal " + check.Signal
+	}
+	if result.Truncated {
+		status += "; output truncated"
+	}
+	text := "[project check: " + status + "]\n"
+	if result.Error != "" {
+		text += result.Error + "\n"
+	}
+	if result.Content != "" {
+		// Check output is untrusted terminal data even for a trusted project.
+		text += strconv.QuoteToASCII(result.Content) + "\n"
+	}
+	_, err := fmt.Fprint(p.stdout, text)
+	return err
 }
 
 func (p presentation) finish(event *session.Event, outcome agent.Outcome) error {

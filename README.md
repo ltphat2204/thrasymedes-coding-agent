@@ -40,4 +40,16 @@ go test ./...
 
 `run` can read files and propose replacements of existing regular UTF-8 files. An edit shows the workspace, target and complete quoted before/after contents on stderr. Type `yes` and press Enter to approve just that proposal. Stdin and stderr must refer to the same terminal; stdout can be redirected independently. `--non-interactive` or unavailable approval records the blocked request and exits **3** (`approval_required`). Denied or stale edits leave the file unchanged and return a refusal to the model. Cancellation exits **130** and does not undo published changes.
 
+To let the agent request **one project check**, set `THRAS_PROJECT_CHECK` from your shell to a JSON array containing an absolute executable path followed by its fixed arguments. For example, adjust the Node path for your installation:
+
+```sh
+THRAS_PROJECT_CHECK='["/opt/homebrew/bin/node","--test"]' thras run --output jsonl 'Fix the bug and request the project check'
+```
+
+Leave the variable unset to disable the check. The model cannot supply command arguments, an environment, or a working directory. Every request requires fresh approval of the quoted argv and workspace. The check runs directly in that workspace without a shell wrapper, with an empty environment and stdin from `/dev/null`. If the check needs to find another executable, account for the lack of an inherited `PATH` or other environment variables.
+
+**Approve only in a trusted, disposable workspace.** The check runs with your privileges and is not OS-sandboxed. Approval covers the invocation, not a snapshot of the executable or project code. An empty environment does not prevent that code from accessing your files or the network.
+
+The session records each approval and observed check result, including the exit code or signal when available, and up to 8 KiB of combined stdout and stderr with truncation indicated. Text prints the result and quoted output; JSONL streams the structured tool result; JSON returns the task summary and session ID. A failed check or failure to start is a tool result, not necessarily a failed turn. The check has a 10-second timeout and a one-second output-drain limit. Cancellation or timeout signals the active process group. It does not undo effects, or guarantee cleanup of detached jobs or jobs left behind after normal exit.
+
 The broker supports plain trees and conventional Git checkouts, not gitfiles, linked worktrees or bare repositories. It rejects links and Git metadata. Edit publication uses an atomic replacement that retains basic permission bits, not inode identity, ACLs or extended attributes. Keep the workspace in place; the stale-file checks detect changes made while reviewing, but replacement is not compare-and-swap against a concurrent writer. This is not an OS sandbox.

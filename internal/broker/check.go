@@ -50,7 +50,7 @@ func parseCheck(workspace, secret, config string) (projectCheck, error) {
 	if !filepath.IsAbs(argv[0]) {
 		return projectCheck{}, invalid
 	}
-	review := fmt.Sprintf("\nRun project check in workspace %s\nargv: [%s]\nThis runs with the developer's privileges and is not OS-sandboxed. Approve only in a trusted disposable workspace.",
+	review := fmt.Sprintf("\nRun project check in workspace %s\nargv: [%s]",
 		strconv.QuoteToASCII(workspace), strings.Join(quoted, ", "))
 	if len(review) > reviewLimit {
 		return projectCheck{}, invalid
@@ -72,7 +72,11 @@ func (b *Workspace) prepareCheck(args string) (agent.Action, agent.ToolResult) {
 	if b.check.review == "" {
 		return agent.Action{}, agent.ToolResult{Error: "no developer project check configured"}
 	}
-	return agent.Action{Review: b.check.review, Run: b.runCheck}, agent.ToolResult{}
+	return agent.Action{
+		Review:  b.check.review,
+		Warning: "This runs with the developer's privileges and is not OS-sandboxed. Approve only in a trusted disposable workspace.",
+		Run:     b.runCheck,
+	}, agent.ToolResult{}
 }
 
 func (b *Workspace) runCheck(turn context.Context, start func() error) (agent.ToolResult, error) {
@@ -98,42 +102,54 @@ func (b *Workspace) runCheck(turn context.Context, start func() error) (agent.To
 	// The child reads /dev/null and has its own session/process group. Never
 	// signal the CLI's group or rely on WaitDelay for group cancellation.
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	var interrupted, signalErr error // written only by Cmd.Cancel; Wait joins the watcher
 	cmd.Cancel = func() error {
-		if err := syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL); err != syscall.ESRCH {
-			return err
+		err := syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+		if err == syscall.ESRCH {
+			return os.ErrProcessDone
 		}
-		return os.ErrProcessDone
+		interrupted, signalErr = ctx.Err(), err
+		return err
 	}
 	cmd.WaitDelay = checkDrainTime
 	var captured checkOutput
 	cmd.Stdout, cmd.Stderr = &captured, &captured
 
 	if err := cmd.Start(); err != nil {
+		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+			return agent.ToolResult{Error: "turn stopped before project check started"}, nil
+		}
 		return agent.ToolResult{Check: &agent.CheckResult{Status: "start_failed"}, Error: "could not start the configured project check; verify the executable and workspace"}, nil
 	}
 	err := cmd.Wait()
 	observed := &agent.CheckResult{Status: "passed"}
-	if code := cmd.ProcessState.ExitCode(); code >= 0 {
-		observed.ExitCode = &code
-	}
-	if status, ok := cmd.ProcessState.Sys().(syscall.WaitStatus); ok && status.Signaled() {
-		observed.Signal = status.Signal().String()
+	if state := cmd.ProcessState; state != nil {
+		if code := state.ExitCode(); code >= 0 {
+			observed.ExitCode = &code
+		}
+		if status, ok := state.Sys().(syscall.WaitStatus); ok && status.Signaled() {
+			observed.Signal = status.Signal().String()
+		}
 	}
 	content, truncated := captured.result(b.secret)
 	result := agent.ToolResult{Check: observed, Content: content, Truncated: truncated}
 	switch {
-	case errors.Is(ctx.Err(), context.DeadlineExceeded):
+	case errors.Is(interrupted, context.DeadlineExceeded):
 		observed.Status = "timed_out"
 		result.Error = "project check timed out; effects were not rolled back"
-	case errors.Is(ctx.Err(), context.Canceled):
+	case errors.Is(interrupted, context.Canceled):
 		observed.Status = "cancelled"
 		result.Error = "project check cancelled; effects were not rolled back"
 	case errors.Is(err, exec.ErrWaitDelay):
 		observed.Status = "output_drain_failed"
 		result.Error = "project check exited but its output pipes did not close in time"
+		result.Truncated = true
 	case err != nil:
 		observed.Status = "failed"
 		result.Error = "project check did not pass"
+	}
+	if signalErr != nil {
+		result.Error += "; could not signal the process group"
 	}
 	return result, nil
 }

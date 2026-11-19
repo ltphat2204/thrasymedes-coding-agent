@@ -85,8 +85,9 @@ type Broker interface {
 // An action with a review requires a fresh decision. Run must record start
 // before any effect, and may refuse without recording a start.
 type Action struct {
-	Review string
-	Run    func(ctx context.Context, start func() error) (ToolResult, error)
+	Review  string
+	Warning string // prompt-only warning; not part of machine-readable output
+	Run     func(ctx context.Context, start func() error) (ToolResult, error)
 }
 
 type Approve func(context.Context, string) Decision

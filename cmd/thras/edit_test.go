@@ -95,6 +95,15 @@ func openTestTTY(t *testing.T) (master, slave *os.File) {
 
 func startTTYRun(t *testing.T, cmd *exec.Cmd) (*os.File, func() string, func(int) []obj) {
 	t.Helper()
+	terminal, review, wait := startTTYCommand(t, cmd)
+	return terminal, review, func(code int) []obj {
+		t.Helper()
+		return records(t, wait(code))
+	}
+}
+
+func startTTYCommand(t *testing.T, cmd *exec.Cmd) (*os.File, func() string, func(int) string) {
+	t.Helper()
 	master, slave := openTestTTY(t)
 	cmd.Stdin, cmd.Stderr = slave, slave
 	var stdout strings.Builder
@@ -130,10 +139,10 @@ func startTTYRun(t *testing.T, cmd *exec.Cmd) (*os.File, func() string, func(int
 			return ""
 		}
 	}
-	wait := func(code int) []obj {
+	wait := func(code int) string {
 		t.Helper()
 		waitExit(t, cmd, code, &stdout)
-		return records(t, stdout.String())
+		return stdout.String()
 	}
 	return master, review, wait
 }

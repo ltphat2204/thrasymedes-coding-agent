@@ -16,7 +16,11 @@ func dispatch(ctx context.Context, broker Broker, approve Approve, call Call, mo
 		}
 		decision := Unavailable
 		if approve != nil && ctx.Err() == nil {
-			decision = approve(ctx, action.Review)
+			review := action.Review
+			if action.Warning != "" {
+				review += "\n" + action.Warning
+			}
+			decision = approve(ctx, review)
 		}
 		if ctx.Err() != nil {
 			decision = Cancelled
