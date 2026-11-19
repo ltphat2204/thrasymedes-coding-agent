@@ -4,7 +4,7 @@ Derived from [PRD-0001](prd.md) and the [RFC proposal](rfc.md). Consult the [SAD
 
 | ID | Product requirement | System requirement | Design | Acceptance |
 |---|---|---|---|---|
-| SR-01 | PR-01 | Support interactive and one-shot coding with streamed events, cancellation, basic approvals, machine-readable output and a persisted session. | FSD §§7–8, 12 | ATS M0 |
+| <a id="sr-01"></a>SR-01 | PR-01 | Support interactive and one-shot coding with streamed events, cancellation, basic approvals, machine-readable output and a persisted session. | FSD §§7–8, 12 | ATS M0 |
 | SR-02 | PR-02 | Isolate accounts and custom endpoints, support provider-specific tool continuations, expose model capabilities and usage, and represent unknown quota as unknown. | FSD §6 | ATS M1 |
 | SR-03 | PR-03 | Broker all tool calls under a common policy. Persist Code Mode scripts and trace nested calls, enforce bounded results and restrict execution when host isolation is limited. | FSD §§10–12 | ATS M2 |
 | SR-04 | PR-04 | Budget context per model, bound compaction retries, preserve access to historical evidence and resume without replaying completed side effects. | FSD §§9, 12 | ATS M3 |
@@ -13,7 +13,7 @@ Derived from [PRD-0001](prd.md) and the [RFC proposal](rfc.md). Consult the [SAD
 | SR-07 | PR-07 | Explain scoped preferences and selected workflow, persist human gates, and require separate approvals for commit, push and PR bound to reviewed content. | FSD §§13–15 | ATS M6 |
 | SR-08 | PR-08 | Bound child privileges and budgets to parent delegation, record lineage and cost, propagate cancellation and enforce one writer per workspace. | FSD §14 | ATS M7 |
 | SR-09 | PR-09 | Provide a full-screen TUI on shared application services with CLI parity for sessions, permissions and approvals. | FSD §7 | ATS M9 |
-| SR-10 | Core evaluation | Produce deterministic milestone evidence and reproducible results for the internal benchmark, then gather opt-in pilot feedback. | ATS §21 | ATS M0–M8.5 |
+| <a id="sr-10"></a>SR-10 | Core evaluation | Produce deterministic milestone evidence and reproducible results for the internal benchmark, then gather opt-in pilot feedback. | ATS §21 | ATS M0–M8.5 |
 
 ## System constraints
 

@@ -6,7 +6,6 @@ import (
 	"io"
 	"strconv"
 	"strings"
-	"time"
 	"unicode"
 
 	"thrasymedes/internal/agent"
@@ -107,23 +106,33 @@ func (p presentation) projectCheck(result agent.ToolResult) error {
 	return err
 }
 
-func (p presentation) idle(sessionID string) error {
-	if p.format == "text" {
-		return nil // The interactive session line is already on stderr.
-	}
-	return json.NewEncoder(p.stdout).Encode(struct {
-		Type      string `json:"type"`
-		Status    string `json:"status"`
-		SessionID string `json:"session_id"`
-	}{"session.idle", "idle", sessionID})
+// CLI statuses aren't trace events and do not claim event IDs or sequence numbers.
+type cliStatus struct {
+	Type      string `json:"type"`
+	SessionID string `json:"session_id,omitempty"`
+	Status    string `json:"status"`
+	Phase     string `json:"phase,omitempty"`
+	Error     string `json:"error,omitempty"`
 }
 
-func (p presentation) finish(event *session.Event, outcome agent.Outcome) error {
+func (p presentation) status(status cliStatus) error {
+	if p.format == "text" {
+		return nil // CLI diagnostics and the interactive session ID are on stderr.
+	}
+	return json.NewEncoder(p.stdout).Encode(status)
+}
+
+func (p presentation) fail(phase, sessionID, message string) int {
+	fmt.Fprintln(p.stderr, message)
+	if err := p.status(cliStatus{Type: "cli.error", SessionID: sessionID, Status: "failed", Phase: phase, Error: message}); err != nil {
+		fmt.Fprintln(p.stderr, "could not write CLI output")
+	}
+	return 1
+}
+
+func (p presentation) finish(event session.Event, outcome agent.Outcome) error {
 	if outcome.Error != "" {
 		fmt.Fprintln(p.stderr, outcome.Error)
-	}
-	if event == nil {
-		event = &session.Event{Version: 1, Type: "task.finished", Timestamp: time.Now().UTC()}
 	}
 	switch p.format {
 	case "json":
@@ -132,8 +141,7 @@ func (p presentation) finish(event *session.Event, outcome agent.Outcome) error 
 			agent.Outcome
 		}{event.SessionID, outcome})
 	case "jsonl":
-		event.Data, _ = json.Marshal(outcome)
-		return p.emit(*event, outcome)
+		return p.emit(event, outcome)
 	default:
 		_, err := fmt.Fprintf(p.stdout, "\n[%s; session_id: %s]\n", outcome.Status, event.SessionID)
 		return err

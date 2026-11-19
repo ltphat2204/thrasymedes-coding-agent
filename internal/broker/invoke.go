@@ -1,0 +1,100 @@
+package broker
+
+import (
+	"context"
+
+	"thrasymedes/internal/agent"
+)
+
+// Prepared actions never leave the broker. run must record start before any
+// effect, and may refuse without recording a start.
+type action struct {
+	title   string
+	review  string
+	warning string
+	run     func(ctx context.Context, start func() error) (agent.ToolResult, error)
+}
+
+// Invoke owns the review, decision and durable tool trace around execution.
+func (b *Workspace) Invoke(ctx context.Context, call agent.Call, modelResponseEventID string, approve agent.Approve, emit agent.Emit) (agent.Message, bool, error) {
+	action, result := b.prepare(ctx, call)
+	parent := modelResponseEventID
+	var blocked bool
+	if action.review != "" {
+		requestID, err := emit("approval.requested", parent, agent.ApprovalRequest{Call: call, Title: action.title})
+		if err != nil {
+			return agent.Message{}, false, err
+		}
+		decision := agent.Unavailable
+		if approve != nil && ctx.Err() == nil {
+			review := action.review
+			if action.warning != "" {
+				review += "\n" + action.warning
+			}
+			decision = approve(ctx, review)
+		}
+		if ctx.Err() != nil {
+			decision = agent.Cancelled
+		}
+		parent, err = emit("approval.decided", requestID, struct {
+			Decision agent.Decision `json:"decision"`
+		}{decision})
+		if err != nil {
+			return agent.Message{}, false, err
+		}
+		switch decision {
+		case agent.Approved:
+		case agent.Denied:
+			action.run = nil
+			result.Error = "action denied"
+		case agent.Cancelled:
+			action.run = nil
+			result.Error = "action cancelled before approval"
+		default:
+			action.run = nil
+			result.Error = "approval requires interactive input and a prompt on the same terminal"
+			blocked = true
+		}
+	}
+	if action.run != nil {
+		if ctx.Err() != nil {
+			result.Error = "turn stopped before the tool started"
+		} else {
+			var err error
+			result, err = action.run(ctx, func() error {
+				id, err := emit("tool.started", parent, call)
+				if err == nil {
+					parent = id
+				}
+				return err
+			})
+			if err != nil {
+				return agent.Message{}, false, err
+			}
+		}
+	}
+	message := agent.Message{Role: "tool", CallID: call.ID, Result: &result}
+	_, err := emit("tool.completed", parent, message)
+	return message, blocked, err
+}
+
+func (b *Workspace) prepare(ctx context.Context, call agent.Call) (action, agent.ToolResult) {
+	switch call.Name {
+	case readTool:
+		return action{run: func(ctx context.Context, start func() error) (agent.ToolResult, error) {
+			if err := start(); err != nil {
+				return agent.ToolResult{}, err
+			}
+			return b.read(call.Arguments), nil
+		}}, agent.ToolResult{}
+	case editTool:
+		if ctx.Err() != nil {
+			return action{}, agent.ToolResult{Error: "turn stopped before edit review"}
+		}
+		return b.prepareEdit(call.Arguments)
+	case checkTool:
+		return b.prepareCheck(call.Arguments)
+	default:
+		return action{}, agent.ToolResult{Error: "unknown tool"}
+	}
+}

@@ -2,22 +2,17 @@ package main
 
 import (
 	"context"
-	"crypto/sha256"
 	"flag"
 	"fmt"
 	"io"
 	"net/http"
 	"os"
 	"os/signal"
-	"path/filepath"
-	"regexp"
 	"strings"
 	"syscall"
 
 	"thrasymedes/internal/agent"
-	"thrasymedes/internal/broker"
-	"thrasymedes/internal/provider"
-	"thrasymedes/internal/session"
+	"thrasymedes/internal/app"
 )
 
 func main() {
@@ -47,8 +42,6 @@ const usage = `Usage: thras run [OPTIONS] 'question'
 Options: --model MODEL, --output text|json|jsonl, --non-interactive`
 
 const maxPrompt = 32768
-
-var modelID = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}$`)
 
 func run(ctx context.Context, command string, args []string, stdout, stderr io.Writer, transport http.RoundTripper) (exit int) {
 	flags := flag.NewFlagSet(command, flag.ContinueOnError)
@@ -98,118 +91,33 @@ func run(ctx context.Context, command string, args []string, stdout, stderr io.W
 		}()
 		output.stdout = &jsonTurns{Writer: stdout}
 	}
-	failSetup := func(message string) int {
-		_ = output.finish(nil, agent.Outcome{Status: "failed", Error: message})
-		return 1
-	}
-	key := strings.TrimSpace(os.Getenv("OPENAI_API_KEY"))
-	if key == "" {
-		return failSetup("set OPENAI_API_KEY to use the OpenAI Responses provider")
-	}
-	if !modelID.MatchString(*model) || strings.Contains(*model, key) {
-		return failSetup("invalid OpenAI model ID; specify a supported Responses model with --model")
-	}
-	workspace, err := os.Getwd()
-	if err == nil {
-		workspace, err = filepath.EvalSymlinks(workspace)
-	}
-	if err != nil || strings.Contains(workspace, key) {
-		return failSetup("could not determine the workspace directory")
-	}
-	tools, err := broker.Open(workspace, key, os.Getenv("THRAS_PROJECT_CHECK"))
+	explicitModel := false
+	flags.Visit(func(f *flag.Flag) { explicitModel = explicitModel || f.Name == "model" })
+	s, err := app.Open(app.Config{
+		Model: *model, ExplicitModel: explicitModel, OpenAIKey: os.Getenv("OPENAI_API_KEY"),
+		ProjectCheck: os.Getenv("THRAS_PROJECT_CHECK"), Resume: command == "resume", SessionID: sessionID, Transport: transport,
+	})
 	if err != nil {
-		return failSetup(err.Error())
+		return output.fail("setup", "", err.Error())
 	}
-	defer tools.Close()
-	identity, err := tools.Identity()
-	if err != nil {
-		return failSetup("could not identify the workspace directory")
-	}
-	st := identity.Sys().(*syscall.Stat_t)
-	header := session.Header{Workspace: workspace, Device: uint64(st.Dev), Inode: uint64(st.Ino),
-		Provider: "openai", Model: *model, CheckDigest: tools.CheckDigest(),
-		CredentialFingerprint: fmt.Sprintf("%x", sha256.Sum256([]byte("thras/openai/credential/v1\x00"+key)))}
-	var log *session.Log
-	if command == "resume" {
-		log, err = session.Open(sessionID, identity)
-	} else {
-		log, err = session.Create(header, identity)
-	}
-	if err != nil {
-		return failSetup(err.Error())
-	}
-	defer log.Close()
-	if command == "resume" {
-		saved := log.Header
-		if header.Workspace != saved.Workspace || header.Device != saved.Device || header.Inode != saved.Inode {
-			return failSetup("session workspace differs; resume from the original workspace directory")
-		}
-		if saved.CredentialFingerprint != header.CredentialFingerprint {
-			return failSetup("session OpenAI credential differs or is unbound; use the original credential or start a new session")
-		}
-		explicitModel := false
-		flags.Visit(func(f *flag.Flag) { explicitModel = explicitModel || f.Name == "model" })
-		if saved.Provider != header.Provider || !modelID.MatchString(saved.Model) || strings.Contains(saved.Model, key) ||
-			(explicitModel && header.Model != saved.Model) {
-			return failSetup("session model route differs; omit --model or use the original model")
-		}
-		if header.CheckDigest != saved.CheckDigest {
-			return failSetup("session project check differs; set THRAS_PROJECT_CHECK to the original argv or leave it unset if originally disabled")
-		}
-		*model = saved.Model
-	}
-
-	openai := provider.NewOpenAI(*model, key, transport)
+	defer s.Close()
 	var approve agent.Approve
 	if !*nonInteractive {
 		approve = terminalApproval(os.Stdin, stderr)
 	}
-	turn := func(history []agent.Message, prompt string) int {
-		return runTurn(ctx, log, output, openai, tools, approve, header.Workspace, *model,
-			history, strings.ReplaceAll(prompt, key, "[REDACTED]"))
-	}
+	turn := func(prompt string) int { return runTurn(ctx, s, output, approve, prompt) }
 	if command == "run" {
-		return turn(nil, prompt)
+		return turn(prompt)
 	}
-	return conversation(ctx, log, os.Stdin, stderr, failSetup, func() int {
-		if err := output.idle(log.ID); err != nil {
-			fmt.Fprintln(stderr, "could not write CLI output")
-			return 1
-		}
-		return 0
-	}, turn)
+	return conversation(ctx, s, os.Stdin, output, turn)
 }
 
-func runTurn(ctx context.Context, log *session.Log, output presentation, model agent.Provider, tools agent.Broker,
-	approve agent.Approve, workspace, modelName string, history []agent.Message, prompt string) int {
-	taskID := log.NextTaskID()
-	emit := func(kind, parent string, data any) (string, error) {
-		event, err := log.Record(taskID, kind, parent, data)
-		if err != nil {
-			return "", err
-		}
-		if err := output.emit(event, data); err != nil {
-			return "", fmt.Errorf("could not write CLI output")
-		}
-		return event.ID, nil
-	}
-	_, err := emit("task.started", "", struct {
-		Workspace string `json:"workspace"`
-		Provider  string `json:"provider"`
-		Model     string `json:"model"`
-	}{workspace, "openai", modelName})
-	var outcome agent.Outcome
+func runTurn(ctx context.Context, s *app.Session, output presentation, approve agent.Approve, prompt string) int {
+	finished, outcome, err := s.Turn(ctx, prompt, approve, output.emit)
 	if err != nil {
-		outcome = agent.Outcome{Status: "failed", Error: err.Error()}
-	} else {
-		outcome = agent.Turn(ctx, model, tools, approve, history, prompt, taskID, emit)
+		return output.fail("persistence", s.ID(), err.Error())
 	}
-	finished, err := log.Record(taskID, "task.finished", taskID, outcome)
-	if err != nil {
-		outcome.Status, outcome.Error = "failed", err.Error()
-		finished = session.Event{Version: 1, SessionID: log.ID, TaskID: taskID, Type: "task.finished"}
-	}
-	if err := output.finish(&finished, outcome); err != nil {
+	if err := output.finish(finished, outcome); err != nil {
 		fmt.Fprintln(output.stderr, "could not write CLI output")
 		return 1
 	}

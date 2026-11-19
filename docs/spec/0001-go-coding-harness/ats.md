@@ -11,13 +11,13 @@ Source requirements are in the [SRS](srs.md) and expected behavior is in the [FS
 
 ### M0 — Minimal end-to-end Go coding agent and CLI
 
-M0 delivers [PR-01](prd.md#product-requirements), SR-01, and milestone evidence under [SR-10](srs.md), covering the CLI, agent loop, and sessions in [FSD §§7–8 and 12](fsd.md). See the [milestone scope](../../milestones/0001-cli-and-agent-loop.md) and [M0 execution boundary](../../adr/0007-limit-m0-execution-to-configured-project-checks.md).
+M0 delivers [PR-01](prd.md#product-requirements) through [SR-01](srs.md#sr-01), with milestone evidence under [SR-10](srs.md#sr-10). See the [milestone scope](../../milestones/0001-cli-and-agent-loop.md) and [M0 execution boundary](../../adr/0007-limit-m0-execution-to-configured-project-checks.md).
 
-| ID | Scenario and expected evidence |
-|---|---|
-| M0-AC-01 | A live OpenAI Responses model fixes the pinned BUG-04 pagination defect in a trusted disposable JavaScript workspace. Capture the failing baseline, approved project-check success, changed files, and a passing independent verifier outside the agent workspace. No Pi or Node coding-agent process. |
-| M0-AC-02 | Deterministic CLI tests exercise streaming, approvals, cancellation, and session resume. Denied or unattended edits and checks have no effects; the model cannot choose the command. Reopen the live session and demonstrate a follow-up. A persisted tool start without a result is shown as unknown and requires fresh user input; neither completed nor unfinished actions are automatically replayed. |
-| M0-AC-03 | Record deterministic test results, fixture and live attempt metadata, measured outcomes, and a failure review under §21. Missing live evidence leaves M0 open. |
+| ID | Scenario and expected evidence | Requirements and behavior |
+|---|---|---|
+| M0-AC-01 | A live OpenAI Responses model fixes the pinned BUG-04 pagination defect in a trusted disposable JavaScript workspace. Capture the failing baseline, approved project-check success, changed files, and a passing independent verifier outside the agent workspace. No Pi or Node coding-agent process. | [SR-01](srs.md#sr-01); [FSD §8: agent loop](fsd.md#8-main-agent-loop) and [configured project checks](../../adr/0007-limit-m0-execution-to-configured-project-checks.md). |
+| M0-AC-02 | Deterministic CLI tests exercise streaming, approvals, cancellation, and session resume. Denied or unattended edits and checks have no effects; the model cannot choose the command. Reopen the live session and demonstrate a follow-up. A persisted tool start without a result is shown as unknown and requires fresh user input; neither completed nor unfinished actions are automatically replayed. | [SR-01](srs.md#sr-01); [FSD §7: CLI](fsd.md#7-cli-first-required-tui-after-core), [§8: agent loop](fsd.md#8-main-agent-loop), and [§12: M0 resume and interruption](fsd.md#12-persistence-resume-and-safety). |
+| M0-AC-03 | Record deterministic test results, fixture and live attempt metadata, measured outcomes, and a failure review under §21. Missing live evidence leaves M0 open. | [SR-10](srs.md#sr-10); [ATS §21.5: experimental protocol](#215-experimental-protocol-repeatability-baseline-and-ablation) and [§21.9: failure taxonomy](#219-human-review-rubric-and-failure-taxonomy). |
 
 ### M1 — Dedicated Provider Management
 

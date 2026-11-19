@@ -290,7 +290,9 @@ type Application interface {
 }
 ```
 
-Events: `task.started`, `model.delta`, `tool.started`, `approval.requested`, `tool.completed`, `context.compacted`, `workflow.changed`, `usage.updated`, `task.finished`. Every event has session/task ID, sequence, timestamp and stable payload schema. On reconnect/resume, the UI reconstructs state from persisted events and snapshot; transient text deltas may be coalesced but actions/results are durable.
+Events: `task.started`, `model.delta`, `tool.started`, `approval.requested`, `tool.completed`, `context.compacted`, `workflow.changed`, `usage.updated`, `task.finished`. Every task event has a stable event ID, session/task ID, sequence, timestamp and payload schema. Transient text deltas may be coalesced but actions/results are durable.
+
+**M0 CLI contract:** `internal/app` opens or resumes the session and runs a turn with presentation and approval callbacks. JSONL approval requests expose a title, tool and call ID; decisions reference the approval event, and the formatted review stays on the terminal. Text mode escapes model terminal controls while preserving ordinary text and newlines. `chat` and `resume` reaching EOF without an instruction return a `session.idle` status with the actual session ID, without creating a turn or calling the model. Setup and persistence errors are `cli.error` records with a phase, not fabricated task events. With JSON, line-mode output is an array; an idle status is its sole entry. These status records are not persisted task events.
 
 ### 7.2. TUI acceptance gate
 
@@ -528,11 +530,13 @@ Define typed Go callbacks: `OnSessionStart`, `BeforeModelRequest`, `BeforeTool`,
 
 - Append-only JSONL is canonical in MVP; retain sequence, schema version, correlation/parent IDs.
 - Atomic checkpoints/snapshots may accelerate load but must be derived from event history.
-- On resume, recheck tool state: whether a process is alive, whether a command already completed, and current file contents. **Never replay write/shell/MCP calls automatically**.
+- **M0 resume:** Reopen private JSONL from the original workspace with the original route, credential and configured project check. The header stores a fingerprint of the configured high-entropy API key, not the key; replacing credentials or opening an older unbound log requires a new session. A mismatch stops before any model request or append. Restore recorded conversation and outcomes as context: if any part of a model tool-call group cannot be restored, present the entire group's outcomes as historical text instead of sending partial tool protocol items or opaque reasoning.
+- **M0 interruption:** A recorded start without a result is an unknown outcome, not success, failure or rollback. The developer inspects the workspace and gives a fresh instruction. Any new edit or project check needs fresh approval; neither recorded actions nor approvals are replayed. M0 does not discover surviving processes, reconcile unknown effects, or reattach to a tool in progress.
+- **Later recovery:** Managed recovery may recheck whether a process is alive, whether a command already completed, and current file contents. **Never replay write/shell/MCP calls automatically**.
 - Provide `/undo` through Git diff/checkpoint only after checking uncommitted user changes; not required in initial prototype.
 - Workspace mode is **Hybrid**. Routine coding defaults to direct working tree with a baseline snapshot and mutation journal; multi-ticket, controlled-risk and parallel-writer tasks prefer managed isolated worktrees. Explicit `--workspace direct|worktree` may override soft routing within security policy. A worktree does not automatically inherit uncommitted user changes, dependency installations or secrets; it is not an OS sandbox.
 - Agent-only diff is computed against a **captured baseline** rather than `git diff HEAD` alone. Restore must compare current content hashes; if user/process changes intervened, preserve those changes and report conflict. Never use destructive `git reset --hard` by default.
-- Every human approval gate is a **durable wait state** with deadline/expiry/revalidation semantics. Non-interactive CLI persists an approval request and exits with a documented status rather than hanging or silently approving.
+- Approval requests and decisions are durable; M0 only waits within the current invocation and does not restore pending gates. Later managed gates may support resumed wait states with deadline/expiry/revalidation semantics. Non-interactive CLI persists an approval request and exits with a documented status rather than hanging or silently approving.
 ## 13. Personalization & adaptive workflow (required product capabilities)
 
 **Decision:** Keep both from RFC-0001 v0.1–v0.3, but integrate them into the simpler general-purpose harness rather than building a second orchestration platform. The agent loop is still one loop. `preferences/` contributes bounded guidance; `workflow/` chooses budgets/checks/approval posture; `feedback/` records evidence for future improvements. The agent does not control these modules through prompt text.

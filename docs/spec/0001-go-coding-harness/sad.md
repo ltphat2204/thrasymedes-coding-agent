@@ -137,6 +137,8 @@ type Compactor interface {
 
 Important: `ToolBroker.Invoke` must perform schema validation, policy evaluation, approval, execution, output limiting, and trace persistence. A script interpreter or hook is never allowed to bypass it.
 
+In M0, `internal/app` opens or resumes a session and runs turns with output and approval callbacks; no event bus is needed. The agent builds the provider-neutral request, and the provider adapter translates it to the wire protocol. `internal/broker.Workspace.Invoke` owns each tool call, including the approval and trace ordering: request before prompting, decision and tool start before effects, and result after execution. The broker never returns a prepared executable action to the caller.
+
 ### Required delegation + workspace interfaces (illustrative)
 
 ```go

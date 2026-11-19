@@ -9,6 +9,39 @@ import (
 	"testing"
 )
 
+func TestRunJSONLSeparatesSetupAndLogFailuresFromTaskEvents(t *testing.T) {
+	c := newCLI(t)
+	cmd := c.cmd("", "run", "--output", "jsonl", "Summarize")
+	cmd.Env = append(cmd.Env, "OPENAI_API_KEY=")
+	setup := records(t, string(expectExit(t, cmd, 1)))
+	if len(setup) != 1 || setup[0]["type"] != "cli.error" || setup[0]["phase"] != "setup" ||
+		setup[0]["status"] != "failed" || setup[0]["id"] != nil || !strings.Contains(setup[0]["error"].(string), "set OPENAI_API_KEY") {
+		t.Fatalf("unexpected setup failure: %v", setup)
+	}
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		readRequest(t, r)
+		answer(w, strings.Repeat("a", 3000), nil)
+	}))
+	defer server.Close()
+	cmd = c.cmd(server.URL, "run", "--output", "jsonl", "Summarize")
+	cmd.Env = append(cmd.Env, "THRAS_TEST_LIMIT_LOG=yes")
+	persistence := records(t, string(expectExit(t, cmd, 1)))
+	if len(persistence) < 2 {
+		t.Fatalf("missing trace and persistence diagnostic: %v", persistence)
+	}
+	for _, e := range persistence {
+		if e["type"] == "task.finished" {
+			t.Fatalf("emitted a task finish that could not be recorded: %v", e)
+		}
+	}
+	last := persistence[len(persistence)-1]
+	if last["type"] != "cli.error" || last["phase"] != "persistence" || last["status"] != "failed" ||
+		last["session_id"] != persistence[0]["session_id"] || last["id"] != nil || !strings.Contains(last["error"].(string), "could not append session event") {
+		t.Fatalf("unexpected log failure: %v", last)
+	}
+}
+
 func TestChatAndResumeEOFReportSessionWithoutATurn(t *testing.T) {
 	var requests atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

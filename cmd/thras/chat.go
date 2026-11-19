@@ -9,27 +9,26 @@ import (
 	"strings"
 
 	"golang.org/x/sys/unix"
-	"thrasymedes/internal/agent"
-	"thrasymedes/internal/session"
+	"thrasymedes/internal/app"
 )
 
-func conversation(ctx context.Context, log *session.Log, input *os.File, stderr io.Writer, fail func(string) int, idle func() int,
-	turn func([]agent.Message, string) int) int {
-	history, unknown, err := log.History()
+func conversation(ctx context.Context, s *app.Session, input *os.File, output presentation, turn func(string) int) int {
+	stderr, id := output.stderr, s.ID()
+	unknown, err := s.UnknownOutcomes()
 	if err != nil {
-		return fail(err.Error())
+		return output.fail("persistence", id, err.Error())
 	}
-	if _, err := fmt.Fprintf(stderr, "[session_id: %s]\n", log.ID); err != nil {
-		return fail("could not write session status")
+	if _, err := fmt.Fprintf(stderr, "[session_id: %s]\n", id); err != nil {
+		return output.fail("output", id, "could not write session status")
 	}
 	for _, action := range unknown {
 		if _, err := fmt.Fprintf(stderr, "Unknown tool outcome: %q (start %s) has no recorded result.\n", action.Name, action.ID); err != nil {
-			return fail("could not report unknown tool outcomes")
+			return output.fail("output", id, "could not report unknown tool outcomes")
 		}
 	}
 	if len(unknown) != 0 {
 		if _, err := fmt.Fprintln(stderr, "Inspect the workspace and enter a fresh instruction to continue. No action will be replayed."); err != nil {
-			return fail("could not report unknown tool outcomes")
+			return output.fail("output", id, "could not report unknown tool outcomes")
 		}
 	}
 
@@ -43,7 +42,7 @@ func conversation(ctx context.Context, log *session.Log, input *os.File, stderr 
 	for {
 		if tty == nil {
 			if _, err := fmt.Fprint(stderr, "thras> "); err != nil {
-				return fail("could not write instruction prompt")
+				return output.fail("output", id, "could not write instruction prompt")
 			}
 		}
 		done := make(chan bool, 1)
@@ -61,29 +60,28 @@ func conversation(ctx context.Context, log *session.Log, input *os.File, stderr 
 		}
 		if !more {
 			if reader.Err() != nil {
-				return fail("could not read instruction; each line must be at most 32768 bytes")
+				return output.fail("input", id, "could not read instruction; each line must be at most 32768 bytes")
 			}
 			if !hadTurn {
-				return idle()
+				if err := output.status(cliStatus{Type: "session.idle", SessionID: id, Status: "idle"}); err != nil {
+					fmt.Fprintln(stderr, "could not write CLI output")
+					return 1
+				}
 			}
 			return 0
 		}
 		line := reader.Text()
 		if len(line) > maxPrompt {
-			return fail("each instruction must be at most 32768 bytes")
+			return output.fail("input", id, "each instruction must be at most 32768 bytes")
 		}
 		if strings.TrimSpace(line) == "" {
 			continue
 		}
 		hadTurn = true
-		if code := turn(history, line); code != 0 {
+		if code := turn(line); code != 0 {
 			// In particular, a cancelled or timed-out terminal approval can
 			// leave a reader behind. Do not read or approve another turn.
 			return code
-		}
-		history, _, err = log.History()
-		if err != nil {
-			return fail(err.Error())
 		}
 	}
 }

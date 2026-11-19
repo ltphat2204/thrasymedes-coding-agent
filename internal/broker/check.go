@@ -16,6 +16,7 @@ import (
 	"unicode/utf8"
 
 	"thrasymedes/internal/agent"
+	"thrasymedes/internal/textsafe"
 )
 
 const (
@@ -75,18 +76,18 @@ func checkDefinition() agent.Tool {
 	}
 }
 
-func (b *Workspace) prepareCheck(args string) (agent.Action, agent.ToolResult) {
+func (b *Workspace) prepareCheck(args string) (action, agent.ToolResult) {
 	if _, err := stringArgs(args); err != nil {
-		return agent.Action{}, agent.ToolResult{Error: "invalid run_project_check arguments: expected an empty object"}
+		return action{}, agent.ToolResult{Error: "invalid run_project_check arguments: expected an empty object"}
 	}
 	if b.check.review == "" {
-		return agent.Action{}, agent.ToolResult{Error: "no developer project check configured"}
+		return action{}, agent.ToolResult{Error: "no developer project check configured"}
 	}
-	return agent.Action{
-		Title:   "Run project check",
-		Review:  b.check.review,
-		Warning: "This runs with the developer's privileges and is not OS-sandboxed. Approve only in a trusted disposable workspace.",
-		Run:     b.runCheck,
+	return action{
+		title:   "Run project check",
+		review:  b.check.review,
+		warning: "This runs with the developer's privileges and is not OS-sandboxed. Approve only in a trusted disposable workspace.",
+		run:     b.runCheck,
 	}, agent.ToolResult{}
 }
 
@@ -195,17 +196,7 @@ func (w *checkOutput) Write(p []byte) (int, error) {
 }
 
 func (w *checkOutput) result(secret string) (string, bool) {
-	content := w.data.String()
-	if secret != "" {
-		content = strings.ReplaceAll(content, secret, "[REDACTED]")
-	}
-	content = strings.ToValidUTF8(content, "\ufffd")
-	if len(content) > checkOutputLimit {
-		content = content[:checkOutputLimit]
-		for !utf8.ValidString(content) {
-			content = content[:len(content)-1]
-		}
-		w.truncated = true
-	}
-	return content, w.truncated
+	content := strings.ToValidUTF8(textsafe.Redact(w.data.String(), secret), "\ufffd")
+	content, capped := textsafe.CapUTF8(content, checkOutputLimit)
+	return content, w.truncated || capped
 }

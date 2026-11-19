@@ -2,7 +2,6 @@
 package broker
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -15,6 +14,7 @@ import (
 	"unicode/utf8"
 
 	"thrasymedes/internal/agent"
+	"thrasymedes/internal/textsafe"
 )
 
 const readLimit = 8192
@@ -66,27 +66,6 @@ func (b *Workspace) Tools() []agent.Tool {
 	return tools
 }
 
-func (b *Workspace) Prepare(ctx context.Context, call agent.Call) (agent.Action, agent.ToolResult) {
-	switch call.Name {
-	case readTool:
-		return agent.Action{Run: func(ctx context.Context, start func() error) (agent.ToolResult, error) {
-			if err := start(); err != nil {
-				return agent.ToolResult{}, err
-			}
-			return b.read(call.Arguments), nil
-		}}, agent.ToolResult{}
-	case editTool:
-		if ctx.Err() != nil {
-			return agent.Action{}, agent.ToolResult{Error: "turn stopped before edit review"}
-		}
-		return b.prepareEdit(call.Arguments)
-	case checkTool:
-		return b.prepareCheck(call.Arguments)
-	default:
-		return agent.Action{}, agent.ToolResult{Error: "unknown tool"}
-	}
-}
-
 func (b *Workspace) read(args string) agent.ToolResult {
 	fail := func(err string) agent.ToolResult { return agent.ToolResult{Error: err} }
 	fields, err := stringArgs(args, "path")
@@ -123,18 +102,8 @@ func (b *Workspace) read(args string) agent.ToolResult {
 	if !utf8.Valid(data) || strings.IndexByte(string(data), 0) >= 0 {
 		return fail("read_file requires a UTF-8 text file")
 	}
-	content := string(data)
-	if b.secret != "" {
-		content = strings.ReplaceAll(content, b.secret, "[REDACTED]")
-	}
-	if len(content) > readLimit {
-		content = content[:readLimit]
-		for !utf8.ValidString(content) {
-			content = content[:len(content)-1]
-		}
-		truncated = true
-	}
-	return agent.ToolResult{Content: content, Truncated: truncated}
+	content, capped := textsafe.CapUTF8(textsafe.Redact(string(data), b.secret), readLimit)
+	return agent.ToolResult{Content: content, Truncated: truncated || capped}
 }
 
 // Decode only the declared string fields, without accepting duplicates, null,

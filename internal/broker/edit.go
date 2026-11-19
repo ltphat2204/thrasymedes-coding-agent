@@ -39,9 +39,9 @@ type edit struct {
 	file, parent        os.FileInfo
 }
 
-func (b *Workspace) prepareEdit(args string) (agent.Action, agent.ToolResult) {
-	fail := func(message string) (agent.Action, agent.ToolResult) {
-		return agent.Action{}, agent.ToolResult{Error: message}
+func (b *Workspace) prepareEdit(args string) (action, agent.ToolResult) {
+	fail := func(message string) (action, agent.ToolResult) {
+		return action{}, agent.ToolResult{Error: message}
 	}
 	fields, err := stringArgs(args, "path", "content")
 	if err != nil {
@@ -64,7 +64,7 @@ func (b *Workspace) prepareEdit(args string) (agent.Action, agent.ToolResult) {
 		return fail("cannot review a file or proposal containing the configured credential")
 	}
 	if before == after {
-		return agent.Action{}, agent.ToolResult{Content: "file already has the requested content; no edit applied"}
+		return action{}, agent.ToolResult{Content: "file already has the requested content; no edit applied"}
 	}
 	proposal := edit{path: path, before: before, after: after, file: fileInfo, parent: parentInfo}
 	review := fmt.Sprintf("\nEdit %s in workspace %s (complete replacement; quoted bytes)\n- %s\n+ %s",
@@ -72,7 +72,7 @@ func (b *Workspace) prepareEdit(args string) (agent.Action, agent.ToolResult) {
 	if len(review) > reviewLimit {
 		return fail("edit review exceeds the display limit; no change applied")
 	}
-	return agent.Action{Title: "Edit file", Review: review, Run: func(ctx context.Context, start func() error) (agent.ToolResult, error) {
+	return action{title: "Edit file", review: review, run: func(ctx context.Context, start func() error) (agent.ToolResult, error) {
 		return b.applyEdit(ctx, proposal, start)
 	}}, agent.ToolResult{}
 }
