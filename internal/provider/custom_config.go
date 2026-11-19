@@ -196,6 +196,21 @@ func (c *CustomConfig) ResolveRoute(alias string, explicit bool) (selection Cust
 	return CustomSelection{Routes: []CustomRoute{route}}, true, err
 }
 
+// ResolvePinnedRoute uses the original account and trusted destination, not
+// the mutable route aliases. Reloading the account allows credential renewal.
+func (c *CustomConfig) ResolvePinnedRoute(account, endpoint, model string) (CustomRoute, error) {
+	unavailable := errors.New("pinned custom route is unavailable; restore its original account, endpoint and credential configuration")
+	route, err := c.resolveAccount(account)
+	if err != nil || route.EndpointIdentity() != endpoint {
+		return CustomRoute{}, unavailable
+	}
+	route, err = route.withModel(model)
+	if err != nil {
+		return CustomRoute{}, unavailable
+	}
+	return route, nil
+}
+
 func (r CustomRoute) withModel(model string) (CustomRoute, error) {
 	if !customModel.MatchString(model) || textsafe.ContainsSecret(model, r.credential) {
 		return CustomRoute{}, errors.New("custom route requires a valid model ID in user configuration")

@@ -46,7 +46,10 @@ func resolveRoute(cfg Config, workspace string) (resolvedRoute, error) {
 		}, nil
 	case "chatgpt":
 		return resolveChatGPT(cfg, workspace)
-	default:
-		return resolvedRoute{}, errors.New("unknown provider; choose openai or chatgpt")
+	case provider.CustomKind:
+		if cfg.saved != nil {
+			return resolvePinnedCustomRoute(cfg)
+		}
 	}
+	return resolvedRoute{}, errors.New("unknown provider; choose openai or chatgpt")
 }

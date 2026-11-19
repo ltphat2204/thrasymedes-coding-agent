@@ -22,6 +22,19 @@ func resolveCustomRoute(cfg Config) (resolvedRoute, bool, error) {
 	return bindCustomRoute(selection.Routes[0], cfg.Transport), true, nil
 }
 
+func resolvePinnedCustomRoute(cfg Config) (resolvedRoute, error) {
+	config, err := provider.LoadCustomConfig()
+	if err != nil {
+		return resolvedRoute{}, err
+	}
+	saved := cfg.saved
+	route, err := config.ResolvePinnedRoute(saved.Account, saved.Endpoint, saved.Model)
+	if err != nil {
+		return resolvedRoute{}, err
+	}
+	return bindCustomRoute(route, cfg.Transport), nil
+}
+
 func bindCustomRoute(route provider.CustomRoute, transport http.RoundTripper) resolvedRoute {
 	return resolvedRoute{
 		provider: provider.CustomKind, endpoint: route.EndpointIdentity(), account: route.Account, model: route.Model,

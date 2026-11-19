@@ -106,3 +106,46 @@ func TestCustomPoolAssignsNewSessionsAcrossProcesses(t *testing.T) {
 	}
 	assertNoUnscriptedCustomRequest(t, c)
 }
+
+func TestCustomPoolResumeUsesSavedRouteWithoutAnAssignment(t *testing.T) {
+	var a, b atomic.Int32
+	server := poolServer(t, func(w http.ResponseWriter, _ *http.Request, member string) {
+		if member == "a" {
+			a.Add(1)
+		} else {
+			b.Add(1)
+		}
+		poolReply(w, member)
+	})
+	c := customCLI(t, server.URL)
+	config := poolConfig(server.URL)
+	setPoolConfig(c, config)
+	start := poolCommand(c, server.URL, "run", "--output", "jsonl", "first")
+	id := finishedSession(t, expectExit(t, start, 0), "reply from a")
+	// Remove every route alias, including A's member alias and the default's
+	// target. Only the saved account, trusted endpoint and concrete model matter.
+	withoutAliases, _, _ := strings.Cut(config, "routes:\n")
+	setPoolConfig(c, withoutAliases)
+	resume := func() *exec.Cmd {
+		cmd := poolCommand(c, server.URL, "resume", "--output", "jsonl", id)
+		cmd.Stdin = strings.NewReader("follow up\n")
+		return cmd
+	}
+	if got := finishedSession(t, expectExit(t, resume(), 0), "reply from a"); got != id {
+		t.Fatalf("resume opened a different session: %s", got)
+	}
+	for _, drift := range []string{
+		strings.Replace(withoutAliases, "/a/v1", "/retargeted/v1", 1),
+		strings.Replace(withoutAliases, "gateway-a:", "replacement:", 1),
+		strings.Replace(withoutAliases, "lab-a: {kind:", "lab-a: {disabled: true, kind:", 1),
+	} {
+		setPoolConfig(c, drift)
+		out, err := resume().CombinedOutput()
+		if err == nil || !strings.Contains(string(out), "pinned custom route is unavailable") || a.Load() != 2 || b.Load() != 0 {
+			t.Fatalf("pinned route drift must fail before HTTP: %v\n%s", err, out)
+		}
+	}
+	setPoolConfig(c, config)
+	finishedSession(t, expectExit(t, poolCommand(c, server.URL, "run", "--output", "jsonl", "next"), 0), "reply from b")
+	assertNoUnscriptedCustomRequest(t, c)
+}
