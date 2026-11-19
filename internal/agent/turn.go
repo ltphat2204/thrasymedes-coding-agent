@@ -1,0 +1,170 @@
+// Package agent owns the model/tool round trip. The provider never executes tools.
+package agent
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"strings"
+	"time"
+)
+
+const (
+	maxModels = 6
+	maxTools  = 12
+	turnTime  = 2 * time.Minute
+)
+
+type Call struct {
+	ID        string `json:"id"`
+	Name      string `json:"name"`
+	Arguments string `json:"arguments"`
+}
+
+type Tool struct {
+	Name, Description string
+	Schema            map[string]any
+}
+
+type ToolResult struct {
+	Content   string `json:"content,omitempty"`
+	Truncated bool   `json:"truncated,omitempty"`
+	Error     string `json:"error,omitempty"`
+}
+
+// Item order matters for provider continuation. Only the originating adapter
+// interprets Continuation, which may contain opaque encrypted provider state.
+type Item struct {
+	Text         string          `json:"text,omitempty"`
+	Refusal      string          `json:"refusal,omitempty"`
+	Call         *Call           `json:"call,omitempty"`
+	Continuation json.RawMessage `json:"continuation,omitempty"`
+}
+
+type Message struct {
+	Role   string      `json:"role"`
+	Text   string      `json:"text,omitempty"`
+	Items  []Item      `json:"items,omitempty"`
+	CallID string      `json:"call_id,omitempty"`
+	Result *ToolResult `json:"result,omitempty"`
+}
+
+// Nil fields mean the provider did not report that measure, not zero.
+type Usage struct {
+	InputTokens      *int64 `json:"input_tokens,omitempty"`
+	OutputTokens     *int64 `json:"output_tokens,omitempty"`
+	TotalTokens      *int64 `json:"total_tokens,omitempty"`
+	CachedTokens     *int64 `json:"cached_tokens,omitempty"`
+	CacheWriteTokens *int64 `json:"cache_write_tokens,omitempty"`
+	ReasoningTokens  *int64 `json:"reasoning_tokens,omitempty"`
+}
+
+type ModelResponse struct {
+	Message    Message `json:"message"`
+	StopReason string  `json:"stop_reason"`
+	Usage      *Usage  `json:"usage"`
+	RequestID  string  `json:"request_id,omitempty"`
+}
+
+type Provider interface {
+	Stream(context.Context, []Message, []Tool, func(string) error) (*ModelResponse, error)
+}
+
+type Broker interface {
+	Tools() []Tool
+	Execute(context.Context, Call) ToolResult
+}
+
+// Emit records a durable event before returning its correlation ID, except for
+// transient model.delta events, which only reach the presentation layer.
+type Emit func(kind, parent string, data any) (id string, err error)
+
+type Outcome struct {
+	Status string `json:"status"`
+	Text   string `json:"text"`
+	Error  string `json:"error,omitempty"`
+}
+
+func Turn(ctx context.Context, provider Provider, broker Broker, history []Message, prompt, taskID string, emit Emit) Outcome {
+	ctx, cancel := context.WithTimeout(ctx, turnTime)
+	defer cancel()
+
+	var text strings.Builder
+	end := func(err error) Outcome {
+		switch {
+		case errors.Is(ctx.Err(), context.Canceled):
+			return Outcome{Status: "stopped", Text: text.String(), Error: "turn cancelled"}
+		case errors.Is(ctx.Err(), context.DeadlineExceeded):
+			return Outcome{Status: "failed", Text: text.String(), Error: "turn time limit reached"}
+		case err != nil:
+			return Outcome{Status: "failed", Text: text.String(), Error: err.Error()}
+		default:
+			return Outcome{Status: "completed", Text: text.String()}
+		}
+	}
+
+	user := Message{Role: "user", Text: prompt}
+	if _, err := emit("user.message", taskID, user); err != nil {
+		return end(err)
+	}
+	history = append(append([]Message(nil), history...), user)
+	tools := broker.Tools()
+	usedCalls := make(map[string]bool)
+	for round := 0; round < maxModels; round++ {
+		if err := ctx.Err(); err != nil {
+			return end(err)
+		}
+		response, streamErr := provider.Stream(ctx, history, tools, func(delta string) error {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+			text.WriteString(delta)
+			_, err := emit("model.delta", taskID, struct {
+				Text string `json:"text"`
+			}{delta})
+			return err
+		})
+		if response == nil {
+			return end(streamErr)
+		}
+		modelID, err := emit("model.response", taskID, response)
+		if err != nil || streamErr != nil {
+			return end(errors.Join(err, streamErr))
+		}
+		history = append(history, response.Message)
+
+		var calls []Call
+		for _, item := range response.Message.Items {
+			if item.Call != nil {
+				if usedCalls[item.Call.ID] {
+					return end(errors.New("provider repeated a tool call ID"))
+				}
+				usedCalls[item.Call.ID] = true
+				calls = append(calls, *item.Call)
+			}
+		}
+		if len(calls) == 0 {
+			return end(nil)
+		}
+		// Don't start work when no next model round can consume its results.
+		if round == maxModels-1 || len(usedCalls) > maxTools {
+			return end(errors.New("turn model or tool call limit reached"))
+		}
+		for _, call := range calls {
+			if err := ctx.Err(); err != nil {
+				return end(err)
+			}
+			startID, err := emit("tool.started", modelID, call)
+			if err != nil {
+				return end(err)
+			}
+			result := broker.Execute(ctx, call)
+			message := Message{Role: "tool", CallID: call.ID, Result: &result}
+			if _, err := emit("tool.completed", startID, message); err != nil {
+				return end(err)
+			}
+			history = append(history, message)
+		}
+	}
+	return end(errors.New("turn model call limit reached"))
+}
