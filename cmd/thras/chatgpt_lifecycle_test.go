@@ -335,6 +335,32 @@ func TestChatGPTRefreshCannotUseAReducedPlanGrant(t *testing.T) {
 	}
 }
 
+func TestChatGPTToolProbeRefreshesTheActiveConnection(t *testing.T) {
+	c := newCLI(t)
+	var exchanges, requests atomic.Int32
+	server := planServer(t, "short-access", func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
+		var body obj
+		if r.URL.Path != "/v1/responses" || r.Header.Get("Authorization") != "Bearer "+rotatedAccess || json.NewDecoder(r.Body).Decode(&body) != nil || body["model"] != "scripted-coding" {
+			t.Error("probe did not use the refreshed plan credential on the selected route")
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		complete(w, []obj{planTool(toolCall("probe_call", "probe", `{}`))}, nil)
+	}, func(w http.ResponseWriter, r *http.Request) {
+		exchanges.Add(1)
+		if r.Form.Get("refresh_token") != planRefresh || r.Form.Get("client_id") != "oaiapp_scripted" {
+			t.Error("probe refreshed a different ChatGPT registration")
+		}
+		fmt.Fprintf(w, `{"access_token":%q,"refresh_token":%q,"token_type":"Bearer","expires_in":3600}`, rotatedAccess, rotatedRefresh)
+	})
+	loginPlan(t, c, server.URL)
+	out, err := c.chatGPT(server.URL, "", testKey, "models", "probe", "--provider", "chatgpt", "--model", "scripted-coding").CombinedOutput()
+	if err != nil || !strings.Contains(string(out), "Tool calling verified") || exchanges.Load() != 1 || requests.Load() != 1 || strings.Contains(string(out), rotatedAccess) || strings.Contains(string(out), rotatedRefresh) {
+		t.Fatalf("probe did not complete after one refresh and one inference without leaking credentials: %s (%v), refreshes=%d, requests=%d", out, err, exchanges.Load(), requests.Load())
+	}
+}
+
 func TestChatGPTConcurrentCatalogAndInferenceShareRotatingRefresh(t *testing.T) {
 	c := newCLI(t)
 	var exchanges, requests atomic.Int32

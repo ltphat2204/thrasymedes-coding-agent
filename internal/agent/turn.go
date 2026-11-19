@@ -80,6 +80,7 @@ type ModelResponse struct {
 	UsageSource string  `json:"usage_source,omitempty"`
 	Quota       *Quota  `json:"quota,omitempty"`
 	RequestID   string  `json:"request_id,omitempty"`
+	ErrorCode   string  `json:"error_code,omitempty"`
 }
 
 type ModelRequest struct {
