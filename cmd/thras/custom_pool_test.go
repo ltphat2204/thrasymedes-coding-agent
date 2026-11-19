@@ -41,7 +41,7 @@ func setPoolConfig(c cliFixture, config string) {
 
 func poolCommand(c cliFixture, base string, args ...string) *exec.Cmd {
 	cmd := customCommand(c, base, args...)
-	cmd.Env = append(cmd.Env, "LAB_B_KEY="+poolKeyB)
+	cmd.Env = append(cmd.Env, "LAB_B_KEY="+poolKeyB, "GORACE=atexit_sleep_ms=0")
 	return cmd
 }
 
@@ -148,6 +148,65 @@ func TestCustomPoolResumeUsesSavedRouteWithoutAnAssignment(t *testing.T) {
 	}
 	setPoolConfig(c, config)
 	finishedSession(t, expectExit(t, poolCommand(c, server.URL, "run", "--output", "jsonl", "next"), 0), "reply from b")
+	assertNoUnscriptedCustomRequest(t, c)
+}
+
+func TestCustomPoolRejectsInvalidMembershipBeforeHTTP(t *testing.T) {
+	base := poolConfig("http://127.0.0.1:1")
+	for _, tc := range []struct {
+		name, old, replacement, want string
+		shareKey                     bool
+	}{
+		{"no authorization", "authorized: true, ", "", "requires authorized: true", false},
+		{"empty", "[custom-a, custom-b]", "[]", "no eligible routes", false},
+		{"ineligible", "[custom-a, custom-b]", "[missing]", "no eligible routes", false},
+		{"plan registration", "env:LAB_B_KEY", "chatgpt-plan:active", "cannot include a ChatGPT plan registration", false},
+		{"duplicate alias", "[custom-a, custom-b]", "[custom-a, custom-a]", "duplicate member routes", false},
+		{"duplicate destination", "/b/v1}", "/a/v1/}", "duplicate endpoint routes", false},
+		{"canonical destination", "", "", "duplicate endpoint routes", false},
+		{"shared reference", "env:LAB_B_KEY", "env:LAB_A_KEY", "must not share credentials", false},
+		{"shared value", "", "", "must not share credentials", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c := customCLI(t, "")
+			config := strings.Replace(base, tc.old, tc.replacement, 1)
+			if tc.name == "canonical destination" {
+				config = strings.Replace(config, "http://127.0.0.1:1/a/v1", "https://example.test/v1", 1)
+				config = strings.Replace(config, "http://127.0.0.1:1/b/v1", "https://example.test.:0443/v1/", 1)
+			}
+			setPoolConfig(c, config)
+			cmd := poolCommand(c, "", "run", "--model", "balanced", "reply")
+			if tc.shareKey {
+				cmd.Env = append(cmd.Env, "LAB_B_KEY="+customKey)
+			}
+			out, err := cmd.CombinedOutput()
+			if err == nil || !strings.Contains(string(out), tc.want) || strings.Contains(string(out), customKey) || strings.Contains(string(out), poolKeyB) {
+				t.Fatalf("expected a redacted setup refusal: %v\n%s", err, out)
+			}
+			assertNoUnscriptedCustomRequest(t, c)
+		})
+	}
+}
+
+func TestCustomPoolSkipsDisabledAndIncompatibleMembers(t *testing.T) {
+	var calls atomic.Int32
+	server := poolServer(t, func(w http.ResponseWriter, _ *http.Request, member string) {
+		calls.Add(1)
+		poolReply(w, member)
+	})
+	c := customCLI(t, server.URL)
+	config := strings.Replace(poolConfig(server.URL), "  custom-a: {account:", "  custom-a: {disabled: true, account:", 1)
+	config = strings.Replace(config, "  lab-a:", "  other: {kind: openai-responses}\n  lab-a:", 1)
+	config = strings.Replace(config, "  gateway-a:", "  incompatible: {endpoint: other, credential: 'env:LAB_A_KEY'}\n  gateway-a:", 1)
+	config = strings.Replace(config, "  balanced:", "  wrong-protocol: {account: incompatible, model: vendor/coding-model}\n  balanced:", 1)
+	config = strings.Replace(config, "[custom-a, custom-b]", "[custom-a, wrong-protocol, custom-b]", 1)
+	setPoolConfig(c, config)
+	for range 2 {
+		finishedSession(t, expectExit(t, poolCommand(c, server.URL, "run", "--output", "jsonl", "reply"), 0), "reply from b")
+	}
+	if calls.Load() != 2 {
+		t.Fatal("expected inference only on the eligible member")
+	}
 	assertNoUnscriptedCustomRequest(t, c)
 }
 

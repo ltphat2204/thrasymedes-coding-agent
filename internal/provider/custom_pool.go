@@ -2,7 +2,9 @@ package provider
 
 import (
 	"errors"
+	"net/netip"
 	"net/url"
+	"strconv"
 	"strings"
 )
 
@@ -54,11 +56,20 @@ func (c *CustomConfig) poolRoutes(pool customRouteConfig) ([]CustomRoute, error)
 	return routes, nil
 }
 
-// Default ports don't turn the same API base into independent capacity.
+// Host spelling and default ports don't turn the same API base into
+// independent capacity. This comparison never rewrites the request destination.
 func poolBaseIdentity(base string) string {
 	u, _ := url.Parse(base) // Already validated by resolveAccount.
-	if (u.Scheme == "https" && u.Port() == "443") || (u.Scheme == "http" && u.Port() == "80") {
-		u.Host = strings.TrimSuffix(u.Host, ":"+u.Port())
+	host := strings.TrimSuffix(u.Hostname(), ".")
+	if ip, err := netip.ParseAddr(host); err == nil {
+		host = ip.Unmap().String()
 	}
-	return u.String()
+	port := u.Port()
+	if n, err := strconv.ParseUint(port, 10, 16); err == nil {
+		port = strconv.FormatUint(n, 10)
+	}
+	if (u.Scheme == "https" && port == "443") || (u.Scheme == "http" && port == "80") {
+		port = ""
+	}
+	return strings.Join([]string{u.Scheme, host, port, u.EscapedPath()}, "\x00")
 }
