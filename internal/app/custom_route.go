@@ -12,11 +12,14 @@ func resolveCustomRoute(cfg Config) (resolvedRoute, bool, error) {
 	if err != nil {
 		return resolvedRoute{}, true, err
 	}
-	route, found, err := config.ResolveRoute(cfg.Model, cfg.ExplicitModel)
+	selection, found, err := config.ResolveRoute(cfg.Model, cfg.ExplicitModel)
 	if err != nil || !found {
 		return resolvedRoute{}, found, err
 	}
-	return bindCustomRoute(route, cfg.Transport), true, nil
+	if selection.PoolAlias != "" {
+		return resolvedRoute{poolAlias: selection.PoolAlias, pool: selection.Routes}, true, nil
+	}
+	return bindCustomRoute(selection.Routes[0], cfg.Transport), true, nil
 }
 
 func bindCustomRoute(route provider.CustomRoute, transport http.RoundTripper) resolvedRoute {

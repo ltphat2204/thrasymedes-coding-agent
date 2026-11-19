@@ -41,6 +41,7 @@ type customRouteConfig struct {
 	Account    string   `yaml:"account"`
 	Model      string   `yaml:"model"`
 	RoundRobin []string `yaml:"round_robin"`
+	Authorized bool     `yaml:"authorized"` // Operator authorization for every pool member.
 	Disabled   bool     `yaml:"disabled"`
 }
 
@@ -157,34 +158,42 @@ func customBaseURL(raw string) (string, error) {
 	return u.String(), nil
 }
 
+// CustomSelection contains either one direct route or the eligible, ordered
+// routes of a pool. Resolving configuration does not allocate an assignment.
+type CustomSelection struct {
+	PoolAlias string
+	Routes    []CustomRoute
+}
+
 // ResolveRoute returns found even on an invalid configured selection, so an
 // explicit route never falls through to an unrelated provider.
-func (c *CustomConfig) ResolveRoute(alias string, explicit bool) (route CustomRoute, found bool, err error) {
+func (c *CustomConfig) ResolveRoute(alias string, explicit bool) (selection CustomSelection, found bool, err error) {
 	if !explicit {
 		alias = c.Model.DefaultRoute
 		if alias == "" {
-			return CustomRoute{}, false, nil
+			return CustomSelection{}, false, nil
 		}
 	}
 	r, ok := c.Routes[alias]
 	if !ok {
 		if !explicit {
-			return CustomRoute{}, true, errors.New("configured default model route does not exist")
+			return CustomSelection{}, true, errors.New("configured default model route does not exist")
 		}
-		return CustomRoute{}, false, nil
+		return CustomSelection{}, false, nil
 	}
 	if !customName.MatchString(alias) || r.Disabled {
-		return CustomRoute{}, true, errors.New("configured model route is invalid or disabled")
+		return CustomSelection{}, true, errors.New("configured model route is invalid or disabled")
 	}
-	if r.RoundRobin != nil {
-		return CustomRoute{}, true, errors.New("custom route pools are not available; select a single configured route")
+	if r.RoundRobin != nil || r.Authorized {
+		routes, err := c.poolRoutes(r)
+		return CustomSelection{PoolAlias: alias, Routes: routes}, true, err
 	}
-	route, err = c.resolveAccount(r.Account)
+	route, err := c.resolveAccount(r.Account)
 	if err != nil {
-		return CustomRoute{}, true, err
+		return CustomSelection{}, true, err
 	}
 	route, err = route.withModel(r.Model)
-	return route, true, err
+	return CustomSelection{Routes: []CustomRoute{route}}, true, err
 }
 
 func (r CustomRoute) withModel(model string) (CustomRoute, error) {
