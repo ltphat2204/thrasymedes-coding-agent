@@ -21,10 +21,15 @@ import (
 type CustomChat struct {
 	route     CustomRoute
 	transport http.RoundTripper
+	cooldown  cooldown
 }
 
-func (r CustomRoute) ChatModel(transport http.RoundTripper) *CustomChat {
-	return &CustomChat{route: r, transport: transport}
+func (r CustomRoute) CheckCooldown(workspace string) error {
+	return (cooldown{workspace, r.quotaScope}).check()
+}
+
+func (r CustomRoute) ChatModel(workspace string, transport http.RoundTripper) *CustomChat {
+	return &CustomChat{route: r, transport: transport, cooldown: cooldown{workspace, r.quotaScope}}
 }
 
 type chatMessage struct {
@@ -74,6 +79,9 @@ func (p *CustomChat) project(request agent.ModelRequest) ([]chatMessage, error) 
 }
 
 func (p *CustomChat) Stream(ctx context.Context, request agent.ModelRequest, emit func(string) error) (*agent.ModelResponse, error) {
+	if err := p.cooldown.check(); err != nil {
+		return nil, err
+	}
 	messages, err := p.project(request)
 	if err != nil {
 		return nil, err
@@ -108,7 +116,11 @@ func (p *CustomChat) Stream(ctx context.Context, request agent.ModelRequest, emi
 		result.RequestID = requestID
 	}
 	if res.StatusCode != http.StatusOK {
-		return result, customChatRejection(result, res.StatusCode, readChatError(res.Body))
+		var problem chatError
+		if res.StatusCode != http.StatusTooManyRequests {
+			problem = readChatError(res.Body)
+		}
+		return result, p.recordLimit(ctx, res, result, customChatRejection(result, res.StatusCode, problem))
 	}
 	media, _, _ := mime.ParseMediaType(res.Header.Get("Content-Type"))
 	if media != "text/event-stream" {
@@ -123,7 +135,21 @@ func (p *CustomChat) Stream(ctx context.Context, request agent.ModelRequest, emi
 		}
 	}
 	res.Body = boundedBody{Reader: io.LimitReader(res.Body, maxResponseBytes), Closer: res.Body}
-	return p.consume(ctx, ssestream.NewDecoder(res), result, priorCalls, emit)
+	response, err := p.consume(ctx, ssestream.NewDecoder(res), result, priorCalls, emit)
+	return response, p.recordLimit(ctx, res, response, err)
+}
+
+func (p *CustomChat) recordLimit(ctx context.Context, res *http.Response, result *agent.ModelResponse, rejection error) error {
+	if result == nil || result.Quota.ObservedLimit == "" {
+		return rejection
+	}
+	result.Quota.ObservedLimitSource = "locally-observed"
+	_ = res.Body.Close()
+	delay, err := p.cooldown.observe(res)
+	if res.StatusCode == http.StatusTooManyRequests {
+		return errors.Join(rejection, err, waitCooldown(ctx, delay))
+	}
+	return errors.Join(rejection, err)
 }
 
 type chatChunk struct {

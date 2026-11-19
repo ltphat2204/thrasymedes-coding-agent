@@ -419,6 +419,39 @@ func TestCustomPoolRateLimitWaitsThenFailsOnPinnedRoute(t *testing.T) {
 	assertNoUnscriptedCustomRequest(t, c)
 }
 
+func TestCustomSharedQuotaCooldownBlocksNewProcessesWithoutReassignment(t *testing.T) {
+	var calls atomic.Int32
+	server := poolServer(t, func(w http.ResponseWriter, _ *http.Request, member string) {
+		if calls.Add(1) == 1 && member == "a" {
+			w.Header().Set("Retry-After", "60")
+			w.WriteHeader(http.StatusTooManyRequests)
+			return
+		}
+		poolReply(w, member)
+	})
+	c := customCLI(t, server.URL)
+	config := strings.ReplaceAll(poolConfig(server.URL), "{endpoint: lab-", "{quota_scope: shared-limit, endpoint: lab-")
+	setPoolConfig(c, config)
+	initial := expectExit(t, poolCommand(c, server.URL, "run", "--output", "jsonl", "hit limit"), 1)
+	responses := customResponses(t, string(initial))
+	if len(responses) != 1 {
+		t.Fatalf("missing limit observation: %s", initial)
+	}
+	assertCustomAccounting(t, responses[0], "http_429")
+	for _, args := range [][]string{{"run", "pooled"}, {"run", "--model", "custom-b", "direct"}} {
+		out, err := poolCommand(c, server.URL, args...).CombinedOutput()
+		if err == nil || calls.Load() != 1 || !strings.Contains(string(out), "quota scope is cooling down") || strings.Contains(string(out), customKey) {
+			t.Fatalf("a new process bypassed the shared limit: %v\n%s", err, out)
+		}
+	}
+	// Assign B an explicitly independent limit and ensure blocked starts did not advance the pool.
+	setPoolConfig(c, strings.Replace(config, "quota_scope: shared-limit, endpoint: lab-b", "quota_scope: independent-limit, endpoint: lab-b", 1))
+	finishedSession(t, expectExit(t, poolCommand(c, server.URL, "run", "--output", "jsonl", "independent"), 0), "reply from b")
+	if calls.Load() != 2 {
+		t.Fatalf("expected only the limited and explicitly independent requests, got %d", calls.Load())
+	}
+}
+
 func TestCustomPoolCapsOversizedRetryAfter(t *testing.T) {
 	limited := make(chan time.Time, 1)
 	var calls atomic.Int32

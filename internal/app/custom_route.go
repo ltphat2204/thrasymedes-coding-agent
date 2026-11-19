@@ -32,7 +32,7 @@ func resolveCustomRoute(cfg Config, workspace string) (resolvedRoute, bool, erro
 	if selection.PoolAlias != "" {
 		return resolvedRoute{pool: selection}, true, nil
 	}
-	return bindCustomRoute(selection.Route, cfg.Transport), true, nil
+	return bindCustomRoute(selection.Route, workspace, cfg.Transport), true, nil
 }
 
 func resolvePinnedCustomRoute(cfg Config, workspace string) (resolvedRoute, error) {
@@ -45,14 +45,14 @@ func resolvePinnedCustomRoute(cfg Config, workspace string) (resolvedRoute, erro
 	if err != nil {
 		return resolvedRoute{}, err
 	}
-	return bindCustomRoute(route, cfg.Transport), nil
+	return bindCustomRoute(route, workspace, cfg.Transport), nil
 }
 
-func bindCustomRoute(route provider.CustomRoute, transport http.RoundTripper) resolvedRoute {
+func bindCustomRoute(route provider.CustomRoute, workspace string, transport http.RoundTripper) resolvedRoute {
 	return resolvedRoute{
 		provider: provider.CustomKind, endpoint: route.EndpointIdentity(), account: route.Account, model: route.Model,
 		secrets:  []string{route.Secret()},
-		newModel: func(string) agent.Provider { return route.ChatModel(transport) },
+		newModel: func(string) agent.Provider { return route.ChatModel(workspace, transport) },
 	}
 }
 

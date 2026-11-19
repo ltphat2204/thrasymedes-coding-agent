@@ -69,8 +69,9 @@ type Usage struct {
 // Quota is independent of token usage and local execution budgets. A limit
 // observation identifies a rejection, not the amount of remaining capacity.
 type Quota struct {
-	Remaining     string `json:"remaining"`
-	ObservedLimit string `json:"observed_limit,omitempty"`
+	Remaining           string `json:"remaining"`
+	ObservedLimit       string `json:"observed_limit,omitempty"`
+	ObservedLimitSource string `json:"observed_limit_source,omitempty"`
 }
 
 type ModelResponse struct {

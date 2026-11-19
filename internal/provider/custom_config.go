@@ -38,6 +38,7 @@ type customEndpointConfig struct {
 type customAccountConfig struct {
 	Endpoint   string `yaml:"endpoint"`
 	Credential string `yaml:"credential"`
+	QuotaScope string `yaml:"quota_scope"`
 	Disabled   bool   `yaml:"disabled"`
 }
 
@@ -78,13 +79,7 @@ func LoadCustomConfig(workspace string) (*CustomConfig, error) {
 			return nil, unreadable
 		}
 	}
-	workspace, err = filepath.EvalSymlinks(workspace)
-	if err != nil {
-		return nil, unreadable
-	}
-	filename := filepath.Join(home, ".config", "thras", "config.yaml")
-	rel, err := filepath.Rel(workspace, filename)
-	if err != nil || (rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))) {
+	if !outsideWorkspace(filepath.Join(home, ".config", "thras"), workspace) {
 		return nil, unreadable
 	}
 	root, err := os.OpenRoot(home)
@@ -152,6 +147,7 @@ func trustedConfigOwner(info os.FileInfo) bool {
 type CustomRoute struct {
 	Endpoint, Account, Model string
 	baseURL, credential      string
+	quotaScope               string
 }
 
 // EndpointIdentity includes the API prefix as well as the origin, so changing
@@ -211,7 +207,14 @@ func (c *CustomConfig) loadAccount(name string) (CustomRoute, error) {
 	if textsafe.ContainsSecret(name, key) || textsafe.ContainsSecret(account.Endpoint, key) || textsafe.ContainsSecret(baseURL, key) {
 		return CustomRoute{}, errors.New("custom route must not contain credential material")
 	}
-	return CustomRoute{Endpoint: account.Endpoint, Account: name, baseURL: baseURL, credential: key}, nil
+	scope := "custom-origin-account\x00" + customOriginIdentity(baseURL) + "\x00" + name
+	if account.QuotaScope != "" {
+		if !customName.MatchString(account.QuotaScope) || textsafe.ContainsSecret(account.QuotaScope, key) {
+			return CustomRoute{}, errors.New("invalid custom quota_scope; use a non-secret scope name")
+		}
+		scope = "custom-explicit\x00" + account.QuotaScope
+	}
+	return CustomRoute{Endpoint: account.Endpoint, Account: name, baseURL: baseURL, credential: key, quotaScope: scope}, nil
 }
 
 func customBaseURL(raw string) (string, error) {

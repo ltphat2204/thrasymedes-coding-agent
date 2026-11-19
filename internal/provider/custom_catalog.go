@@ -26,7 +26,7 @@ func CustomProbeModel(endpoint, model string, transport http.RoundTripper) (*Cus
 	if err != nil {
 		return nil, err
 	}
-	return route.ChatModel(transport), nil
+	return route.ChatModel("", transport), nil
 }
 
 func ListCustomModels(ctx context.Context, endpoint string, transport http.RoundTripper) ([]ListedModel, error) {
