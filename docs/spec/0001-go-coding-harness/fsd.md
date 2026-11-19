@@ -1,0 +1,932 @@
+# FSD-0001 — Thrasymedes functional specification
+
+Describes behavior and interfaces for the [system requirements](srs.md). The [ATS](ats.md) defines acceptance evidence. See the [SAD](sad.md) for component architecture and shared interfaces. Section numbers from RFC-0001 v0.9 are retained for traceability. Code samples are design illustrations.
+
+## 2. User-facing outcome: CLI first, TUI after core
+
+**Explicit delivery order:** implement a non-full-screen CLI (`thras run`, `thras chat`, `thras resume`, inspection commands), complete and stabilize the coding harness core (agent loop, provider integration, Code Mode, sessions/context, resources, personalization and adaptive workflow), and **then** implement an event-driven full-screen TUI. Both interfaces use one application service, one session store, one policy engine, and one event model. TUI is not optional for the finished product.
+
+The initial CLI streams progress as plain text without terminal screen ownership. `--output text|json|jsonl` supports scripting and deterministic automation; `--non-interactive` fails closed on approval requests. The TUI later adds panes, streaming navigation, approval prompts, context meter and trace inspection, without changing the agent loop.
+
+The expected CLI experience:
+
+```sh
+thras chat            # REPL-like line-oriented CLI; NOT a full-screen TUI
+thras run --model primary 'Investigate and fix failing parser tests'
+thras resume          # reopen last session
+thras sessions list
+thras context         # inspect token use and loaded resources
+thras compact         # manual compact
+thras trace last      # inspect last execution tree
+thras trace show <run-id> --tool-calls
+thras tools list
+thras skills list
+thras mcp list
+thras doctor                   # credentials, runtime and configuration checks
+thras providers list          # configured adapters and model aliases
+thras providers test primary  # opt-in small live API request (may incur cost)
+thras models list             # configured/known models, not necessarily remote inventory
+thras run --output jsonl 'Fix parser timeout'
+thras diff                       # review agent-only changes, separate from user pre-existing edits
+thras review                     # interactive CLI diff review
+thras checkpoint list            # inspect recoverable snapshots
+thras undo --checkpoint <id>     # conflict-aware restore; never reset --hard
+thras run --workspace worktree 'Refactor auth module'
+thras git propose                # bind exact diff/commit tree to a proposal
+thras git approve <proposal-id>  # commit requires separate approval
+thras lsp references ...         # near-core TypeScript/JavaScript code intelligence
+thras memory recall 'auth decisions'
+thras delegate status            # inspect child coding agents and scopes
+thras prefs list                 # inspect explicit personal/project preferences
+thras prefs explain              # why each preference is active
+thras workflow explain           # active task profile and routing reasons
+thras run --profile focused "Fix flaky tests"
+thras tui                     # future full-screen UI, only after core stabilization
+```
+
+Example model tool call (the model supplies the source, Thrasymedes saves it before running):
+
+```js
+// stored as .../sessions/<session-id>/scripts/step-0008.js
+const matches = tools.grep({ pattern: 'ParseConfig', glob: '**/*.go' });
+const files = matches.files.slice(0, 5);
+const test = tools.shell({ command: 'go test ./parser/...', timeout_ms: 60000 });
+return {
+  inspected: files,
+  test_exit: test.exit_code,
+  failures: test.output.split('\n').filter(x => /FAIL|Error/.test(x)).slice(0, 10),
+  full_trace: trace.id
+};
+```
+
+Only this object (subject to result budget) is returned to the **model**. The full source code, every tool call/result, timings, exit codes, stdout/stderr and errors live in inspectable session artifacts. This is a *single Code Mode invocation*, not multiple round trips through the LLM.
+
+**Note:** Code Mode is **not unique to Thrasymedes**: current Pi and OpenCode provide it. The purpose of owning it is to tune execution semantics, logging, context budgets, and permissions in Go.
+## 6. Model Provider Layer — P0, a real execution path
+
+**Decision:** Thrasymedes calls model provider APIs directly through **thin provider adapters in Go**, using official Go SDKs for transport/API fidelity. The model is *not* Pi, Claude Code, Codex or a subprocess. The adapter only translates protocol/streaming; the Go agent loop owns the request→tool→result→next-request cycle.
+
+### 6.1. Supported adapters, libraries and delivery
+
+| Adapter | Wire API / SDK | Minimum contract | Delivery |
+|---|---|---|---|
+| `openai` | **Responses API**, [`openai/openai-go`](https://github.com/openai/openai-go) | Streaming response, function call and function-call output, usage/cache information, cancellation | M0 reference implementation or first selected provider |
+| `anthropic` | **Messages API**, [`anthropics/anthropic-sdk-go`](https://github.com/anthropics/anthropic-sdk-go) | Streaming content blocks, `tool_use`/`tool_result`, stop reason, usage/cache information | M1 if not selected in M0 |
+| `custom-compat` | **OpenAI-compatible Chat Completions API** (per-endpoint HTTP/compatible client) | Streaming, tool calls, capability probes, independent custom endpoints | M1 required |
+| `gemini` | **GenerateContent API**, [`googleapis/go-genai`](https://github.com/googleapis/go-genai) | Streaming parts, function call/function response, opaque continuation metadata | Optional after core stabilization |
+
+M0 runs **one real provider end-to-end** (OpenAI Responses as reference unless developer's API key makes Anthropic more practical). This is not a promise that an arbitrary model already works. The CLI must fail clearly on missing credentials, invalid model ID, unsupported tool calling, or incompatible context length. Before calling the provider subsystem "complete", OpenAI Responses, Anthropic Messages and a custom OpenAI-compatible Chat Completions dialect must pass protocol-specific conformance tests. Use exact, supported SDK releases pinned in `go.mod`; avoid assuming SDK package paths are stable. Third-party compatibility is **not** automatically equivalent to OpenAI Responses or guaranteed tool support. Gemini may be added later as a distinct adapter.
+
+### 6.2. Canonical provider boundary
+
+```go
+type ModelProvider interface {
+    ID() string
+    Capabilities(model string) ModelCapabilities
+    Stream(ctx context.Context, req ModelRequest,
+        emit func(ModelEvent) error) (ModelTurn, error)
+}
+
+type ModelRequest struct {
+    Model           string
+    System          []ContentPart
+    History         []ModelMessage
+    Tools           []ToolDefinition
+    MaxOutputTokens int
+    Temperature     *float64     // only when supported
+    ProviderOptions json.RawMessage // validated, provider-scoped
+}
+
+type ModelTurn struct {
+    Message    ModelMessage  // final reconstructed assistant content
+    ToolCalls  []ToolCall    // complete, schema-validatable arguments
+    StopReason StopReason    // final | tool_calls | limit | refusal | error
+    Usage      Usage        // input, output, cached, total when reported
+    RequestID  string
+}
+```
+
+`ModelEvent` includes `text.delta`, `reasoning.metadata`, `tool.delta`, `usage`, `completed` and `failed`; adapters assemble partial tool arguments before dispatch. Model adapters must preserve **provider-specific opaque continuation data** (e.g. response IDs, block metadata or Gemini thought signatures) without pretending those fields are generic text. Such data may need to be retained for correct next-turn requests; storage and log redaction must treat it as sensitive. Reasoning content is not presumed available, and sensitive/hidden reasoning must not be deliberately reconstructed or exposed.
+
+**Capabilities are per model, not just per provider:** tools/function calling, stream support, context window, output limits, reasoning options, images, prompt-cache support. Unknown limits are not invented: a configured limit or provider metadata must be present for precise budget planning. Optional features degrade explicitly or are disabled with a clear error.
+
+### 6.3. End-to-end sequence — normal tool call / Code Mode
+
+```mermaid
+sequenceDiagram
+    participant U as CLI / future TUI
+    participant A as Go Agent Loop
+    participant C as Context Manager
+    participant P as Provider Adapter
+    participant R as Remote Model API
+    participant B as Tool Broker
+    participant W as Code Mode Worker
+    participant S as Session / Trace
+
+    U->>A: run task (model alias)
+    A->>C: build prompt + tools + prefs
+    C-->>A: context snapshot
+    A->>P: Stream(ModelRequest)
+    P->>R: authenticated API request
+    R-->>P: text and tool-call deltas
+    P-->>A: normalized model events + completed call
+    A->>S: persist completed assistant turn / call IDs
+    A->>B: invoke code/read/edit/... with policy
+    opt tool is code
+        B->>W: run saved script
+        loop nested calls
+            W->>B: invoke tool via IPC
+            B-->>W: structured result / denial
+        end
+        W-->>B: aggregated output and trace reference
+    end
+    B-->>A: bounded tool result
+    A->>S: persist result / trace / token usage
+    A->>C: next context with result
+    A->>P: continue model request
+    P->>R: tool output in provider-specific envelope
+    R-->>P: next response
+    P-->>A: final text and usage
+    A-->>U: stream result + final status
+```
+
+The **provider adapter cannot execute a tool**. Even if an SDK offers automatic function-calling helpers, Thrasymedes must disable/bypass those helpers and run its own broker. Code Mode returns an aggregated result into a **normal provider tool-result message**. All nested calls remain visible in the local trace but are not sent as individual provider tool messages.
+
+### 6.4. Mapping protocol-specific tool messages
+
+| Concept | OpenAI Responses | Anthropic Messages | Gemini GenerateContent |
+|---|---|---|---|
+| Model asks for action | `function_call` output item | `tool_use` content block | `functionCall` part |
+| Harness supplies result | `function_call_output` item using call ID | `tool_result` referencing `tool_use` ID | `functionResponse` part |
+| Remote state | Response IDs/items, optional continuation | Message/content blocks and stop reason | Content parts + required opaque metadata |
+| Streaming | Response event stream | Message/content-block event stream | GenerateContent stream |
+| Usage | Provider-reported usage/cache fields where available | Provider-reported input/output/cache fields | Provider-reported usage metadata |
+
+Model history is **harness-owned and durable**, with a provider-aware projection when making the next request. Never rely solely on server-side history: resume must work with stored canonical events plus necessary continuation metadata, or explicitly start a fresh valid request when the provider cannot continue.
+
+### 6.5. Authentication, model selection and configuration
+
+```yaml
+schema: thras.config/v1
+model:
+  default: primary
+  aliases:
+    primary: {provider: anthropic, model: "<your-supported-model-id>"}
+    alternative: {provider: openai, model: "<your-supported-model-id>"}
+    experiment: {provider: gemini, model: "<your-supported-model-id>"}
+providers:
+  anthropic:
+    credential: {type: env, name: ANTHROPIC_API_KEY}
+  openai:
+    credential: {type: env, name: OPENAI_API_KEY}
+  gemini:
+    credential: {type: env, name: GEMINI_API_KEY}
+  # API base URLs and custom proxies require separate explicit trust config.
+```
+
+`thras run --model primary "..."` resolves alias → provider adapter → model ID and checks capability before execution. Config precedence: CLI option > trusted project `.thras/config.yaml` > user `~/.config/thras/config.yaml` > built-in defaults; secrets are **never** substituted into config snapshots, prompts or trace. Environment variables/keyring supply credentials; `thras doctor` checks locally without making a paid request, while `thras providers test primary` is an explicit live call that may incur cost. No implicit token scraping from Claude Code/Codex/Pi login sessions. Support keyring later if needed.
+
+**Credential boundaries:** prohibit accidental custom base-URL redirects from sending keys to different origins; redact provider errors and HTTP headers before trace emission. Provider and model settings in logs are metadata, not secret values. Project config cannot silently override the allowlisted origin or credential source.
+
+### 6.6. Provider request lifecycle and error policy
+
+```mermaid
+stateDiagram-v2
+    [*] --> Ready
+    Ready --> Requesting
+    Requesting --> Streaming: headers and events
+    Requesting --> Backoff: retryable pre-completion failure
+    Streaming --> Complete: final response received
+    Streaming --> Incomplete: interrupted / truncated
+    Requesting --> Failed: auth, invalid model, bad schema
+    Backoff --> Requesting: bounded retry
+    Backoff --> Failed: retry exhausted
+    Incomplete --> Reconcile: inspect persisted partial response
+    Reconcile --> Requesting: safe fresh request, no tools executed
+    Reconcile --> Failed: unknown continuation state
+    Complete --> [*]
+    Failed --> [*]
+```
+
+- Retry 429/5xx/timeouts with provider-specific backoff and jitter **only when response semantics permit**. Never dispatch incomplete streamed tool arguments. Persist a complete assistant tool-call turn before running any tool.
+- On model stream interruption after tool execution, **do not repeat tools**; resume from persisted results and reconstruct the next request. No implicit provider-side auto-execution.
+- Separate `max_model_turns`, `max_input_tokens`, `max_output_tokens`, total token budget, cost ceiling and per-request deadline. Provider-reported usage is authoritative when present; estimates are marked estimates. Cached tokens are measured separately; costs need explicit versioned pricing tables, not hard-coded assumptions.
+- Record request ID, adapter/model, latency, stop reason, usage and error class for `thras trace` and `thras context --explain`. Do not persist authentication headers or private reasoning payloads in ordinary logs.
+- **Provider conformance tests:** streaming text, fragmented tool JSON, multiple calls, normal result continuation, malformed arguments, cancellation, rate limit, model-not-found, missing API key, output limit, cache usage, resume after interruption. Integration tests gated behind opt-in credentials; most tests use recorded/mock provider streams.
+
+### 6.7. Provider Management: dedicated early milestone (M1)
+
+**This subsystem is larger than a model adapter.** Separate entities and secrets so that Anthropic/OpenAI/custom APIs can have multiple accounts and endpoint instances without cloning adapter code.
+
+| Entity | Meaning | Suggested fields |
+|---|---|---|
+| `ProviderKind` | API protocol family | `anthropic-messages`, `openai-responses`, `openai-chat-completions`; extend by conformance tests |
+| `Endpoint` | Independent service target | `id`, `kind`, `baseURL`, `transport`, `TLS policy`, `enabled`, `capabilityOverrides` |
+| `Account` | Credential-bearing identity scoped to endpoint | `id`, `endpointID`, `credentialRef`, `ownerLabel`, `quotaScopeID`, `enabled` |
+| `CredentialRef` | Secret locator, not the secret | `env`, `os-keyring`, `encrypted-local` (if implemented); never expose raw token in logs |
+| `ModelRecord` | Discovered/registered model at endpoint | `endpointID`, `modelID`, `capabilityEvidence`, `contextLimit`, `pricingSource`, `lastSeen` |
+| `ModelRoute` | Session-callable target | `alias`, `endpointID`, `accountID`, `modelID`, `params` |
+| `QuotaScope` | Shared limit domain | `id`, `provider/account/project/org` semantics, observed headers and local counters |
+
+**Requirements:**
+
+1. At least two accounts on the same OpenAI endpoint and two Anthropic accounts can be separately selected, disabled, rotated, and inspected without session corruption.
+2. Any number of named custom endpoints can coexist; two endpoints with the same model ID remain distinguishable in the catalog and routing.
+3. `custom` is not one universal dialect. Ship `openai-chat-completions` compatibility first and add `openai-responses` explicitly for endpoints that actually support it. Tool-calling, streaming and usage support are probed per endpoint; unknown is a valid state.
+4. Model discovery may use provider listing APIs if available, then merge with user-declared entries and capability probes. A model appearing in `/models` does **not** prove working tool calls or access under every account.
+5. Quota has **three independent sources**: `provider-reported` (when exposed), `locally-observed`, and `user-configured budget`. Never guess live remaining credits. Two accounts may share an organization/project quota scope.
+6. Account selection defaults to explicit route pinning for a live session. On 401/403, fail clearly and avoid blind account switching. On 429, honor retry/cooldown using bounded backoff; fallback to a different account/model requires a compatible capability profile and explicit policy. Any task side-effect must not repeat because a model request was retried.
+7. Token usage is normalized with source labels: input/output, cache-read/write when provided, estimated cost only when a maintained price source exists. Preserve provider-specific opaque continuation fields.
+8. Credential handling requires strict host allowlisting per endpoint, redaction in traces, and warnings for untrusted custom domains. Redirects must not forward credentials to a new host.
+
+Proposed CLI: `thras providers add|list|test`, `thras endpoints add|list|inspect`, `thras accounts add|list|disable`, `thras credentials set|rotate`, `thras models list|refresh|probe`, `thras quota status`, `thras routes list|select|explain`.
+
+Minimal example (not final schema):
+
+```yaml
+providers:
+  openai-main:
+    kind: openai-responses
+    base_url: https://api.openai.com/v1
+  anthropic-main:
+    kind: anthropic-messages
+    base_url: https://api.anthropic.com
+  local-proxy:
+    kind: openai-chat-completions
+    base_url: http://127.0.0.1:8000/v1
+  custom-cloud:
+    kind: openai-chat-completions
+    base_url: https://gateway.example.invalid/v1
+accounts:
+  openai-personal: {endpoint: openai-main, credential: env:OPENAI_PERSONAL_KEY, quota_scope: openai-project-1}
+  openai-work: {endpoint: openai-main, credential: env:OPENAI_WORK_KEY, quota_scope: openai-project-2}
+  anthropic-personal: {endpoint: anthropic-main, credential: env:ANTHROPIC_PERSONAL_KEY}
+  gateway-work: {endpoint: custom-cloud, credential: env:THRAS_GATEWAY_KEY}
+routes:
+  primary: {account: anthropic-personal, model: "<model-id>"}
+  review: {account: openai-work, model: "<model-id>"}
+  local: {account: gateway-work, model: "<model-id>"}
+```
+
+For provider conformance tests, stub network responses and cover each dialect independently: fragmented streaming, out-of-order usage, partial tool-call arguments, tool-message continuation, cancellation, 429/5xx, repeated model IDs across endpoints, credential redaction, and capability discrepancies. Live probes must be opt-in because they can cost money.
+## 7. CLI-first, required TUI after core
+
+### 7.1. Delivery split and shared application API
+
+**CLI now:** `thras chat` is line-oriented; `thras run` executes a task and prints streaming progress; `thras run --output jsonl` produces typed machine-readable events; `thras --non-interactive` refuses approval-gated operations instead of silently approving. Include `--verbose` and trace references rather than dumping raw tool output into terminal/model context.
+
+**TUI later (required):** start only after M0–M8 core and CLI reliability gates pass. Candidate implementation: Bubble Tea or equivalent Go terminal library. TUI supports streaming chat, tool timeline, approvals, diff viewer, session navigation, context/token meter, workflow/profile explanation, active skills/MCP panel and trace drill-down.
+
+Both clients use application use cases, not direct access to `agent/` internals:
+
+```go
+type Application interface {
+    StartTask(ctx context.Context, cmd StartTask) (TaskID, error)
+    SubmitUserMessage(ctx context.Context, id TaskID, text string) error
+    DecideApproval(ctx context.Context, id TaskID, decision ApprovalDecision) error
+    CancelTask(ctx context.Context, id TaskID) error
+    Subscribe(ctx context.Context, id TaskID) (<-chan AppEvent, error)
+    GetSnapshot(ctx context.Context, id TaskID) (TaskSnapshot, error)
+}
+```
+
+Events: `task.started`, `model.delta`, `tool.started`, `approval.requested`, `tool.completed`, `context.compacted`, `workflow.changed`, `usage.updated`, `task.finished`. Every event has session/task ID, sequence, timestamp and stable payload schema. On reconnect/resume, the UI reconstructs state from persisted events and snapshot; transient text deltas may be coalesced but actions/results are durable.
+
+### 7.2. TUI acceptance gate
+
+- Running a task from CLI and TUI produces the same agent decisions, tool authorization, session format and Code Mode trace for identical inputs/config.
+- A user can approve/deny the same tool call from CLI or TUI without duplicate execution.
+- TUI can attach to an existing session, follow streaming events, recover after terminal resize/interruption, and show a bounded trace/diff without loading huge raw logs in memory.
+- CLI remains usable in CI, SSH, pipes, inaccessible terminals and scripts even after TUI ships. `thras run --output jsonl` remains stable; TUI is an additional presentation layer, not the default execution dependency.
+## 8. Main agent loop
+
+### State machine
+
+```mermaid
+stateDiagram-v2
+  [*] --> Idle
+  Idle --> BuildContext: user prompt
+  BuildContext --> Compacting: context threshold
+  Compacting --> BuildContext: compact success
+  Compacting --> Failed: cannot recover headroom
+  BuildContext --> ModelStreaming
+  ModelStreaming --> ToolDispatch: tool calls
+  ModelStreaming --> Complete: final assistant response
+  ToolDispatch --> AwaitingApproval: gated action
+  AwaitingApproval --> ToolDispatch: approved
+  AwaitingApproval --> BuildContext: denied result
+  ToolDispatch --> ToolExecuting: allowed
+  ToolExecuting --> AppendResults
+  AppendResults --> BuildContext
+  ModelStreaming --> RetryWait: transient provider failure
+  RetryWait --> ModelStreaming: within retry budget
+  RetryWait --> Failed: exhausted
+  ToolExecuting --> Failed: unrecoverable failure
+  Complete --> Idle
+  Failed --> Idle
+```
+
+### Loop rules
+
+1. Persist user input and stable session state.
+2. Resolve trusted project/user preferences and select an execution profile with an explainable decision; build context from system prefix, task instructions, scoped preferences, project instructions, active skills, compacted history, recent turns, and limited tool results.
+3. Check model-specific input budget; compact at a **safe turn boundary**, never splitting a tool-call/result pair.
+4. Select the resolved provider and model alias; stream remote provider response through its adapter, reconstruct complete tool calls with stable IDs and opaque provider continuation metadata, validate arguments.
+5. Dispatch tool calls via the same broker; persist individual spans and stable event IDs.
+6. Turn tool failure into a structured observation where safe, rather than silently retrying mutating commands; translate the structured result into the chosen provider's tool-result wire envelope on the next model request.
+7. Reconstruct context and continue until model stops, user cancels, max turns reached, deadline expires, or repair budget exhausted. A delegated child may run the **same loop** with a fresh session, scoped role, smaller limits and no implicit authority to spawn additional children.
+8. End with final answer that distinguishes actions attempted, successfully executed, verified and unverified.
+
+### Budgets and stuck detection
+
+- `max_model_turns`, `max_tool_calls`, `max_elapsed`, `max_tokens`, `max_cost` (when provider cost known).
+- Track repeated identical commands and repeated unchanged file content/diff fingerprints.
+- On repeated no-progress, give model one structured warning, then stop or ask user.
+- Cancel an in-flight call with `context.Context`; do not automatically replay side-effecting operations.
+- Tool-call batches default to sequential; permit parallel **read-only** operations only after policy/independence checks. Delegation B permits multiple read-only children under bounded concurrency, but **never two writers holding the same workspace lease**.
+## 9. Context management and compaction
+
+### Segments
+
+| Segment | Priority | Mutability |
+|---|---|---|
+| System/safety + tool protocol | Highest | Stable/cached |
+| User instruction + AGENTS.md scope | High | Stable per project/snapshot |
+| Approved, scoped personal preferences | High (bounded) | Stable per task/profile; loaded selectively |
+| Active skill body (if activated) | High | On-demand |
+| Current user task and explicit requirements | High | Immutable source event |
+| Compaction summary | Medium-high | Replaceable, versioned |
+| Recent conversation tail | Medium-high | Retained verbatim |
+| Code search/file snippets | Medium | Just-in-time, cite files/line ranges |
+| Old large tool output | Low | Artifact/trace reference, not repeated |
+
+### Token budget rule
+
+Given model context `W`, reserve output headroom `R` and estimate tool/result overhead `B`:
+
+`usable_input = W - R - B`
+
+Trigger auto-compaction before estimated input crosses a configurable fraction (initial default: 75% of usable input). This **75% is an initial Thrasymedes tuning parameter**, not a known Claude Code internal threshold. Use provider token usage when available; fallback tokenizer/heuristic should track estimation error. Never assume all providers count tokens identically.
+
+### Compaction algorithm v1
+
+1. At a safe boundary, persist a checkpoint of full events/history.
+2. Select the oldest *completed* turns; protect recent `N` turns and unresolved tool calls.
+3. Construct a structured summary from: current objective, constraints, decisions, files touched, test outcomes, open issues, next actions, references to detailed trace/artifacts.
+4. Use a provider model to summarize only the selected history, with output schema verification.
+5. Validate required facts and pointers against source events, enforce summary size, and fail conservatively if invalid.
+6. Replace selected conversation messages in **model context view only** with versioned summary; keep the original JSONL session and trace.
+7. Recompute budget. A maximum of **two compaction attempts at any boundary** is permitted. Each attempt must lower projected token count by a configured minimum and/or reach target headroom; otherwise it is non-progress.
+8. Before a second attempt, replace old verbose tool results with stable trace references and reduce only safely discardable context; never discard unresolved tool calls, task constraints, pinned decisions, active files, or current review state.
+9. If budget still fails, stop with `CONTEXT_BUDGET_EXHAUSTED` and an actionable explanation; a fresh session handoff is allowed only at a valid work-unit boundary. Never recurse into an unbounded compact/retry loop.
+
+### Example persisted compact summary
+
+```yaml
+schema: thras.compaction/v1
+objective: 'Fix intermittent timeout in parser tests'
+constraints:
+  - 'Do not change exported API'
+decisions:
+  - 'Use context cancellation, not a global timer'
+changed_files:
+  - 'parser/client.go'
+test_status:
+  - command: 'go test ./parser/...'
+    status: failed
+    trace: 'span-0018'
+open_questions:
+  - 'Check race under -race'
+next_action: 'Inspect test failure at trace span-0018'
+source_events: ['event-0007', 'event-0011', 'event-0022']
+```
+
+**Prompt cache:** keep the static prefix (system + stable tools/instructions) stable, append dynamic content after it, and measure provider cache hits. Preference selection should produce a stable bounded block for a task; do not churn the prefix with unapproved or irrelevant observations. Compaction strategy should minimize unnecessary changes to the prefix. Never treat the summary as a verified substitute for the underlying history.
+
+**Inspectable context:** `thras context --explain` displays budget, sources, activated skill bodies, applicable preference IDs, workflow profile, summary versions and largest contributors.
+## 10. Code Mode: required detailed design
+
+### Core semantics
+
+- The model is offered a `code` tool accepting JS source or a reference to a previously saved script. The runtime **atomically persists the source** under session artifacts prior to execution.
+- Source runs as a function body in a JS interpreter embedded in a **separate worker process written in Go**, invoked as `thras codemode-worker`.
+- The worker has **no Node.js, require/import, direct filesystem, shell, network, environment or host process API**.
+- Only brokered methods exist: `tools.read`, `tools.grep`, `tools.glob`, `tools.write`, `tools.edit`, `tools.shell`, `tools.mcp.*` (latter after activation), `trace.id`, and `text`/`return`.
+- Every nested call is validated and authorized **independently**, even if `code` itself was approved.
+- The result returned to the model is the structured return value or explicit `text(...)` emissions only, subject to output token cap. Silent outputs are not inserted into model context.
+- Full redacted logs are written as trace artifacts; user can inspect with `thras trace` and selectively request bounded details later.
+- A failed script cannot rollback already completed side-effecting nested tool calls; receipt records all executed operations. **File mutations** use workspace preimages and a journal with conflict-aware best-effort restore, not a fictitious all-or-nothing transaction. Shell/network/MCP side effects are not generally reversible.
+
+### JS interpreter choice
+
+Use **`github.com/dop251/goja` as a candidate** because it is pure Go, supports JavaScript execution and interrupt hooks. Do not treat it as an OS sandbox. Keep the interpreter behind a small internal adapter to replace it if memory/async behavior is unsuitable. Host broker calls in M2 are **synchronous from the script's perspective**, so the example above does not use `await`. Top-level `return` works because the host wraps source inside a function. For parallel read-only operations, consider `tools.parallel([...])` in a later milestone; full `async/await`/`Promise.all` parity is a separate deliberate engineering task, not implied by the first prototype.
+
+### macOS security rule for Code Mode
+
+**Goja is an interpreter candidate, not a sandbox.** Historical VM vulnerabilities and the ability to expose Go host functions mean generated JavaScript is untrusted. A normal child process is insufficient as a privilege boundary. The parent must detect an available macOS OS-isolation backend for the worker and separately sandbox shell processes as policy requires; `sandbox-exec`/Seatbelt mechanisms must be evaluated for support and stability, not assumed permanently supported. The worker receives **no credentials**, ambient filesystem/network access or unrestricted process capability. The only useful authority comes from a narrow, authenticated, size-bounded broker IPC protocol. If no adequate backend is available, fail closed on operations needing strong isolation or use an explicitly approved, clearly labeled limited-trust mode. Guard against symlink/path traversal, time-of-check/time-of-use races and untrusted project scripts.
+
+A broker-side approval for Git operations and workspace scope remains mandatory even when shell commands or child agents attempt to bypass ordinary tool names. String matching against `git commit` is not a security boundary; sandbox write permissions for Git metadata and explicit privileged Git operations are required.
+
+### Worker protocol
+
+Use framed JSON messages (length-prefixed or JSONL with strict max size) over stdin/stdout:
+
+```json
+{"type":"script.run","script_id":"step-0008","path":".../step-0008.js","limits":{"wall_ms":60000,"tool_calls":25,"max_result_bytes":8192}}
+{"type":"tool.invoke","call_id":"nested-1","tool":"grep","args":{"pattern":"ParseConfig"}}
+{"type":"tool.result","call_id":"nested-1","ok":true,"result":{"files":["parser/a.go"]}}
+{"type":"script.done","status":"ok","result":{"inspected":["parser/a.go"]}}
+```
+
+The worker must never be able to call an unrestricted host function. The broker maps each invocation to current task identity, permissions, scope, and trace span.
+
+### Trace layout
+
+```text
+~/.local/state/thras/sessions/<id>/
+  session.jsonl                 # model/user/tool events, compact references
+  context/summary-0002.json    # context-view snapshot
+  scripts/step-0008.js         # exact model-authored source
+  traces/step-0008.jsonl       # per-call nested spans + policy decisions
+  outputs/<span-id>.stdout     # optional large, redacted output
+  outputs/<span-id>.stderr
+  outputs/<span-id>.json       # structured tool result
+```
+
+Use atomic file writes and owner-only permissions where supported. Consider log retention and redact known secrets before writing. Such redaction is best effort and does not make logs safe to share publicly. Sensitive MCP outputs may be summarized without storing their original payload, as specified by tool policy.
+
+### Exact result contract
+
+```json
+{
+  "status":"ok",
+  "script":"step-0008.js",
+  "summary":{"test_exit":1,"failures":["FAIL parser.TestTimeout"]},
+  "trace_id":"run-0fc9",
+  "truncated":false
+}
+```
+
+When output exceeds limit, it is truncated in the model-facing result; trace stores the retained source data (subject to privacy policy). `trace.read(span_id, start, limit)` supports bounded, audited retrieval. The model gets no implicit raw log dump.
+
+### Failure/abuse cases
+
+| Case | Required behavior |
+|---|---|
+| Endless JS loop | Parent kills worker on deadline; marks partial trace |
+| Tool call over count budget | Broker rejects; no further side effects |
+| Shell command denied | Nested call fails; reason visible in trace + bounded summary |
+| Script crash after edit | Edit persists; do not replay; user sees completed spans |
+| Huge grep output | Store/trim per policy; model sees filtered result only |
+| JS tries `require`, `fetch`, process/env | Unavailable unless explicitly brokered as a tool |
+| Nested MCP call | Same authorization, schema and tracing as direct call |
+| Worker crashes | Host remains alive and records failed call |
+| JS starts hundreds of operations | Cap tool count, concurrency, bytes and wall time |
+
+**Security limitation:** a sandboxed *JS interpreter* does not make `tools.shell` safe. Operating-system sandboxing for side-effecting processes is a distinct security boundary. Command-string pattern matching alone is insufficient.
+## 11. Built-in tools and extensibility
+
+Default model-visible tools (small catalog):
+
+1. `read` — bounded file reads with byte/line ranges.
+2. `edit` — exact text replace, precondition and atomic write.
+3. `write` — create/overwrite with explicit overwrite rules.
+4. `shell` — cwd, deadline, stdout/stderr capture, permissions.
+5. `code` — saved JS program calling the tool broker.
+
+`grep`, `glob`, `git.status`, `git.diff`, `lsp.definition`, `lsp.references`, `lsp.symbols`, `lsp.diagnostics`, `todo` may be available as **deferred/discoverable tools**, especially inside Code Mode, without bloating the model-visible schema. If a task needs only one call, direct tools avoid a script overhead.
+
+### Tool registry
+
+Each tool declares `name`, `description`, `inputSchema`, `capabilities`, `risk`, `outputShape`, `exposure`, `timeout`, and `version`. Nested tools can be filtered by scope and trust. Tool namespaces should be discoverable on demand (`tools.search`/`tools.describe`) without injecting every MCP schema into each model prompt.
+
+### Skills/instructions
+
+- Use portable `SKILL.md` with YAML metadata. Discover metadata first, load body only when selected/required, and read bundled references as needed.
+- Instruction file order: built-in safety/system > explicit user config > repository instructions from trusted root/ancestors > task-level instructions, with **conflicts surfaced, not silently overridden**. Exact precedence is versioned and shown by `thras resources explain`.
+- Do not automatically import all `.claude`/`.pi` configuration. Allow explicit compatibility paths.
+- Project-provided scripts/skills are untrusted content until approved. Reading a skill does not grant permission to run its scripts.
+
+### MCP
+
+Use the **official `github.com/modelcontextprotocol/go-sdk`**. Handle stdio and HTTP transports according to supported SDK versions. Apply schema validation, namespace exposure, approval and trace handling to MCP tools. Server availability/config does not imply implicit trust of all its tools.
+
+### Hooks
+
+Define typed Go callbacks: `OnSessionStart`, `BeforeModelRequest`, `BeforeTool`, `AfterTool`, `BeforeCompaction`, `AfterCompaction`, `OnSessionEnd`. Keep extension hooks observational by default; trusted hooks may make policy decisions through explicit interfaces. Avoid arbitrary project-local plugin loading in MVP.
+## 12. Persistence, resume and safety
+
+### Session event example
+
+```json
+{"seq":1,"type":"user.message","id":"evt-1","data":{"text":"fix parser test"}}
+{"seq":2,"type":"model.response","id":"evt-2","data":{"tool":"code","script":"step-0008"}}
+{"seq":3,"type":"tool.started","id":"evt-3","parent":"evt-2","data":{"trace":"run-0fc9"}}
+{"seq":4,"type":"tool.completed","id":"evt-4","parent":"evt-3","data":{"status":"ok"}}
+{"seq":5,"type":"context.compacted","id":"evt-5","data":{"summary":"summary-0002.json"}}
+```
+
+- Append-only JSONL is canonical in MVP; retain sequence, schema version, correlation/parent IDs.
+- Atomic checkpoints/snapshots may accelerate load but must be derived from event history.
+- On resume, recheck tool state: whether a process is alive, whether a command already completed, and current file contents. **Never replay write/shell/MCP calls automatically**.
+- Provide `/undo` through Git diff/checkpoint only after checking uncommitted user changes; not required in initial prototype.
+- Workspace mode is **Hybrid**. Routine coding defaults to direct working tree with a baseline snapshot and mutation journal; multi-ticket, controlled-risk and parallel-writer tasks prefer managed isolated worktrees. Explicit `--workspace direct|worktree` may override soft routing within security policy. A worktree does not automatically inherit uncommitted user changes, dependency installations or secrets; it is not an OS sandbox.
+- Agent-only diff is computed against a **captured baseline** rather than `git diff HEAD` alone. Restore must compare current content hashes; if user/process changes intervened, preserve those changes and report conflict. Never use destructive `git reset --hard` by default.
+- Every human approval gate is a **durable wait state** with deadline/expiry/revalidation semantics. Non-interactive CLI persists an approval request and exits with a documented status rather than hanging or silently approving.
+## 13. Personalization & adaptive workflow (required product capabilities)
+
+**Decision:** Keep both from RFC-0001 v0.1–v0.3, but integrate them into the simpler general-purpose harness rather than building a second orchestration platform. The agent loop is still one loop. `preferences/` contributes bounded guidance; `workflow/` chooses budgets/checks/approval posture; `feedback/` records evidence for future improvements. The agent does not control these modules through prompt text.
+
+### 13.1 Personalization: three independently managed layers
+
+| Layer | Source | Interpretation | Enforcement |
+|---|---|---|---|
+| Explicit user preferences | `~/.config/thras/preferences.yaml` | Developer style (e.g., minimal abstractions, response verbosity, preferred test strategy) | Bounded instruction block and optional predefined checks |
+| Project conventions | `.thras/preferences.yaml`, trusted `AGENTS.md` | Repository-specific patterns and conventions | Project-scoped guidance, existing tool/policy checks |
+| Task overrides | CLI flags and current user request | Requirements for this task; do not mutate permanent settings | Explicit overrides for soft stylistic rules only |
+
+Safety rules are **not preferences**. The separate `policy/` module controls filesystem/network/process permissions and is never weakened by a learned preference or task profile. Hard tool policy has precedence. For style, explicit task intent wins over global defaults unless it conflicts with a trusted hard constraint; unresolved conflicts must be explained to the user.
+
+Schema example (illustrative):
+
+```yaml
+schema: thras.preferences/v1
+preferences:
+  - id: design.prefer-small-diffs
+    scope: { repos: ["*"] }
+    applies_to: [bugfix, refactor]
+    text: "Prefer focused diffs; avoid unrelated restructuring"
+    status: active
+    provenance: explicit-user
+  - id: testing.go-focused-first
+    scope: { languages: [go] }
+    text: "Run affected package tests before the full suite"
+    status: active
+    provenance: explicit-user
+```
+
+Resolution order: hard policy is evaluated independently; within stylistic instructions, choose active entries matching task, repo, language and path, remove duplicates, detect conflicts, cap injected tokens, and snapshot resolved IDs/hashes for the session. `thras prefs explain` lists **why** each was included or excluded. Preference text from untrusted repo files is never allowed to reconfigure security policy.
+
+### 13.2 Adaptive Engineering Workflow: task phases + orthogonal safety/effort profiles
+
+**Revision based on Matt Pocock's April 2026 AI Engineer workshop and July 2026 Skills walkthrough.** The adaptive part is not simply "how much should the agent think?" but **which engineering activities should this task perform and when should control return to a human?** Phases are *optional, composable and inspectable*, not a universal waterfall. Current upstream skill implementations may evolve independently of the videos.
+
+#### Two orthogonal decisions
+
+1. **Workflow path (task scope/ambiguity):** `direct`, `grill`, `code-investigation`, `prototype`, `spec`, `tickets`, `implement`, `review`, `qa`. A workflow is a graph of selected **coding/engineering** phases, not a new agent loop; a research phase, when configured, means **bounded codebase/API feasibility investigation for implementation**, never general autonomous research.
+2. **Execution posture (risk/resources):** `focused`, `standard`, `controlled` adjust approvals, verification level, tool/time budgets and isolation. A direct task may still be controlled if it touches production secrets. A long, safe feature can use a multi-ticket workflow with standard posture.
+
+| Task signals | Path (default proposal) | Notes |
+|---|---|---|
+| Simple, clear, low-risk edit | `direct → verify → review(optional)` | Do not demand PRD/grill/tickets |
+| Ambiguous requirement or significant design choice | `grill → implement → verify → review` | Ask high-value questions, one at a time; allow explicit skip |
+| Uncertain design/API feasibility | `code-investigation` or time-boxed `prototype → grill/spec` | Preserve findings; prototype artifacts are disposable unless explicitly promoted |
+| Large feature crossing sessions/context budgets | `grill → spec → tickets → [implement(ticket) → review(ticket)]* → QA` | Use dependencies, vertical slices and fresh sessions per ticket |
+| Dangerous migration / broad mechanical refactor | Scope analysis + explicit plan/approval; `expand–contract` when vertical slicing cannot remain green | Risk posture is `controlled`, even if steps are few |
+| Existing ticket/clear spec | `implement(ticket) → verify → fresh review` | Never repeat questioning already resolved in artifacts |
+
+#### Phase contracts
+
+- **GRILL / ALIGN:** Explore relevant repository context and clarify behavior, constraints, trade-offs, out-of-scope and test seams. Persist explicit decisions to ADR/glossary if project conventions permit. End on user alignment (or consciously accepted uncertainty), not an arbitrary question count. Do not silently block a trivial fix with a long interview.
+- **CODE-INVESTIGATION / PROTOTYPE:** Gather evidence, or run a reversible, clearly throwaway spike if design cannot be resolved by reasoning. Save a reference artifact and stop condition. No automatic promotion of prototype code.
+- **SPEC:** Capture the desired observable destination, user stories, implementation decisions, test seams, out-of-scope and acceptance criteria. Use `to-spec`-style synthesis of already settled discussion; avoid speculative file-level steps that rot quickly. Only require a spec when it buys clarity across sessions.
+- **TICKETS:** Split by **verifiable vertical slice** across layers, not frontend/backend/test departments; each ticket includes blockers, acceptance, context pointers, and a size estimate. Prefer one fresh context window per ticket. Wide mechanical refactors may require expand–contract instead.
+- **IMPLEMENT:** Select next unblocked ticket; create a fresh work-unit context; run red→green at an agreed behavioral test seam where appropriate; invoke Code Mode for batched observations/actions; target quick tests during work and full checks at completion; write evidence + handoff.
+- **REVIEW:** Fresh *read-only* session independent of implementation transcript. Keep separate `spec compliance` and `code/standards quality` axes. Deterministic checks run first; model review is advisory unless human confirms. In the earliest prototype, sequential fresh review is sufficient; at core completion, **lightweight read-only reviewer subagents** can run concurrently with other scoped read-only code inspections.
+- **QA:** User-facing testing plan and explicit human inspection/acceptance for non-trivial changes. Failure creates new work or returns to a previous phase, never silently marks success.
+- **RETRO:** Optional post-task analysis of trace and feedback: navigation bottlenecks, missing deterministic checks, overly verbose prompts, inefficient tools, standards for reviewer and candidate personal preferences. Never automatically change safety constraints.
+
+#### Phase transition state machine
+
+```mermaid
+stateDiagram-v2
+    [*] --> Intake
+    Intake --> Direct: Clear and bounded
+    Intake --> Align: Ambiguous / important unknowns
+    Intake --> CodeInvestigation: Feasibility unknown
+    CodeInvestigation --> Align: Findings available
+    Research --> Prototype: Need empirical spike
+    Prototype --> Align: Evidence available
+    Align --> SingleUnit: Fits a fresh session
+    Align --> Spec: Multiple sessions / dependencies
+    Direct --> Implementing
+    SingleUnit --> Implementing
+    Spec --> Tickets
+    Tickets --> Implementing: Ready ticket
+    Implementing --> Verifying
+    Verifying --> Implementing: Fix bounded failure
+    Verifying --> FreshReview: Evidence ready
+    FreshReview --> Implementing: Fix review findings
+    FreshReview --> NextTicket: Ticket reviewed
+    NextTicket --> Implementing: Ready ticket exists
+    NextTicket --> HumanQA: All tickets complete
+    FreshReview --> HumanQA: Single unit done
+    HumanQA --> Accepted: Human accepts / read-only complete
+    HumanQA --> Align: Requirements changed
+    HumanQA --> Implementing: Rework required
+    Accepted --> [*]
+```
+
+For trivial tasks, the system can auto-decline optional phases, and `HumanQA` may be a concise confirmation/receipt rather than a mandatory blocking screen. For destructive deployment, explicit human approval remains mandatory independently of phase selection.
+
+#### Context discipline and fresh handoffs
+
+- **One bounded work unit per fresh execution context when feasible.** The "smart zone" is a useful empirical hypothesis, **not** a universal 100k/140k threshold. Use provider-model capabilities, budget and observed quality; benchmark rather than hardcode.
+- Prefer **handoff + clear context** at a completed ticket boundary. Handoff carries `specRef`, `ticketRef`, repository commit, tested interfaces, unresolved decisions, evidence refs and next-ticket dependency IDs. Keep complete original session and Code Mode traces on disk.
+- Retain auto/manual **compaction within a unit** when approaching usable context budget. Do not compact an unresolved tool call/result pair, and never let compaction overwrite durable ticket or decision state.
+- A reviewer receives `baseCommit`, pinned diff, spec pointer, project standards and verification receipts **but not** the implementer's full reasoning transcript. That independence is intentional; review reports both quality axes without merging them into a single score.
+- The default implementation context contains concise task instructions, code pointers and relevant preferences. Detailed coding standards and historical feedback should mostly be pulled during review, minimizing implementer context pressure.
+
+#### Scheduler and explainability
+
+`workflow/selector` emits a `WorkflowPlan` snapshot: list of phase nodes, prerequisites, rationale, risk posture, budgets and user overrides. `workflow/runner` dispatches phases through the same Go agent loop, saves state after each phase, and stops at human gates. `workflow/tickets` maintains a *local* dependency DAG; GitHub/Linear integrations can be added through connectors, not reimplemented. In core B, one writing task per workspace executes at a time; bounded read-only subagents may work concurrently. **Target C** later enables multiple writing ticket agents in **separate** worktrees with dependency scheduling and explicit integration gates.
+
+Suggested CLI:
+
+```sh
+thras run --workflow auto "Add payment reconciliation"
+thras run --workflow direct "Fix typo in README"
+thras workflow explain
+thras workflow plan
+thras workflow next
+thras workflow resume <workflow-id>
+thras workflow review --from <base-ref>
+thras workflow qa
+thras workflow retro
+```
+
+Example persisted decision:
+
+```json
+{
+  "schema": "thras.workflow-decision/v1",
+  "selected_path": ["grill", "spec", "tickets", "implement", "review", "qa"],
+  "posture": "standard",
+  "reasons": ["requirements ambiguous", "likely multi-session feature"],
+  "user_override": null,
+  "selection_version": "pocock-inspired-rules/v1",
+  "next_gate": "await-user-alignment"
+}
+```
+
+The routing algorithm starts with deterministic signals and an inspectable proposal. A language-model-assisted proposal may be introduced later **only as a non-authoritative suggestion**, with measured accuracy against a fixed baseline. The user always has a simple manual override for soft workflow choices. Hard safety policies are enforced by `tools/broker` regardless of workflow path or model choice.
+
+**Reuse without duplication:** The implementation of interview questions, spec text structure, TDD guidance, code-review rubrics and retrospectives can be loaded from compatible Agent Skills (including `mattpocock/skills` with appropriate installation/version controls). Thrasymedes owns the lifecycle, phase selection, DAG, session boundaries, trace, access policy and evidence. Do not fork those skill contents into the Go source code. The official skills repository is MIT licensed as of the checked revision; record license/version/provenance for installed assets.
+
+### 13.3 Feedback: learning without unreviewed self-modification
+
+Feedback is a **first-class event** even before automatic learning ships. Thrasymedes records explicit `accept`/`reject`/`rework` feedback, reason, task metadata, the reviewed diff fingerprint, model/provider and profile. It stores provenance and can propose candidate preferences, but **does not auto-activate them**.
+
+Candidate lifecycle:
+
+```mermaid
+stateDiagram-v2
+    [*] --> Observed
+    Observed --> Proposed
+    Proposed --> Evaluating
+    Evaluating --> PendingApproval: No critical regression
+    Evaluating --> Rejected: Regression or invalid scope
+    PendingApproval --> Active: Developer explicitly approves
+    PendingApproval --> Rejected: Declined
+    Active --> Suspended: Regression or conflict
+    Suspended --> Active: Re-evaluated and approved
+    Active --> Revoked: User revokes
+```
+
+MVP requires **capture + inspect + explicit preference editing**. Proposal generation and regression-driven activation arrive later, but their event IDs and provenance are accounted for in the session schema from the start. Feedback never changes MCP permissions, safety policies or the Code Mode broker.
+
+### 13.4 Module and runtime boundaries
+
+- `preferences/`: load/validate/scope/resolve; emits bounded, provenance-tagged `PreferenceSnapshot`. No permission changes or implicit self-updates.
+- `workflow/selector`: pure task→phase-graph proposal with reasons and `focused|standard|controlled` safety/effort posture. No provider API dependency in v1.
+- `workflow/runner`: durable phase transitions, user gates, resumption, handoff emission and stopping conditions. **Does not own** the agent loop or provider clients.
+- `workflow/tickets`: local dependency DAG, readiness checks, per-ticket evidence and stable IDs; external tracker integration optional.
+- `resources/skills`: versioned skills resolver; phase-specific skill references and capability checks, on-demand activation. Does not assume vendor-specific skill commands exist.
+- `session/` and `context/`: separate original transcript/evidence from model-visible view; fresh-session handoff for tickets/review; auto-compact within work unit.
+- `feedback/`: explicit accept/reject/rework and retro candidates, with references to code diff, workflow path, costs and quality outcomes.
+- `agent/`: one general Go loop, instantiated for implementation, fresh review or bounded child coding sessions with different tool permissions and prompt scopes. Review and code-inspection children are read-only; only one writer may hold a workspace lease.
+- `tools/broker/`: always enforces hard tool policy, independently of model, workflow selector, reviewer or Code Mode script.
+- `provider/`: explicit account/model route per session. Workflow selection is not allowed to bypass credential, quota or capability policies; reviewer may request a separate configured route only through normal Provider Management.
+- `trace/`: records phase changes, parent/child session IDs, tool delegation scopes, selected skill versions, task/ticket context refs, compaction events, verification, review findings and approval source.
+
+### 13.5 Testable product requirements
+
+1. A style preference applies only when its repo/language/task scope matches.
+2. A task override changes soft guidance without mutating global config or bypassing hard policy.
+3. `thras prefs explain` identifies provenance and conflicts; `thras workflow explain` reports deterministic reasons.
+4. A high-risk file discovered during work escalates the workflow before further sensitive changes.
+5. Auto-compaction keeps active preferences and decisions, while dropping stale feedback chatter from model context.
+6. Direct tools and nested Code Mode tools obey exactly the same permission floor across every profile.
+7. Feedback capture is durable; unapproved candidate preferences are never loaded into model instructions.
+8. The benchmark compares fixed `standard` to adaptive selection, measuring accepted tasks, user rework, cost, elapsed time and policy violations.
+9. A trivial edit can complete without grill/spec/tickets; the workflow explains why phases were skipped.
+10. A multi-session feature is divided into vertical slices with explicit blockers; no ticket starts before dependencies are resolved.
+11. A fresh ticket/reviewer context has only required pointers and evidence, not previous agent reasoning transcripts.
+12. Compaction within a ticket preserves ticket IDs and test state, and never replaces a durable handoff.
+13. Spec and standards review report distinct findings; an unsupported model opinion never masquerades as a passing test.
+14. User can override soft phase selection but not hard security approval.
+15. An upstream skill can be installed/updated without editing Go workflow code; skill version is pinned per session.
+16. No behavior depends on an unverified universal 100k/140k token threshold.
+17. A child coding agent starts with an independent context/session and can never inherit broader rights than its parent.
+18. Concurrent read-only child sessions do not mutate the workspace, Git metadata or provider credentials.
+19. A delegated writer must acquire the workspace's exclusive write lease and is not allowed to spawn additional writers at the initial delegation depth.
+20. A future task-writer in a separate worktree can reuse the current session/handoff/broker interfaces without requiring changes to the core turn loop.
+21. Fresh review summaries are supported by pinned source diffs/tests rather than assertions from the implementing agent.
+## 14. macOS-first code intelligence, workspace, Git review and coding delegation (platform, workspace, Git and delegation decisions)
+
+### 14.1 macOS + Node.js/TypeScript project intelligence
+
+- Build/test macOS first. Thrasymedes itself remains a Go executable; Node.js may be used as a **project toolchain**, not as a required agent runtime.
+- Discover `package.json`, lockfiles (`pnpm-lock.yaml`, `package-lock.json`, `yarn.lock`, `bun.lock`/`bun.lockb`), `tsconfig.json`, workspace packages, script names, test and lint/typecheck commands; do not implicitly install dependencies or run package lifecycle scripts.
+- Implement a Go LSP client starting with `typescript-language-server` and the repository's TypeScript version when available; expose definition, references, hover, document/workspace symbols and diagnostics. The language server owns semantic symbol indexing initially. Do **not** build a separate persistent graph/vector index before measuring missed retrieval and performance on actual repos.
+- Optional `docs.fetch` is bounded, access-controlled and intended only for implementation-related documentation/issues. No general-purpose internet research or browser-agent mission scope.
+- Sandbox capabilities must be probed on each supported macOS configuration; explain which restrictions are enforced. A local project running `npm`, `pnpm` or `bun` scripts requires policy enforcement at the process boundary.
+
+### 14.2 Workspace selection ([ADR-0004](../../adr/0004-use-hybrid-workspaces.md))
+
+| Signal | Preferred workspace | Note |
+|---|---|---|
+| Small/clear change in one session | `direct` | Capture complete baseline of affected files and Git index/staged state |
+| Repository contains pre-existing user modifications | `direct` with conflict checks | Never assume `git diff HEAD` is agent-only |
+| Multi-ticket feature, broad migration or controlled-risk change | `worktree` | Separate task branch; explicit dependency/environment setup |
+| Target-C simultaneous writing tasks | one `worktree` per writer | Distinct branches and isolated file trees; not an OS sandbox |
+| CLI explicit override | requested mode if policy permits | Never switch after edits without a reviewed migration/checkpoint |
+
+Each mutation group has a snapshot of preimages, postimage hashes, file modes, changed paths and event/trace references. An atomic write protects one file, **not a whole multi-file sequence**. On failure, restore only when the postimage still matches; user-intervened files are preserved and conflicts reported. Git metadata/index modifications are never a generic shell privilege. Test/build processes may create untracked artifacts; do not delete unknown files or user changes as part of rollback.
+
+### 14.3 Review-gated Git operations ([ADR-0005](../../adr/0005-gate-git-actions-on-reviewed-proposals.md))
+
+Git actions are separate authorities:
+
+| Action | Default policy |
+|---|---|
+| `status`, `diff`, `log`, read-only inspection | Allowed |
+| Managed checkpoint and task worktree creation | Allowed under workspace rules |
+| Review code changes | Required CLI workflow for commit proposal |
+| `commit` | **Explicit approval** bound to precise commit proposal |
+| `push` | **Separate explicit approval**; no implicit push after commit |
+| Create PR (`gh pr create` or configured provider integration) | **Separate explicit approval**; remote side effect |
+| Destructive reset, forced push, editing Git internals outside broker | Deny by default |
+
+**Commit proposal** holds `task_id`, `workspace_id`, `base_commit`, `branch`, `agent_patch_hash`, `proposed_tree_hash`, `commit_message`, `verification_receipt_id` and expiry. On approval, revalidate content/tree/index state. Changed content invalidates approval. A direct dirty tree requires staging *exactly approved changes* (e.g., controlled temporary index) rather than `git add .` or blindly committing whole paths; if attribution is ambiguous, stop and request manual resolution. A tool script or child agent cannot bypass this policy by invoking `git` indirectly through shell.
+
+CLI: `thras diff`, `thras review`, `thras git propose`, `thras git approve <proposal>`, `thras git push`, `thras git pr create`. Approval states persist across process exit. Noninteractive mode returns `WAITING_APPROVAL` and a documented exit code; no unbounded hang and no auto-approval on timeout.
+
+### 14.4 Lightweight coding subagents — Core B ([ADR-0006](../../adr/0006-stage-coding-delegation.md))
+
+**Purpose:** scoped software-engineering work only: find references/implementations, isolate likely bug causes, evaluate a migration's call sites, independently review a pinned patch, or perform a bounded coding ticket. Not general research, market analysis, autonomous browsing or a general-purpose agent platform.
+
+**Mechanism:** a parent `AgentRun` invokes `delegation.Spawn(spec)`. The module starts the **same Go agent loop**, in a fresh child session using selected repository context and artifacts rather than the parent's full transcript. Children share model adapter contracts and broker, but not mutable context. Each child has an explicit budget, deadline, cancellation scope, allowed tools, workspace scope, and result/trace references. Parent receives a bounded structured summary with evidence links, never the child's complete raw tool history by default.
+
+**B concurrency invariant:** up to a configured number of read-only children may run simultaneously (initial proposed default: 2). Exactly **one writer lease per workspace** exists; writing delegation runs serially against that workspace. Child capabilities are the intersection of parent scope, task policy and child restrictions. Maximum delegation depth = 1 by default; no autonomous nested spawning. A read-only child may use code navigation/diagnostics but cannot edit files, run mutation-capable shell commands, modify Git metadata, create commits or leak credentials. Tests marked read-only must run in an environment where their filesystem writes cannot reach the shared workspace; otherwise they need a writer lease/isolation.
+
+**Independent review:** start a fresh *read-only* reviewer session with pinned patch, spec, relevant instructions and verification results, deliberately omitting implementer reasoning. Keep `spec compliance` and `standards/code quality` findings distinct. Reviewer opinions never replace deterministic tests or human acceptance.
+
+**Background execution is a separate concern:** durable handles for long-running builds/tests or a bounded coding task may be added without requiring parallel writing agents. A detached process must have resource limits, cancellation, logs, reattachment and clean shutdown behavior. Never assume a bare child process survives terminal closure safely; a managed local supervisor is a separate implementation commitment.
+
+**Subagent lifecycle:**
+
+```mermaid
+stateDiagram-v2
+    [*] --> Requested
+    Requested --> Validating
+    Validating --> Rejected: out of scope / unsupported
+    Validating --> Queued: within scope and budget
+    Queued --> RunningReadOnly: read lease / bounded parallel
+    Queued --> WaitingWriterLease: writing child
+    WaitingWriterLease --> RunningWriter: exclusive workspace lease
+    RunningReadOnly --> Collecting
+    RunningWriter --> Collecting
+    RunningReadOnly --> Cancelled: parent cancellation
+    RunningWriter --> Cancelled: parent cancellation
+    Collecting --> Completed: result + evidence persisted
+    Collecting --> Failed: error / incomplete work
+    Queued --> Cancelled: parent cancellation
+    Completed --> [*]
+    Failed --> [*]
+    Rejected --> [*]
+    Cancelled --> [*]
+```
+
+**MVP-for-B acceptance:** two read-only children can concurrently inspect a TypeScript codebase without modifying it; a writer waits for the exclusive lease; a denied child tool request stays denied through Code Mode; cancellation propagates; child sessions and traces can be inspected after a crash; fresh reviewer has no implementer's full transcript; total provider usage/cost is attributed to parent and child IDs.
+
+### 14.5 Target C — Full parallel coding agents with isolated worktrees
+
+Target C is an **explicit final capability**, not a prerequisite for the minimal Go loop and not an excuse to implement a distributed workflow system now. The architectural migration path:
+
+1. **Keep** the B `DelegationSpec`, child sessions, tool broker, permissions, context handoffs, event IDs and result contract.
+2. **Replace** single shared write workspace with `WorkspaceLease` per task worktree; different writers may hold leases to different worktrees concurrently.
+3. **Add** a bounded ticket dependency scheduler (`ready`, `blocked`, `running`, `verified`, `integration-pending`, `integrated`, `conflicted`, `failed`) with per-ticket provider budgets.
+4. **Add** patch/commit integration queue: review each pinned change, verify dependencies, detect merge conflicts, rerun affected tests and require user approval for Git commit/push/PR as [ADR-0005](../../adr/0005-gate-git-actions-on-reviewed-proposals.md) specifies.
+5. **Add** cancellation, deduplication and recovery semantics for task agents; no duplicate side effects on resume, and no merging from stale or unverified snapshots.
+6. **Benchmark** against sequential B on real Node.js/TypeScript repositories. Do not ship concurrent writers if conflict/review overhead outweighs observed speed gains.
+
+**No hidden shared-writer concurrency:** two coding agents may work simultaneously **only in distinct isolated worktrees** in C. Separate worktrees protect working trees but not provider credentials or host OS; process sandbox and network policy remain required. Review/QA and integration remain part of the coding agent product rather than becoming a general-purpose task orchestration service.
+
+### 14.6 Human gates, preferences and long-term memory
+
+- A human gate is persisted as `PENDING_APPROVAL`, `APPROVED`, `REJECTED`, `EXPIRED`, or `PAUSED`, with action digest, deadline and resumability. Noninteractive clients never keep a process waiting forever; resuming must revalidate action and workspace fingerprints.
+- Compile user/project/task preferences into a scoped snapshot; check each against hard security/tool policy and mark `ACTIVE`, `INAPPLICABLE`, `CONFLICTING` or `UNSATISFIABLE`. `thras prefs explain` shows why a rule was omitted. A preference to run tests longer than a policy cap is reported as infeasible or addressed by an approved alternative; it never silently overrides a timeout.
+- Persistent **project memory** is separate from agent session transcripts and preferences: scoped facts, decisions and resolved codebase patterns with provenance, timestamp and invalidation/review state. Retrieval starts with lexical/BM25-style indexing or another small deterministic mechanism; avoid a vector database until measured need. A remembered project fact is evidence/context, **not a hard instruction**. Allow inspect, update and forget, plus invalidation when the referenced code/ADR changes.
+## 15. Configuration
+
+```yaml
+schema: thras.config/v1
+model:
+  default_route: primary
+providers:
+  anthropic-main:
+    kind: anthropic-messages
+    base_url: https://api.anthropic.com
+  openai-main:
+    kind: openai-responses
+    base_url: https://api.openai.com/v1
+  local-compat:
+    kind: openai-chat-completions
+    base_url: http://127.0.0.1:8000/v1
+accounts:
+  personal-anthropic:
+    endpoint: anthropic-main
+    credential: env:ANTHROPIC_API_KEY
+  work-openai:
+    endpoint: openai-main
+    credential: env:OPENAI_WORK_KEY
+  lab-proxy:
+    endpoint: local-compat
+    credential: env:LOCAL_GATEWAY_KEY
+routes:
+  primary: {account: personal-anthropic, model: "<supported-model-id>"}
+  review: {account: work-openai, model: "<supported-model-id>"}
+workflow:
+  strategy: adaptive-phases
+  default_posture: standard
+  auto_phase_selection: true
+  allow_manual_phase_override: true
+  per_ticket_fresh_session: true
+  fresh_readonly_review: true
+  ticket_tracker: local-markdown
+  default_review_axes: [spec-compliance, standards-compliance]
+  skills:
+    grill: grill-with-docs
+    implement: implement
+    review: code-review
+  budgets:
+    max_review_turns: 8
+    max_rework_loops: 2
+workspace:
+  default: direct
+  auto_worktree_for: [multi-ticket, controlled, parallel-writing]
+  checkpoints: true
+  conflict_aware_restore: true
+git:
+  commit: require-explicit-approval
+  push: require-separate-approval
+  create_pr: require-separate-approval
+review:
+  cli_diff_review: true
+  bind_approvals_to_snapshot: true
+delegation:
+  enabled: true
+  initial_depth_limit: 1
+  max_readonly_children: 2
+  single_writer_per_workspace: true
+  child_context: fresh
+  parallel_writing: false     # target C, not core B
+platform:
+  primary_os: darwin
+  primary_languages: [typescript, javascript]
+code_intelligence:
+  primary: typescript-language-server
+  use_project_typescript: true
+memory:
+  persistence: local
+  require_provenance: true
+```
+
+Names are examples, not final API contracts. Model IDs are placeholders; credentials are referenced rather than stored. Multiple custom endpoints are ordinary `providers:` entries of compatible API protocol kinds. A missing or unsupported capability is an error/explicit unknown, not grounds to fabricate behavior. Installing an external skill requires explicit consent, source provenance and package/skill version pinning.
+## 20. Engineering workflow source notes: two Matt Pocock videos and implementation references
+
+**Video A:** AI Engineer, *Full Walkthrough: Workflow for AI Coding*, April 24, 2026, approximately 96 minutes. URL: https://www.youtube.com/watch?v=-QFHIoCo-Ko
+
+The talk walks through research/prototyping, interrogation/alignment ("grilling"), PRD as destination, ticket decomposition into tracer-bullet vertical slices with dependencies, implementation with agent/TDD, human-in-the-loop review, deployment/monitoring and codebase design for agent effectiveness. Timelines and descriptions were cross-checked against AI Engineer's published video description and transcript-derived analyses. Claims about an exact 100k/140k "smart zone" are treated as observations/hypotheses, not hard runtime constants.
+
+**Video B:** Matt Pocock, *mattpocock/skills: A complete AI Coding workflow, end-to-end*, July 16, 2026, approximately 17 minutes. URL: https://www.youtube.com/watch?v=M6mYodf0dJM
+
+The walkthrough demonstrates installation/setup and the skill chain `grill-with-docs → to-spec → to-tickets → implement → code-review`; simpler tasks can skip spec/tickets, while per-ticket fresh contexts and separate review help longer tasks. This summary was cross-checked against timestamped third-party notes and the official skills repository. **Caution:** YouTube player did not expose full transcripts in this research environment; timestamped secondary analysis and actual source files, not direct playback, supported the design decisions.
+
+**Primary repository (checked 2026-11-19):** https://github.com/mattpocock/skills
+
+Directly consulted:
+
+- `skills/engineering/grill-with-docs/SKILL.md` — interview + domain docs orchestration.
+- `skills/engineering/to-spec/SKILL.md` — spec as outcome, testing seams, scope decisions.
+- `skills/engineering/to-tickets/SKILL.md` — verifiable vertical slices, dependency edges, expand–contract exception.
+- `skills/engineering/implement/SKILL.md` — TDD, focused checks, review.
+- `skills/engineering/implement-spec/SKILL.md` — task-graph frontier, fresh agents/worktrees, integration branch; *later enhancement only for Thrasymedes*.
+- `skills/engineering/code-review/SKILL.md` — standards vs spec axes and fresh reviewers.
+- `skills/engineering/tdd/SKILL.md` — red–green, behavioral test seam, vertical slicing.
+- `skills/engineering/retro/SKILL.md` — trace-based environmental improvement and reducing implementer context load.
+
+Secondary timestamp source: https://with-agents.dev/summaries/coding-with-agents/mattpocock-skills-complete-ai-coding-workflow/
+
+**Decision rationale:** Adopt **engineering workflow semantics** and the compatible skill format; do not copy the entire evolving skill repository into Go. Keep flexibility to compose user-selected community skills while preserving the developer's approved personalization, authorization boundaries, tracing, provider routing and phase control.

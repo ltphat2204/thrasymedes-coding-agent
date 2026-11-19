@@ -1,0 +1,24 @@
+# Delivery milestones
+
+The [Acceptance Test Specification](../spec/0001-go-coding-harness/ats.md) defines the detailed tests, evaluation protocols, and exit criteria.
+
+Every milestone from M0 through M7 requires deterministic tests, at least one end-to-end coding fixture, captured metrics, and a documented failure review. Passing all eight milestones completes the coding core. M8 validates readiness for a small pilot. M8.5 collects opt-in CLI feedback, which informs when to start the TUI. M10+ covers the post-core parallel-writing target.
+
+## Index
+
+Use `NNNN-short-title.md` with the next unused four-digit number for new files. Keep existing filenames stable. Milestone IDs such as M8.5 and M10+ identify delivery phases in the ATS, independently of file numbering.
+
+| Milestone | Document |
+|---|---|
+| M0 | [Minimal end-to-end Go coding agent and CLI](0001-cli-and-agent-loop.md) |
+| M1 | [Dedicated Provider Management](0002-provider-management.md) |
+| M2 | [Code Mode + macOS safety vertical slice](0003-code-mode.md) |
+| M3 | [Context, compaction and persistence](0004-context-and-persistence.md) |
+| M4 | [macOS/Node coding intelligence and safe workspace](0005-code-intelligence-and-workspace.md) |
+| M5 | [Skills, MCP, hooks, memory and bounded coding documentation](0006-skills-mcp-hooks-and-memory.md) |
+| M6 | [Personalization, adaptive engineering workflow and Git approvals](0007-workflow-and-git-approvals.md) |
+| M7 | [Lightweight coding delegation B](0008-lightweight-delegation.md) |
+| M8 | [Level 1 internal pre-pilot benchmark and core stabilization](0009-internal-benchmark.md) |
+| M8.5 | [Level 2 small developer pilot (CLI; not a third architecture milestone)](0010-developer-pilot.md) |
+| M9 | [Required full-screen TUI](0011-full-screen-tui.md) |
+| M10+ | [Explicit target C: parallel coding agents](0012-parallel-coding-agents.md) |

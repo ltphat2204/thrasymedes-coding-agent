@@ -1,0 +1,50 @@
+# PRD-0001 — Thrasymedes
+
+- **Status**: Draft
+- **Source**: [RFC-0001 v0.9](rfc.md)
+- **Evaluation input**: [Evaluation case catalog](../../../evals/case-catalog.yaml)
+
+## Problem and audience
+
+Developers working on local repositories need help completing coding tasks they can verify and accept. They need to see what the agent changed, protect work already in progress, control consequential actions, and resume long tasks without repeating changes or commands that already took effect.
+
+Thrasymedes targets the author and a small group of opt-in developers working on TypeScript and JavaScript repositories on macOS. It is a local-first coding agent distributed as the `thras` CLI, with model calls routed through the user's configured provider accounts.
+
+## Core user journeys
+
+1. Run a coding task from the terminal, follow streamed progress, and inspect the proposed patch and test evidence.
+2. Resume an interrupted or long-running task with the relevant context and execution history intact.
+3. Work in a dirty repository or an isolated worktree, review agent-only changes, and restore an agent checkpoint when doing so is safe.
+4. Inspect or select a provider and model, understand usage and failures, and approve Git actions individually.
+5. Use repository instructions, skills, and diagnostics. For larger tasks, inspect the chosen workflow and delegate bounded exploration or review.
+
+## Product requirements
+
+| ID | Requirement | Delivery |
+|---|---|---|
+| PR-01 | Run interactive and one-shot coding tasks with streaming, cancellation, machine-readable output, and basic approvals. An agent can inspect and edit files and run project checks. | M0 |
+| PR-02 | Configure multiple provider accounts and custom endpoints independently. Support OpenAI Responses, Anthropic Messages, and OpenAI-compatible endpoints. Surface model capabilities, quota uncertainty, and usage. | M1 |
+| PR-03 | Execute multi-step tool work through Code Mode with the same authorization rules as direct calls. Preserve inspectable traces and bound the output returned to the model. Enforce protections appropriate to the available macOS isolation. | M2 |
+| PR-04 | Manage context on long tasks and resume sessions after interruption or crash without replaying completed side effects. Explain when the context budget prevents further work. | M3 |
+| PR-05 | Support direct edits, isolated worktrees, agent-only diffs, and conflict-aware restore. Provide TypeScript and JavaScript navigation and diagnostics across packages. | M4 |
+| PR-06 | Apply project instructions and skills, support MCP tools and typed hooks, retrieve coding documentation within limits, and let users inspect and revoke project memory. | M5 |
+| PR-07 | Provide scoped, explainable preferences and task workflows. Persist human approval gates and bind Git approval to the exact proposal. Require separate approval for commit, push, and PR actions. | M6 |
+| PR-08 | Delegate bounded coding tasks to child agents with inspectable scopes, traces, and cost. Permit concurrent read-only work and enforce one writer per workspace. | M7 |
+| PR-09 | Deliver a full-screen TUI after CLI and core stabilization. Preserve the same permissions, sessions, and approval semantics as the CLI. | M9 |
+
+## Delivery and success criteria
+
+- **First working CLI (M0)**. Fix one TypeScript or JavaScript bug using a live configured provider, run a project test, and resume the session.
+- **Coding core (M0–M7)**. Deliver PR-01 through PR-08. Each milestone includes deterministic checks, at least one end-to-end coding fixture, captured metrics, and a documented failure review.
+- **Level 1 internal evaluation (M8)**. Run reproducible macOS TypeScript and JavaScript tasks against a comparable baseline. Use independent checks to assess patch and test outcomes, and record interventions, time, and cost. Apply the safety invariants and pilot-entry criteria in [ATS §21.6](ats.md#216-level-1-exit-gate--invite-a-tiny-pilot-not-production).
+- **Level 2 developer pilot (M8.5)**. Observe opt-in developers doing real CLI tasks. Track accepted outcomes, interventions, review and repair time, and feedback on usefulness and trust. Use the retrospective to prioritize changes and decide when to start the TUI.
+- **TUI (M9)**. Verify parity with CLI permissions, approvals, and session handling. Use the same Level 2 protocol for TUI usability.
+
+## Scope boundaries
+
+- Initial platform and evaluation scope covers macOS and TypeScript/JavaScript coding tasks. General-purpose autonomous research and production rollout gates are outside this PRD.
+- Parallel writing agents on isolated worktrees remain a post-core target (M10+). The initial coding core includes lightweight delegation under PR-08.
+- The evaluation catalog proposes cases. Benchmark outcomes depend on executable fixtures, pinned starting states, and independent grading.
+
+- Advanced autonomous preference learning, remote execution, collaboration, heavyweight workflow contracts and additional indexing infrastructure are deferred.
+- Use portable skills and standard MCP integration. Broad browser automation and proprietary skill formats are outside initial scope.

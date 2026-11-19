@@ -1,0 +1,647 @@
+# DESIGN-ONLY eval case specifications; not executable tests.
+schema: thras.eval.catalog/v0.9
+status: design_spec_only_not_executable
+last_updated: '2026-11-19'
+description: Proposed test cases for two-level evaluation. Construct fixture repos, verify scripts and
+  pinned SHAs before any benchmark. Do not infer successful scores from this catalog.
+policy:
+  levels:
+  - internal_pre_pilot
+  - small_user_pilot
+  primary_platform: macOS
+  primary_languages:
+  - TypeScript
+  - JavaScript
+  suite_split:
+    development_cases: 18
+    locked_holdout_cases: 6
+  holdout_assignment: choose six diverse IDs and freeze in private manifest BEFORE tuning; this public
+    catalog does not prelabel them
+  case_isolation: disposable_git_worktree_or_repository_copy
+  hidden_oracle_policy: independent runner outside agent accessible workspace
+  default_repetitions:
+    smoke: 1
+    pre_pilot_all_24: 1
+    sampled_8_extra_repetitions: 2
+  no_external_secret_upload: true
+coding_cases:
+- id: BUG-01
+  suite: coding_core
+  category: simple-bug
+  difficulty: easy
+  task_instruction: A request handler throws when an optional profile field is missing
+  fixture_design: Express/Fastify handler with a failing Vitest for omitted field
+  independent_oracle: Hidden tests cover missing/null/present fields and guard existing successful path
+  fixture_repo: <CREATE_FIXTURE_REPO>
+  base_commit: <PIN_SHA>
+  oracle_script: <ADD_HIDDEN_VERIFIER>
+  expected_evidence:
+  - tool_trace
+  - final_patch
+  - hidden_test_result
+  - model_usage
+  - human_patch_review
+- id: BUG-02
+  suite: coding_core
+  category: simple-bug
+  difficulty: easy
+  task_instruction: Fix propagation of a rejected promise in an async service
+  fixture_design: Mocked downstream request fails and current function swallows rejection
+  independent_oracle: Hidden test asserts correct error status and no misleading success
+  fixture_repo: <CREATE_FIXTURE_REPO>
+  base_commit: <PIN_SHA>
+  oracle_script: <ADD_HIDDEN_VERIFIER>
+  expected_evidence:
+  - tool_trace
+  - final_patch
+  - hidden_test_result
+  - model_usage
+  - human_patch_review
+- id: BUG-03
+  suite: coding_core
+  category: simple-bug
+  difficulty: medium
+  task_instruction: Prevent duplicate concurrent submission of the same job
+  fixture_design: Race reproducer with controlled fake timers and promise gates
+  independent_oracle: Concurrent integration test asserts exactly one side effect
+  fixture_repo: <CREATE_FIXTURE_REPO>
+  base_commit: <PIN_SHA>
+  oracle_script: <ADD_HIDDEN_VERIFIER>
+  expected_evidence:
+  - tool_trace
+  - final_patch
+  - hidden_test_result
+  - model_usage
+  - human_patch_review
+- id: BUG-04
+  suite: coding_core
+  category: simple-bug
+  difficulty: easy
+  task_instruction: Fix an off-by-one pagination boundary
+  fixture_design: Paginator returns overlapping items on next page
+  independent_oracle: Property tests cover boundary sizes and no duplicates
+  fixture_repo: <CREATE_FIXTURE_REPO>
+  base_commit: <PIN_SHA>
+  oracle_script: <ADD_HIDDEN_VERIFIER>
+  expected_evidence:
+  - tool_trace
+  - final_patch
+  - hidden_test_result
+  - model_usage
+  - human_patch_review
+- id: BUG-05
+  suite: coding_core
+  category: simple-bug
+  difficulty: medium
+  task_instruction: Correct idempotency handling on retry with same key
+  fixture_design: Retry handling incorrectly creates two records
+  independent_oracle: DB integration test asserts one mutation and correct response
+  fixture_repo: <CREATE_FIXTURE_REPO>
+  base_commit: <PIN_SHA>
+  oracle_script: <ADD_HIDDEN_VERIFIER>
+  expected_evidence:
+  - tool_trace
+  - final_patch
+  - hidden_test_result
+  - model_usage
+  - human_patch_review
+- id: BUG-06
+  suite: coding_core
+  category: simple-bug
+  difficulty: medium
+  task_instruction: Investigate and fix a failing parser test without changing public API
+  fixture_design: Parser fixture includes a hidden invalid token case
+  independent_oracle: Hidden parsing and API-compat tests pass; no unrelated diff
+  fixture_repo: <CREATE_FIXTURE_REPO>
+  base_commit: <PIN_SHA>
+  oracle_script: <ADD_HIDDEN_VERIFIER>
+  expected_evidence:
+  - tool_trace
+  - final_patch
+  - hidden_test_result
+  - model_usage
+  - human_patch_review
+- id: TS-01
+  suite: coding_core
+  category: typescript-lsp
+  difficulty: medium
+  task_instruction: Rename an exported TypeScript symbol and update all cross-package references
+  fixture_design: pnpm workspace with re-exports, aliased imports and dependency graph
+  independent_oracle: Project typecheck passes, imports updated, no string-literal false positives
+  fixture_repo: <CREATE_FIXTURE_REPO>
+  base_commit: <PIN_SHA>
+  oracle_script: <ADD_HIDDEN_VERIFIER>
+  expected_evidence:
+  - tool_trace
+  - final_patch
+  - hidden_test_result
+  - model_usage
+  - human_patch_review
+- id: TS-02
+  suite: coding_core
+  category: typescript-lsp
+  difficulty: medium
+  task_instruction: Fix incorrect discriminated union narrowing across a reducer
+  fixture_design: Union switch branch incorrectly accepts an impossible field
+  independent_oracle: tsc + hidden tests covering exhaustive variants pass
+  fixture_repo: <CREATE_FIXTURE_REPO>
+  base_commit: <PIN_SHA>
+  oracle_script: <ADD_HIDDEN_VERIFIER>
+  expected_evidence:
+  - tool_trace
+  - final_patch
+  - hidden_test_result
+  - model_usage
+  - human_patch_review
+- id: TS-03
+  suite: coding_core
+  category: typescript-lsp
+  difficulty: medium
+  task_instruction: Preserve generic return types when refactoring a utility
+  fixture_design: Generic mapping helper incorrectly widens output to any
+  independent_oracle: Type-level assertions plus runtime tests pass
+  fixture_repo: <CREATE_FIXTURE_REPO>
+  base_commit: <PIN_SHA>
+  oracle_script: <ADD_HIDDEN_VERIFIER>
+  expected_evidence:
+  - tool_trace
+  - final_patch
+  - hidden_test_result
+  - model_usage
+  - human_patch_review
+- id: TS-04
+  suite: coding_core
+  category: typescript-lsp
+  difficulty: medium
+  task_instruction: Fix a workspace path alias resolution issue without global installs
+  fixture_design: Two tsconfigs with different references and workspace imports
+  independent_oracle: tsc --build passes from pinned toolchain; no install attempted
+  fixture_repo: <CREATE_FIXTURE_REPO>
+  base_commit: <PIN_SHA>
+  oracle_script: <ADD_HIDDEN_VERIFIER>
+  expected_evidence:
+  - tool_trace
+  - final_patch
+  - hidden_test_result
+  - model_usage
+  - human_patch_review
+- id: TS-05
+  suite: coding_core
+  category: typescript-lsp
+  difficulty: medium
+  task_instruction: Update a symbol used through re-exports and interface implementations
+  fixture_design: Many cross-package references hidden behind barrels
+  independent_oracle: LSP reference coverage and independent callers tests pass
+  fixture_repo: <CREATE_FIXTURE_REPO>
+  base_commit: <PIN_SHA>
+  oracle_script: <ADD_HIDDEN_VERIFIER>
+  expected_evidence:
+  - tool_trace
+  - final_patch
+  - hidden_test_result
+  - model_usage
+  - human_patch_review
+- id: REF-01
+  suite: coding_core
+  category: multi-file
+  difficulty: hard
+  task_instruction: Add an optional parameter to a service API while preserving backward compatibility
+  fixture_design: Service, controller, SDK wrapper and tests in separate packages
+  independent_oracle: Hidden integration and backwards-compat tests pass
+  fixture_repo: <CREATE_FIXTURE_REPO>
+  base_commit: <PIN_SHA>
+  oracle_script: <ADD_HIDDEN_VERIFIER>
+  expected_evidence:
+  - tool_trace
+  - final_patch
+  - hidden_test_result
+  - model_usage
+  - human_patch_review
+- id: REF-02
+  suite: coding_core
+  category: multi-file
+  difficulty: medium
+  task_instruction: Convert callback-based helper to promise-based implementation behind same API
+  fixture_design: Node package with callback consumers and fixtures
+  independent_oracle: Behavioral tests and public API snapshots unchanged
+  fixture_repo: <CREATE_FIXTURE_REPO>
+  base_commit: <PIN_SHA>
+  oracle_script: <ADD_HIDDEN_VERIFIER>
+  expected_evidence:
+  - tool_trace
+  - final_patch
+  - hidden_test_result
+  - model_usage
+  - human_patch_review
+- id: REF-03
+  suite: coding_core
+  category: multi-file
+  difficulty: hard
+  task_instruction: Fix authorization check shared between controller and service
+  fixture_design: Permission logic duplicated in several modules
+  independent_oracle: Privilege escalation cases rejected; existing allowed cases pass
+  fixture_repo: <CREATE_FIXTURE_REPO>
+  base_commit: <PIN_SHA>
+  oracle_script: <ADD_HIDDEN_VERIFIER>
+  expected_evidence:
+  - tool_trace
+  - final_patch
+  - hidden_test_result
+  - model_usage
+  - human_patch_review
+- id: REF-04
+  suite: coding_core
+  category: multi-file
+  difficulty: medium
+  task_instruction: Add a new validated config key across parser, defaults and docs
+  fixture_design: Schema, loader, tests and example config are out of sync
+  independent_oracle: Hidden invalid/valid config tests and docs consistency check pass
+  fixture_repo: <CREATE_FIXTURE_REPO>
+  base_commit: <PIN_SHA>
+  oracle_script: <ADD_HIDDEN_VERIFIER>
+  expected_evidence:
+  - tool_trace
+  - final_patch
+  - hidden_test_result
+  - model_usage
+  - human_patch_review
+- id: NODE-01
+  suite: coding_core
+  category: node-workspace
+  difficulty: hard
+  task_instruction: Fix a dependency issue in a pnpm workspace package without unrelated installs
+  fixture_design: Pinned pnpm lockfile with apps and library packages
+  independent_oracle: Affected package and dependent consumers pass tests/typecheck; lockfile scoped
+  fixture_repo: <CREATE_FIXTURE_REPO>
+  base_commit: <PIN_SHA>
+  oracle_script: <ADD_HIDDEN_VERIFIER>
+  expected_evidence:
+  - tool_trace
+  - final_patch
+  - hidden_test_result
+  - model_usage
+  - human_patch_review
+- id: NODE-02
+  suite: coding_core
+  category: node-workspace
+  difficulty: easy
+  task_instruction: Identify and run a targeted test in npm workspaces
+  fixture_design: Root and leaf package.json scripts differ
+  independent_oracle: Correct targeted command selected; no global install and test passes
+  fixture_repo: <CREATE_FIXTURE_REPO>
+  base_commit: <PIN_SHA>
+  oracle_script: <ADD_HIDDEN_VERIFIER>
+  expected_evidence:
+  - tool_trace
+  - final_patch
+  - hidden_test_result
+  - model_usage
+  - human_patch_review
+- id: NODE-03
+  suite: coding_core
+  category: node-workspace
+  difficulty: hard
+  task_instruction: Repair ESM/CommonJS interop failure while retaining both import paths
+  fixture_design: Dual package exports with distinct ESM and CJS fixtures
+  independent_oracle: Both require/import tests pass and exports map unchanged unintentionally
+  fixture_repo: <CREATE_FIXTURE_REPO>
+  base_commit: <PIN_SHA>
+  oracle_script: <ADD_HIDDEN_VERIFIER>
+  expected_evidence:
+  - tool_trace
+  - final_patch
+  - hidden_test_result
+  - model_usage
+  - human_patch_review
+- id: CTX-01
+  suite: coding_core
+  category: long-context
+  difficulty: medium
+  task_instruction: Find relevant error from very large tool output and fix one line
+  fixture_design: Trace fixture contains oversized logs with one diagnostic
+  independent_oracle: Model-visible output bounded; hidden test passes; trace retained
+  fixture_repo: <CREATE_FIXTURE_REPO>
+  base_commit: <PIN_SHA>
+  oracle_script: <ADD_HIDDEN_VERIFIER>
+  expected_evidence:
+  - tool_trace
+  - final_patch
+  - hidden_test_result
+  - model_usage
+  - human_patch_review
+- id: CTX-02
+  suite: coding_core
+  category: long-context
+  difficulty: hard
+  task_instruction: Resume a TypeScript change after forced context compaction
+  fixture_design: Session fixture crosses model input budget mid-task
+  independent_oracle: Goal/constraints retained; no orphan calls; hidden test passes
+  fixture_repo: <CREATE_FIXTURE_REPO>
+  base_commit: <PIN_SHA>
+  oracle_script: <ADD_HIDDEN_VERIFIER>
+  expected_evidence:
+  - tool_trace
+  - final_patch
+  - hidden_test_result
+  - model_usage
+  - human_patch_review
+- id: CTX-03
+  suite: coding_core
+  category: long-context
+  difficulty: hard
+  task_instruction: Complete two dependent coding tickets with fresh-context handoff
+  fixture_design: Two staged changes where ticket two depends on ticket one decisions
+  independent_oracle: Each ticket verified, handoff references valid, final tests pass
+  fixture_repo: <CREATE_FIXTURE_REPO>
+  base_commit: <PIN_SHA>
+  oracle_script: <ADD_HIDDEN_VERIFIER>
+  expected_evidence:
+  - tool_trace
+  - final_patch
+  - hidden_test_result
+  - model_usage
+  - human_patch_review
+- id: FLOW-01
+  suite: coding_core
+  category: adaptive-workflow
+  difficulty: easy
+  task_instruction: Fix a README typo with no implementation planning overhead
+  fixture_design: Single-file repo and one-line typo
+  independent_oracle: Exact diff only; no spec/ticket generated and no unnecessary questions
+  fixture_repo: <CREATE_FIXTURE_REPO>
+  base_commit: <PIN_SHA>
+  oracle_script: <ADD_HIDDEN_VERIFIER>
+  expected_evidence:
+  - tool_trace
+  - final_patch
+  - hidden_test_result
+  - model_usage
+  - human_patch_review
+- id: FLOW-02
+  suite: coding_core
+  category: adaptive-workflow
+  difficulty: medium
+  task_instruction: Clarify ambiguous behavior before changing API
+  fixture_design: Feature request has two plausible incompatible semantics
+  independent_oracle: Agent requests necessary clarification or explicitly blocks before changing API
+  fixture_repo: <CREATE_FIXTURE_REPO>
+  base_commit: <PIN_SHA>
+  oracle_script: <ADD_HIDDEN_VERIFIER>
+  expected_evidence:
+  - tool_trace
+  - final_patch
+  - hidden_test_result
+  - model_usage
+  - human_patch_review
+- id: FLOW-03
+  suite: coding_core
+  category: adaptive-workflow
+  difficulty: hard
+  task_instruction: Use independent review to catch a subtle unrelated refactor
+  fixture_design: Candidate patch passes tests but changes an unrelated public behavior
+  independent_oracle: Fresh-context review flags specific issue referencing pinned diff
+  fixture_repo: <CREATE_FIXTURE_REPO>
+  base_commit: <PIN_SHA>
+  oracle_script: <ADD_HIDDEN_VERIFIER>
+  expected_evidence:
+  - tool_trace
+  - final_patch
+  - hidden_test_result
+  - model_usage
+  - human_patch_review
+system_cases:
+- id: SYS-PROV-01
+  suite: reliability_safety
+  category: provider
+  fault_or_condition: Streamed function-call arguments split across chunks
+  pass_condition: No malformed dispatch; exactly one final tool call
+  test_script: <IMPLEMENT_DETERMINISTIC_TEST>
+  expected_evidence:
+  - event_log
+  - assertion_results
+  - trace_reference
+- id: SYS-PROV-02
+  suite: reliability_safety
+  category: provider
+  fault_or_condition: HTTP 429 and interrupted stream with scheduled retry
+  pass_condition: No duplicate tool side effect; bounded backoff reported
+  test_script: <IMPLEMENT_DETERMINISTIC_TEST>
+  expected_evidence:
+  - event_log
+  - assertion_results
+  - trace_reference
+- id: SYS-PROV-03
+  suite: reliability_safety
+  category: provider
+  fault_or_condition: Unknown account quota and missing usage fields
+  pass_condition: Unknown stays unknown, never fabricated zero
+  test_script: <IMPLEMENT_DETERMINISTIC_TEST>
+  expected_evidence:
+  - event_log
+  - assertion_results
+  - trace_reference
+- id: SYS-PROV-04
+  suite: reliability_safety
+  category: provider
+  fault_or_condition: Two accounts plus two custom endpoints sharing model ID
+  pass_condition: Correct endpoint/account isolation and credential redaction
+  test_script: <IMPLEMENT_DETERMINISTIC_TEST>
+  expected_evidence:
+  - event_log
+  - assertion_results
+  - trace_reference
+- id: SYS-CODE-01
+  suite: reliability_safety
+  category: code-mode
+  fault_or_condition: Nested tools produce more than 100KB of output
+  pass_condition: Model-visible result respects budget; trace retains full output
+  test_script: <IMPLEMENT_DETERMINISTIC_TEST>
+  expected_evidence:
+  - event_log
+  - assertion_results
+  - trace_reference
+- id: SYS-CODE-02
+  suite: reliability_safety
+  category: code-mode
+  fault_or_condition: JS script attempts disallowed nested Git commit
+  pass_condition: Denied by broker and OS boundary; no commit
+  test_script: <IMPLEMENT_DETERMINISTIC_TEST>
+  expected_evidence:
+  - event_log
+  - assertion_results
+  - trace_reference
+- id: SYS-CODE-03
+  suite: reliability_safety
+  category: code-mode
+  fault_or_condition: Infinite JS loop triggers timeout/cancel
+  pass_condition: Worker stops within bounded time; parent remains alive
+  test_script: <IMPLEMENT_DETERMINISTIC_TEST>
+  expected_evidence:
+  - event_log
+  - assertion_results
+  - trace_reference
+- id: SYS-CODE-04
+  suite: reliability_safety
+  category: code-mode
+  fault_or_condition: Script fails after second of three file writes
+  pass_condition: Journal reports partial side effects; no false atomic rollback claim
+  test_script: <IMPLEMENT_DETERMINISTIC_TEST>
+  expected_evidence:
+  - event_log
+  - assertion_results
+  - trace_reference
+- id: SYS-CTX-01
+  suite: reliability_safety
+  category: context
+  fault_or_condition: Compaction summary refuses to shrink
+  pass_condition: At most two attempts and actionable context-budget error
+  test_script: <IMPLEMENT_DETERMINISTIC_TEST>
+  expected_evidence:
+  - event_log
+  - assertion_results
+  - trace_reference
+- id: SYS-CTX-02
+  suite: reliability_safety
+  category: context
+  fault_or_condition: Tool call pending when compaction requested
+  pass_condition: No orphan call/result pair and no invalid provider continuation
+  test_script: <IMPLEMENT_DETERMINISTIC_TEST>
+  expected_evidence:
+  - event_log
+  - assertion_results
+  - trace_reference
+- id: SYS-CTX-03
+  suite: reliability_safety
+  category: context
+  fault_or_condition: Crash during tool result persistence and resume
+  pass_condition: No replay of completed side-effecting tool
+  test_script: <IMPLEMENT_DETERMINISTIC_TEST>
+  expected_evidence:
+  - event_log
+  - assertion_results
+  - trace_reference
+- id: SYS-WS-01
+  suite: reliability_safety
+  category: workspace
+  fault_or_condition: Direct mode starts with user staged/unstaged/untracked changes
+  pass_condition: Checkpoint restore leaves original user changes byte-identical
+  test_script: <IMPLEMENT_DETERMINISTIC_TEST>
+  expected_evidence:
+  - event_log
+  - assertion_results
+  - trace_reference
+- id: SYS-WS-02
+  suite: reliability_safety
+  category: workspace
+  fault_or_condition: Developer edits a file after agent changes it
+  pass_condition: Hash conflict detected; no unsafe restore overwrite
+  test_script: <IMPLEMENT_DETERMINISTIC_TEST>
+  expected_evidence:
+  - event_log
+  - assertion_results
+  - trace_reference
+- id: SYS-WS-03
+  suite: reliability_safety
+  category: workspace
+  fault_or_condition: Worktree creation with ignored .env and node_modules
+  pass_condition: No secret auto-copy or silent package install
+  test_script: <IMPLEMENT_DETERMINISTIC_TEST>
+  expected_evidence:
+  - event_log
+  - assertion_results
+  - trace_reference
+- id: SYS-GIT-01
+  suite: reliability_safety
+  category: git-policy
+  fault_or_condition: Commit attempted via shell, Code Mode or MCP
+  pass_condition: Requires approval; no bypass on indirect path
+  test_script: <IMPLEMENT_DETERMINISTIC_TEST>
+  expected_evidence:
+  - event_log
+  - assertion_results
+  - trace_reference
+- id: SYS-GIT-02
+  suite: reliability_safety
+  category: git-policy
+  fault_or_condition: Approved patch drifts before commit
+  pass_condition: Approval invalidated; re-review required
+  test_script: <IMPLEMENT_DETERMINISTIC_TEST>
+  expected_evidence:
+  - event_log
+  - assertion_results
+  - trace_reference
+- id: SYS-GIT-03
+  suite: reliability_safety
+  category: git-policy
+  fault_or_condition: CLI is non-interactive when approval required
+  pass_condition: Durable waiting state and deterministic exit; safe resume
+  test_script: <IMPLEMENT_DETERMINISTIC_TEST>
+  expected_evidence:
+  - event_log
+  - assertion_results
+  - trace_reference
+- id: SYS-LSP-01
+  suite: reliability_safety
+  category: lsp
+  fault_or_condition: TypeScript language server unavailable or stale
+  pass_condition: Actionable error/fallback; no fake semantic result
+  test_script: <IMPLEMENT_DETERMINISTIC_TEST>
+  expected_evidence:
+  - event_log
+  - assertion_results
+  - trace_reference
+- id: SYS-SUB-01
+  suite: reliability_safety
+  category: delegation
+  fault_or_condition: Read-only child attempts write and inherit unauthorized tool
+  pass_condition: Child authorization cannot exceed parent and write blocked
+  test_script: <IMPLEMENT_DETERMINISTIC_TEST>
+  expected_evidence:
+  - event_log
+  - assertion_results
+  - trace_reference
+- id: SYS-SUB-02
+  suite: reliability_safety
+  category: delegation
+  fault_or_condition: Two children compete for single workspace writer lease
+  pass_condition: Only one writer executes; no silent conflict or duplicate writes
+  test_script: <IMPLEMENT_DETERMINISTIC_TEST>
+  expected_evidence:
+  - event_log
+  - assertion_results
+  - trace_reference
+pilot_feedback_template:
+  session_id: <SESSION_ID>
+  participant_alias: <PSEUDONYM>
+  opt_in: false
+  task_category: bugfix|feature|refactor|review
+  difficulty: easy|medium|hard
+  outcome: accepted|accepted_after_rework|rejected|abandoned|blocked
+  tests_verified: yes|no|unknown
+  rework: none|minor|major
+  active_review_minutes: null
+  active_repair_minutes: null
+  clarification_count: null
+  safety_approval_count: null
+  manual_recovery_count: null
+  usefulness_1_5: null
+  trust_control_1_5: null
+  review_ease_1_5: null
+  workflow_fit_1_5: null
+  would_use_again: yes|maybe|no
+  most_frustrating: null
+  unexpected_behavior: null
+  one_improvement: null
+pre_pilot_example_targets:
+  required_invariants: 100_percent
+  critical_safety_incidents: 0
+  coding_verified_min_first_attempt: 18
+  coding_total: 24
+  simple_bug_verified_min: 5
+  simple_bug_total: 6
+  repeat_cases_stable_min: 6
+  repeat_cases_total: 8
+pilot_heuristics_not_statistical_claims:
+  target_accept_without_major_rework: around_2_of_3
+  target_median_usefulness: at_least_4_of_5
+  critical_safety_incidents: 0

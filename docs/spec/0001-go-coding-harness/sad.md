@@ -1,0 +1,171 @@
+# SAD-0001 - Thrasymedes software architecture description
+
+This document describes the system structure, component boundaries, and shared interfaces that support the [SRS](srs.md). The [FSD](fsd.md) describes functional behavior, and the [ATS](ats.md) defines acceptance evidence. See the [RFC decision index](rfc.md#accepted-decisions) for the underlying ADRs.
+
+Section numbers follow RFC-0001 v0.9 for traceability. Package names and interfaces are illustrative.
+
+## 4. Logical architecture
+
+```mermaid
+flowchart TB
+    CLI[Go CLI: text/json/jsonl]
+    TUI[Future Go TUI: full-screen]
+    APP[Application Service + Event Bus]
+    LOOP[Own Go Agent Loop]
+    CTX[Context Builder + Budgeter + Compactor]
+    PROV[Provider Registry + Model Router]
+    ADAPTERS[OpenAI Responses / Anthropic Messages / Gemini]
+    SESSION[Session JSONL + Provider Opaque State]
+    AUTH[Policy + Approval]
+    BROKER[Tool Broker]
+    CODE[Code Mode: Go Worker + JS Interpreter]
+    TOOLS[Read / Write / Edit / Shell / Search / MCP]
+    TRACE[Trace Files]
+    RES[Instructions / Skills / Hooks]
+    PREF[Personalization + Feedback]
+    WF[Adaptive Workflow Selector]
+    PROJECT[Node Project Detector + TypeScript LSP]
+    WORKSPACE[Hybrid Workspace + Mutation Journal]
+    GIT[Git Proposals + Human Review]
+    DELEGATE[Lightweight Coding Delegation]
+    MEMORY[Provenanced Project Memory]
+
+    CLI <--> APP
+    TUI -. post-core, same API .-> APP
+    APP <--> LOOP
+    APP --> WF
+    PREF --> WF
+    PREF --> CTX
+    WF --> LOOP
+    LOOP <--> CTX
+    CTX --> RES
+    LOOP <--> PROV
+    PROV <--> ADAPTERS
+    LOOP <--> SESSION
+    SESSION --> TRACE
+    LOOP --> AUTH
+    AUTH --> BROKER
+    BROKER --> CODE
+    BROKER --> TOOLS
+    CODE -->|nested IPC brokered tools| BROKER
+    BROKER --> TRACE
+    BROKER --> PROJECT
+    BROKER --> WORKSPACE
+    WORKSPACE --> GIT
+    APP --> DELEGATE
+    DELEGATE -->|same loop / child session| LOOP
+    DELEGATE --> WORKSPACE
+    CTX --> MEMORY
+    APP --> TRACE
+```
+
+**Go toolchain:** pin a recent supported Go version and the exact SDK versions. The current official Anthropic Go SDK v2 documentation specifies **Go 1.25+**; validate all three SDK module requirements before locking the project toolchain.
+
+**Core boundaries:** only the agent loop owns the turn state machine; only provider adapters speak provider wire protocols; only the broker executes agent-requested tools; only context manager builds model-visible context; only the application service exposes commands/events to CLI/TUI. No provider adapter can invoke shell/edit tools or silently run its own agent loop.
+
+**Dependency rule:** all tool calls — direct LLM, nested Code Mode, MCP or authorized hook calls — pass through the same broker, policy checks and tracing. A script VM has no ambient host filesystem/network/process access. The future TUI is a consumer of events, not another harness implementation.
+## 5. Go package and module boundaries
+
+```text
+thras/
+  cmd/thras/                       # CLI + hidden codemode-worker; future TUI entry
+  internal/
+    agent/                       # owns state machine and loop
+    model/                       # canonical request, events, capabilities, usage
+      providers/                # provider registry, alias resolution, auth refs
+        openai/                 # OpenAI Responses adapter (official Go SDK)
+        anthropic/              # Anthropic Messages adapter (official Go SDK)
+        gemini/                 # Gemini GenerateContent adapter (official Go SDK)
+    context/                     # context assembly, token budgets, compact
+    project/node/                # pnpm/npm/yarn/bun detection, package scripts, workspaces
+    codeintel/lsp/               # LSP client lifecycle; typescript-language-server first
+    workspace/                   # direct/worktree, preimages, mutation journal, safe restore
+    gitops/                      # agent-only diff, tree hash, commit/push/PR proposals
+    review/                      # CLI diff review, acceptance, human gate persistence
+    delegation/                  # same Go loop, bounded child sessions, single-writer lease
+    jobs/                        # bounded background coding/build/test job handles
+    memory/                      # provenanced durable project facts and decisions
+    sandbox/macos/               # capability-detected OS isolation backend
+    session/                     # JSONL event stream, snapshot, resume
+    resources/                   # AGENTS.md, skills, config, trust
+    preferences/                 # explicit/scoped preferences + provenance
+    workflow/                    # deterministic profile selection + explanation
+    feedback/                    # observations and reviewable improvement proposals
+    tools/
+      registry/                  # schemas, exposure, discovery
+      broker/                    # authorize, execute, trace
+      builtin/                   # read, write, edit, grep, glob, shell, todo, scoped docs-fetch
+      mcp/                       # official SDK client adapter
+    codemode/                    # script artifacts, broker/worker IPC
+      worker/                    # goja (or alternative), bounded API
+    hooks/                       # before/after events and typed middleware
+    policy/                      # permissions and approvals
+    trace/                       # JSONL span storage, full-result artifacts
+    app/                         # use cases, command/query interface, event bus
+    ui/
+      cli/                       # plain text/JSON/JSONL and prompt approvals
+      tui/                       # post-core only: full-screen Bubble Tea candidate
+    config/                      # defaults, user/project hierarchy and credential refs
+  testdata/
+  docs/spec/
+```
+
+No mandatory `AgentEngine` interface: **Thrasymedes IS the agent engine**. Put interfaces around external services (model clients, storage, filesystem runner) only when they improve testability or reflect a real swap requirement.
+
+### Essential Go interfaces (illustrative, not drop-in production code)
+
+```go
+type ModelProvider interface {
+    ID() string
+    Capabilities(model string) ModelCapabilities
+    Stream(ctx context.Context, req ModelRequest, onEvent func(ModelEvent) error) (ModelTurn, error)
+}
+
+type Tool interface {
+    Definition() ToolDefinition
+    Execute(ctx context.Context, input json.RawMessage) (ToolResult, error)
+}
+
+type ToolBroker interface {
+    Invoke(ctx context.Context, call ToolCall, parentSpanID string) (ToolResult, error)
+}
+
+type Compactor interface {
+    Compact(ctx context.Context, snapshot ContextSnapshot) (CompactionResult, error)
+}
+```
+
+Important: `ToolBroker.Invoke` must perform schema validation, policy evaluation, approval, execution, output limiting, and trace persistence. A script interpreter or hook is never allowed to bypass it.
+
+### Required delegation + workspace interfaces (illustrative)
+
+```go
+type DelegationSpec struct {
+    ParentSessionID string
+    Task            string
+    ContextRefs     []string
+    AllowedTools    []string
+    WorkspaceID     string
+    Mode            string // read-only | exclusive-writer
+    MaxTurns        int
+    MaxTokens       int64
+    MaxDuration     time.Duration
+}
+
+type ChildRun struct {
+    ID        string
+    SessionID string
+    Status    string
+    TraceRef  string
+    ResultRef string
+}
+
+type WorkspaceLease interface {
+    AcquireRead(ctx context.Context, workspaceID string) (func(), error)
+    AcquireWrite(ctx context.Context, workspaceID string) (func(), error)
+}
+```
+
+These contracts are scoped **per coding task**. A child is instantiated by the existing Go agent loop; it receives a new session and an *intersection* of parent permissions with child-specific restrictions. The parent can never gain rights through a child. A default depth limit of 1 and bounded fan-out protect the minimal core. `WorkspaceLease` is only a concurrency coordinator; OS file/network isolation and broker authorizations are still required.
+
+Full parallel writing (target C) adds per-child worktree leases plus an integration queue, **without changing** model adapters, the agent loop, tool schemas, context format, evidence IDs or parent/child session relationships.

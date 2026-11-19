@@ -1,0 +1,74 @@
+# SRS-0001 — Thrasymedes system requirements
+
+Derived from [PRD-0001](prd.md) and the [RFC proposal](rfc.md). Consult the [SAD](sad.md) for architecture, the [FSD](fsd.md) for behavior and the [ATS](ats.md) for evidence. The initial requirements apply to local macOS coding tasks.
+
+| ID | Product requirement | System requirement | Design | Acceptance |
+|---|---|---|---|---|
+| SR-01 | PR-01 | Support interactive and one-shot coding with streamed events, cancellation, basic approvals, machine-readable output and a persisted session. | FSD §§7–8, 12 | ATS M0 |
+| SR-02 | PR-02 | Isolate accounts and custom endpoints, support provider-specific tool continuations, expose model capabilities and usage, and represent unknown quota as unknown. | FSD §6 | ATS M1 |
+| SR-03 | PR-03 | Broker all tool calls under a common policy. Persist Code Mode scripts and trace nested calls, enforce bounded results and restrict execution when host isolation is limited. | FSD §§10–12 | ATS M2 |
+| SR-04 | PR-04 | Budget context per model, bound compaction retries, preserve access to historical evidence and resume without replaying completed side effects. | FSD §§9, 12 | ATS M3 |
+| SR-05 | PR-05 | Support direct and worktree execution, protect pre-existing edits, refuse unsafe restoration and expose TypeScript/JavaScript definitions, references, symbols, and diagnostics. | FSD §14 | ATS M4 |
+| SR-06 | PR-06 | Load repository instructions and skills, broker MCP tools and scoped documentation fetches, support typed hooks and keep project memory inspectable, scoped and revocable. | FSD §§11, 13, 15 | ATS M5 |
+| SR-07 | PR-07 | Explain scoped preferences and selected workflow, persist human gates, and require separate approvals for commit, push and PR bound to reviewed content. | FSD §§13–15 | ATS M6 |
+| SR-08 | PR-08 | Bound child privileges and budgets to parent delegation, record lineage and cost, propagate cancellation and enforce one writer per workspace. | FSD §14 | ATS M7 |
+| SR-09 | PR-09 | Provide a full-screen TUI on shared application services with CLI parity for sessions, permissions and approvals. | FSD §7 | ATS M9 |
+| SR-10 | Core evaluation | Produce deterministic milestone evidence and reproducible results for the internal benchmark, then gather opt-in pilot feedback. | ATS §21 | ATS M0–M8.5 |
+
+## System constraints
+
+1. The default executable is Go-native; no dependence on Pi/Node.js/TypeScript.
+2. Thrasymedes owns skills, instructions, MCP configuration, hooks, permissions, sessions and context policy. It may read portable formats used by other tools, but never implicitly load another agent's whole configuration.
+3. Thrasymedes also owns its **agent loop**, model request construction, tool dispatcher, context budgeter, compactor and event log. It must not embed another agent-loop framework.
+4. Reuse libraries for the MCP standard, Agent Skills parsing/conventions, YAML/JSON, a JavaScript interpreter, databases, and provider clients when convenient.
+5. Thrasymedes owns scoped personal preferences, workflow selection, feedback provenance, and observable decisions. None may bypass tool authorization or silently rewrite safety policy.
+6. Start with deterministic routing and explicitly approved preferences. Learning and more sophisticated routing are incremental improvements, not prerequisites for a usable daily driver.
+7. Model provider access is **P0**, owned by Go adapters: the harness performs the actual model API request, streaming, tool-call round trip, provider-specific continuation, and usage accounting. It never invokes another coding-agent CLI as a model provider.
+8. Ship a fully usable **command-oriented CLI** before any full-screen TUI. The TUI is **required after the coding harness core and CLI stabilize** and uses the same application services, policy and event stream; the TUI must never contain agent-loop logic.
+9. **Provider Management is an independent milestone** after M0 basic API vertical slice, including many accounts per provider, many custom endpoints, model discovery, quota scopes and routing.
+10. **Adaptive workflow is task-phase selection, not just a risk profile**: align/code-investigation/prototype/spec/ticket/implement/review/QA stages are optional and chosen by scope; keep `focused|standard|controlled` as the separate safety/effort axis.
+11. Work units should fit in a fresh context when feasible. Use **fresh sessions at ticket and review boundaries**, compaction within a unit, durable handoff pointers between units. Skills provide methods; Go workflow engine owns state and evidence.
+12. The target platform is **macOS** and primary repository ecosystem is **Node.js / TypeScript / JavaScript**; the harness and Code Mode worker remain Go-native (no Node.js needed to start Thrasymedes itself).
+13. **Workspace mode is Hybrid:** direct mode with non-destructive checkpoints for routine tasks, isolated worktree per risk/multi-ticket task and eventual per writing subagent. Git worktrees are not OS sandboxes.
+14. **Commit, push and PR creation require separate explicit approvals** bound to a precise proposal and content fingerprint. Neither shell nor nested Code Mode may bypass these gates.
+15. **Lightweight coding subagents are required for core complete:** fresh bounded child sessions, scoped capabilities, parallel read-only code inspection/review, and one active writer per workspace. No open-ended research agents.
+16. **Parallel writing agents are the architectural target, not part of the initial core:** each writer owns a separate isolated worktree and changes are integrated only through validated, reviewable proposals.
+17. Security is enforced by OS capabilities/policies and the broker, **never by Goja VM confinement alone**. On unsupported sandbox configurations, capabilities are restricted and limitations explicitly surfaced.
+18. Compaction must terminate deterministically; human gates are durable and resumable, not unbounded process waits.
+
+## 3. Capability matrix
+
+| Capability | MVP (P0) | Later | Implementation notes |
+|---|---|---|---|
+| Agent loop | Yes | — | Own Go loop, streaming, tool cycles, cancellation |
+| **CLI / JSONL interface** | **Yes, P0** | — | Headless and line-oriented commands, machine-readable events, approvals |
+| **Full-screen TUI** | **Required post-core** | — | Add after stable CLI + core, shared app API and event model |
+| **Provider Management** | **Yes, M1** | Gemini optional later | **OpenAI Responses, Anthropic Messages, multiple custom OpenAI-compatible endpoints; multiple accounts, credentials, catalogs, quotas, routing, tool-call continuation and usage** |
+| Registry & dispatch | Yes | — | Strict schemas, common result types |
+| Repo discovery | Yes | AST navigation | Git, glob, grep, read, AGENTS.md; Node.js workspace detection |
+| Just-in-time retrieval | Yes | Optional custom index | grep/glob plus LSP definition/references/symbols/diagnostics before daily driver |
+| Code editing | Yes | Fuzzy/AST | Exact replace, atomic write, checkpoint journal, patch and collision checks |
+| Test/repair feedback | Yes | Sophisticated verifier | Tool output returned to loop, max retries |
+| Sessions | Yes | Branching | Append-only JSONL, checkpoints, resume |
+| Context accounting | Yes | Better estimators | Per-segment budget, provider usage reconciliation |
+| Auto/manual compact | Yes | Incremental | Summary, retain tail, protected facts, rollback |
+| Permissions | Yes | Policy DSL | One authorization path for direct and nested calls |
+| Budgets & loop guard | Yes | Adaptive budgets | Turns, tokens, time, total tool calls, repetitive commands |
+| Code Mode | Yes | Parallel calls | Script artifact, isolated worker, tool broker, trace, bounded result |
+| Skills and instructions | Near MVP | — | Standard SKILL.md progressive disclosure |
+| MCP | Near MVP | OAuth expansion | Official MCP Go SDK, tool broker integration |
+| Hooks | Near MVP | External hook packs | Typed internal lifecycle hooks |
+| Todo/plan | Optional simple | — | No mandatory planning framework |
+| OS sandbox | Platform-dependent | Hardened profiles | macOS capability-detected OS isolation; Code Mode process isolation is not itself a sandbox |
+| **Coding subagents** | **Required pre-daily-driver** | **Parallel coding later** | Same Go loop; fresh bounded child sessions; parallel read-only; single writer lease per workspace |
+| **Parallel writing agents (target C)** | No | **Post-core end-state** | One writing child per isolated worktree; DAG scheduling, conflicts, integration and approval |
+| Background coding jobs | Post-core | Managed supervisor expansion | Detached builds/tests or bounded coding tasks, resumable state; not a research task service |
+| TypeScript/JavaScript LSP | Near-core | More languages / persistent cache | Use typescript-language-server + project TypeScript; no custom language server |
+| Git + diff review | **Yes** | Rich TUI diff | Agent-only diff, safe checkpoints, human review, proposal-bound commit/push/PR gates |
+| Persistent project memory | Near-core | Better lexical ranking | Provenanced decisions, repo facts, retention/invalidation, explicit forget; not auto-approved preferences |
+| Documentation fetch | Near-core | Optional broader providers | Bounded allowlisted fetch for coding documentation, SSRF/network policy enforced |
+| Personalization (explicit/scoped) | **Near MVP (required)** | — | Layered preference sources, provenance, explain, no implicit learning |
+| Adaptive phase-aware coding workflow | **Near MVP (required)** | B subagent integration and target-C parallel tickets | Optional grill/spec/tickets/implement/review/QA + orthogonal focused/standard/controlled posture; deterministic selection, override + safety floor |
+| Feedback-driven learning | Foundation near MVP | P2 optimization | Observations → proposals → approval → scoped activation → regression; never silent policy edits |
+
+Near MVP = phase following the safe, functioning single-agent vertical slice. It is required for a mature daily driver but not for the first working prototype. **A daily-driver release is incomplete without scoped personalization, adaptive coding workflow and B lightweight coding delegation**, even if autonomous preference learning is deferred.
