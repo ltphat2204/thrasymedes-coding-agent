@@ -55,6 +55,31 @@ Use `thras accounts logout openai` to clear local tokens and attempt remote revo
 
 **Sign-in and privacy.** The browser flow sends you to OpenAI for sign-in and consent. Thrasymedes keeps your verified account identifier, registration, and tokens in an owner-only local credential file under `thras/` in `XDG_CONFIG_HOME` (when absolute) or your platform's user configuration directory. The store must be outside the workspace. The account token goes to OpenAI for catalog and inference; the inference request includes your instructions, relevant conversation history, and broker results, which may contain workspace content. Private local session logs retain conversation and tool events, but not login tokens. Only run model requests with workspace content you are allowed to share. See [OpenAI’s privacy policy](https://openai.com/policies/privacy-policy/) and [ChatGPT sign-in terms](https://openai.com/policies/sign-in-with-chatgpt-terms/).
 
+### Custom Chat Completions endpoints
+
+Configure trusted endpoints in `~/.config/thras/config.yaml` (user-owned configuration; a workspace cannot authorize a destination). Use HTTPS for remote endpoints or numeric loopback HTTP for local endpoints. Set each referenced environment variable to that endpoint's credential; do not put the values in YAML.
+
+```yaml
+schema: thras.config/v1
+# Optional: model: {default_route: balanced}
+providers:
+  lab-a: {kind: openai-chat-completions, base_url: http://127.0.0.1:8000/v1}
+  lab-b: {kind: openai-chat-completions, base_url: http://127.0.0.1:8001/v1}
+accounts:
+  gateway-a: {endpoint: lab-a, credential: 'env:LAB_A_KEY'}
+  gateway-b: {endpoint: lab-b, credential: 'env:LAB_B_KEY'}
+routes:
+  custom-a: {account: gateway-a, model: vendor/coding-model}
+  custom-b: {account: gateway-b, model: vendor/coding-model}
+  balanced: {round_robin: [custom-a, custom-b], authorized: true}
+```
+
+Replace the example model IDs with models that support Chat Completions streaming and the tools you intend to use. `thras models list --endpoint lab-a` fetches that endpoint's catalog, not its tool capabilities. Use `thras run --model custom-a 'Explain this code'` for a direct route, or `thras run --model balanced 'Explain this code'` to assign a new session from the pool. `chat --model balanced` also assigns once at session start; the CLI shows its concrete route.
+
+Set `authorized: true` **only** if every endpoint operator authorizes this load balancing and it respects applicable provider terms and shared limits. Do not use a pool for ChatGPT subscriptions, proxies that rotate them, or to bypass provider limits. Use distinct API bases and credentials. Disabled or incompatible members are skipped; a pool with no eligible members fails rather than falling back.
+
+Assignment is shared by invocations using the same private state directory. Listing, direct routes and resume do not advance the pool. Resume uses the saved account, endpoint name and API base, and model ID, even if the aliases or default have changed. If that account or trusted endpoint is missing, disabled, or retargeted, restore the original configuration or start a new session. An HTTP 429 on inference applies a cancelable, local cooldown (up to five seconds) and fails the turn; it neither retries nor switches routes. The cooldown is not a quota estimate or a shared rate limiter.
+
 Run `go test ./...` from the Thrasymedes checkout to verify the CLI without live credentials.
 
 `run` sends one instruction. `chat` starts a session and sends one turn per non-empty stdin line; EOF exits. `resume SESSION_ID` opens an existing session and waits for a new line before calling the model. Without an ID, `resume` selects the most recently written session in your state directory. Run it from the original workspace with the same `THRAS_PROJECT_CHECK` argv (or leave it unset if originally disabled). Omit `--provider` and `--model` to reuse the session’s pinned route. OpenAI API-key sessions require the original `OPENAI_API_KEY`; the header stores only an opaque fingerprint of that key. ChatGPT plan sessions require the original signed-in registration, not the original token. Both line commands stop on a failed, cancelled, or approval-blocked turn. They write prompts and the session ID to stderr. With `--output jsonl`, stdout streams task events; `--output json` returns an array of results for `chat` and `resume`, and one result for `run`. If `chat` or `resume` reaches EOF without a non-empty instruction, JSONL prints a `session.idle` status with the real session ID and JSON returns it as the sole array entry. No turn is created and no model is called. Structured setup and log failures are `cli.error` records with a `phase`, separate from task events.

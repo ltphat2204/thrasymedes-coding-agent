@@ -41,6 +41,7 @@ type customRouteConfig struct {
 	Account    string   `yaml:"account"`
 	Model      string   `yaml:"model"`
 	RoundRobin []string `yaml:"round_robin"`
+	Authorized bool     `yaml:"authorized"` // Operator authorization for every pool member.
 	Disabled   bool     `yaml:"disabled"`
 }
 
@@ -157,34 +158,58 @@ func customBaseURL(raw string) (string, error) {
 	return u.String(), nil
 }
 
+// CustomSelection contains either one direct route or an ordered pool.
+// Resolving configuration does not allocate an assignment.
+type CustomSelection struct {
+	Route     CustomRoute
+	PoolAlias string
+	poolSlots []CustomRoute
+}
+
 // ResolveRoute returns found even on an invalid configured selection, so an
 // explicit route never falls through to an unrelated provider.
-func (c *CustomConfig) ResolveRoute(alias string, explicit bool) (route CustomRoute, found bool, err error) {
+func (c *CustomConfig) ResolveRoute(alias string, explicit bool) (selection CustomSelection, found bool, err error) {
 	if !explicit {
 		alias = c.Model.DefaultRoute
 		if alias == "" {
-			return CustomRoute{}, false, nil
+			return CustomSelection{}, false, nil
 		}
 	}
 	r, ok := c.Routes[alias]
 	if !ok {
 		if !explicit {
-			return CustomRoute{}, true, errors.New("configured default model route does not exist")
+			return CustomSelection{}, true, errors.New("configured default model route does not exist")
 		}
-		return CustomRoute{}, false, nil
+		return CustomSelection{}, false, nil
 	}
 	if !customName.MatchString(alias) || r.Disabled {
-		return CustomRoute{}, true, errors.New("configured model route is invalid or disabled")
+		return CustomSelection{}, true, errors.New("configured model route is invalid or disabled")
 	}
-	if r.RoundRobin != nil {
-		return CustomRoute{}, true, errors.New("custom route pools are not available; select a single configured route")
+	if r.RoundRobin != nil || r.Authorized {
+		slots, err := c.poolRoutes(r)
+		return CustomSelection{PoolAlias: alias, poolSlots: slots}, true, err
 	}
-	route, err = c.resolveAccount(r.Account)
+	route, err := c.resolveAccount(r.Account)
 	if err != nil {
-		return CustomRoute{}, true, err
+		return CustomSelection{}, true, err
 	}
 	route, err = route.withModel(r.Model)
-	return route, true, err
+	return CustomSelection{Route: route}, true, err
+}
+
+// ResolvePinnedRoute uses the original account and trusted destination, not
+// the mutable route aliases. Reloading the account allows credential renewal.
+func (c *CustomConfig) ResolvePinnedRoute(account, endpoint, model string) (CustomRoute, error) {
+	unavailable := errors.New("pinned custom route is unavailable; restore its original account, endpoint and credential configuration")
+	route, err := c.resolveAccount(account)
+	if err != nil || route.EndpointIdentity() != endpoint {
+		return CustomRoute{}, unavailable
+	}
+	route, err = route.withModel(model)
+	if err != nil {
+		return CustomRoute{}, unavailable
+	}
+	return route, nil
 }
 
 func (r CustomRoute) withModel(model string) (CustomRoute, error) {

@@ -226,7 +226,7 @@ The provider module owns account credentials, model discovery, and route resolut
 
 **Plan requests.** Send credentials only to OpenAI's documented endpoints. Follow the [Responses preview contract](https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations): stream non-stored requests with local history and namespaced broker tools, without an HTTP `previous_response_id` or unsupported fields such as `max_output_tokens`. Keep local deadline and task budgets; do not claim a provider-enforced output cap on this route.
 
-**Custom route pools.** The developer opts in by configuring an ordered pool of distinct Chat Completions endpoints compatible with a model alias and authorized by their operators for load balancing. Reject ChatGPT and credential aliases that merely duplicate a route to get around a limit. Assign once per new session in round-robin order, skipping disabled or incompatible members; fail clearly if none are eligible. Persist the pool's next assignment across CLI invocations and serialize concurrent assignments. Existing sessions, retries, catalog requests, probes, and resume do not consume another assignment. A quota or request failure cannot move that session to another endpoint or billing path. Honor shared or provider-wide limits; round-robin distributes sessions, not token usage or quota.
+**Custom route pools.** The developer opts in by configuring an ordered pool of distinct Chat Completions endpoints compatible with a model alias and setting `authorized: true` in trusted user configuration, asserting that every member's operator permits balancing. Reject ChatGPT registrations, duplicate API bases, and shared credentials. Never include proxies that rotate plan allowances or bypass provider limits. Assign once per new session in round-robin order, skipping disabled or incompatible members; fail clearly if none are eligible. Persist the pool's next assignment across CLI invocations and serialize concurrent assignments. Existing sessions, retries, catalog requests, probes, and resume do not consume another assignment. A quota or request failure cannot move that session to another endpoint or billing path. HTTP 429 on custom inference honors a bounded, cancelable `Retry-After` cooldown before failing without retry. Honor shared or provider-wide limits; round-robin distributes sessions, not token usage or quota.
 
 See [§15](#15-configuration) for a custom route pool example.
 
@@ -820,7 +820,7 @@ routes:
   primary: {account: chatgpt, model: "<listed-model-slug>"}
   custom-a: {account: gateway-a, model: "<supported-model-id>"}
   custom-b: {account: gateway-b, model: "<supported-model-id>"}
-  balanced: {round_robin: [custom-a, custom-b]}
+  balanced: {round_robin: [custom-a, custom-b], authorized: true}
 workflow:
   strategy: adaptive-phases
   default_posture: standard

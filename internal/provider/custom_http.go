@@ -5,6 +5,8 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"strconv"
+	"strings"
 	"time"
 )
 
@@ -37,7 +39,40 @@ func (r CustomRoute) request(ctx context.Context, transport http.RoundTripper, m
 		res.Body.Close()
 		return nil, errors.New("custom endpoint redirect refused")
 	}
+	if method == http.MethodPost && res.StatusCode == http.StatusTooManyRequests {
+		// No retry or reassignment. Don't let an unread error body extend the
+		// cooldown, and give the adapter the status for its normal reporting.
+		res.Body.Close()
+		res.Body = http.NoBody
+		if err := waitCustomCooldown(ctx, res.Header.Get("Retry-After")); err != nil {
+			return nil, err
+		}
+	}
 	return res, nil
+}
+
+func waitCustomCooldown(ctx context.Context, retryAfter string) error {
+	const maxCooldown = 5 * time.Second
+	delay := time.Second
+	retryAfter = strings.TrimSpace(retryAfter)
+	if seconds, err := strconv.ParseUint(retryAfter, 10, 64); err == nil {
+		delay = time.Duration(min(seconds, uint64(maxCooldown/time.Second))) * time.Second
+	} else if errors.Is(err, strconv.ErrRange) {
+		delay = maxCooldown
+	} else if until, err := http.ParseTime(retryAfter); err == nil {
+		delay = max(0, min(time.Until(until), maxCooldown))
+	}
+	if err := ctx.Err(); err != nil || delay == 0 {
+		return err
+	}
+	timer := time.NewTimer(delay)
+	defer timer.Stop()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-timer.C:
+		return nil
+	}
 }
 
 // Don't send custom credentials through ambient proxy configuration.

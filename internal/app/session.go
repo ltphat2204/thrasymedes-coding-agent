@@ -81,20 +81,41 @@ func Open(cfg Config) (*Session, error) {
 	if err != nil {
 		return nil, err
 	}
+	if pool := route.pool; pool.PoolAlias != "" {
+		workspaceInfo, err = os.Stat(workspace)
+		if err != nil {
+			return nil, errors.New("could not identify the workspace directory")
+		}
+		err = session.AssignPool(workspaceInfo, pool.PoolAlias, func(cursor uint64) (*session.Log, uint64, error) {
+			selected, next := pool.NextPoolRoute(cursor)
+			err := s.openRoute(cfg, workspace, bindCustomRoute(selected, cfg.Transport))
+			return s.log, next, err
+		})
+	} else {
+		err = s.openRoute(cfg, workspace, route)
+	}
+	if err != nil {
+		return nil, err
+	}
+	opened = true
+	return s, nil
+}
+
+func (s *Session) openRoute(cfg Config, workspace string, route resolvedRoute) error {
 	if route.model != "" {
 		cfg.Model = route.model
 	}
 	if textsafe.ContainsSecret(workspace, route.secrets...) {
-		return nil, errors.New("could not determine the workspace directory")
+		return errors.New("could not determine the workspace directory")
 	}
 	tools, err := broker.Open(workspace, cfg.ProjectCheck, route.secrets...)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	s.tools, s.secrets = tools, route.secrets
 	identity, err := tools.Identity()
 	if err != nil {
-		return nil, errors.New("could not identify the workspace directory")
+		return errors.New("could not identify the workspace directory")
 	}
 	st := identity.Sys().(*syscall.Stat_t)
 	header := session.Header{Workspace: workspace, Device: uint64(st.Dev), Inode: uint64(st.Ino),
@@ -102,23 +123,22 @@ func Open(cfg Config) (*Session, error) {
 		CheckDigest: tools.CheckDigest(), CredentialFingerprint: route.credentialFingerprint}
 	if cfg.Resume {
 		if err := checkWorkspace(*cfg.saved, workspace, identity); err != nil {
-			return nil, err
+			return err
 		}
 		if err := checkResume(*cfg.saved, header, route.secrets); err != nil {
-			return nil, err
+			return err
 		}
 	} else {
 		s.log, err = session.Create(header, identity)
 		if err != nil {
-			return nil, err
+			return err
 		}
 	}
 	if route.newModel != nil {
 		s.model = route.newModel(s.log.Header.Model)
 	}
 	s.prepareModel = route.prepareModel
-	opened = true
-	return s, nil
+	return nil
 }
 
 var errModelRoute = errors.New("session model route differs; omit --provider and --model or use the original route")
