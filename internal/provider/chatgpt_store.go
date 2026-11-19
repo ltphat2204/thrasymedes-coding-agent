@@ -36,11 +36,12 @@ type chatGPTTokens struct {
 
 type ChatGPTConnection struct {
 	chatGPTTokens
-	Issuer   string    `json:"issuer"`
-	Subject  string    `json:"subject"`
-	ClientID string    `json:"client_id"`
-	HostID   string    `json:"ext_agent_host_id"`
-	SavedAt  time.Time `json:"saved_at"`
+	Issuer    string    `json:"issuer"`
+	Subject   string    `json:"subject"`
+	ClientID  string    `json:"client_id"`
+	HostID    string    `json:"ext_agent_host_id"`
+	SavedAt   time.Time `json:"saved_at"`
+	SignedOut bool      `json:"signed_out,omitempty"`
 }
 
 // AccountID binds the route to a verified subject and registration (workspace),
@@ -64,6 +65,9 @@ func (c *ChatGPTConnection) HasPlanPermission() bool {
 }
 
 func (c *ChatGPTConnection) RequirePlan() error {
+	if c.SignedOut {
+		return errChatGPTLoginRequired
+	}
 	if c.AccessToken == "" && c.RefreshToken == "" {
 		return errChatGPTReauthorize
 	}

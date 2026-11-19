@@ -105,7 +105,7 @@ type chatGPTScript string
 
 func (s chatGPTScript) RoundTrip(req *http.Request) (*http.Response, error) {
 	host, path := req.URL.Host, req.URL.Path
-	if s == "" || req.URL.Scheme != "https" || !(host == "auth.openai.com" && (path == "/api/accounts/oauth/token" || path == "/.well-known/jwks.json") || host == "api.openai.com" && (path == "/v1/models" || path == "/v1/responses")) {
+	if s == "" || req.URL.Scheme != "https" || !(host == "auth.openai.com" && (path == "/api/accounts/oauth/token" || path == "/.well-known/jwks.json" || path == "/.well-known/openid-configuration" || path == "/api/accounts/oauth/revoke") || host == "api.openai.com" && (path == "/v1/models" || path == "/v1/responses")) {
 		return nil, fmt.Errorf("unexpected scripted OpenAI destination")
 	}
 	local, err := http.NewRequestWithContext(req.Context(), req.Method, string(s)+req.URL.RequestURI(), req.Body)

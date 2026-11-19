@@ -34,9 +34,25 @@ func entrypointWithBrowser(args []string, stdout, stderr io.Writer, transport ht
 	}
 	switch args[0] {
 	case "accounts":
-		if len(args) != 3 || args[1] != "login" || args[2] != "openai" {
+		if len(args) != 3 || args[2] != "openai" || (args[1] != "login" && args[1] != "logout") {
 			fmt.Fprintln(stderr, usage)
 			return 2
+		}
+		if args[1] == "logout" {
+			result, err := provider.LogoutChatGPT(ctx, transport)
+			if err != nil {
+				fmt.Fprintln(stderr, err)
+				return 1
+			}
+			switch {
+			case !result.HadConnection:
+				fmt.Fprintln(stdout, "No active ChatGPT connection.")
+			case result.RevocationConfirmed:
+				fmt.Fprintln(stdout, "Signed out of ChatGPT locally; remote revocation confirmed.")
+			default:
+				fmt.Fprintln(stderr, "Signed out of ChatGPT locally; remote revocation was not confirmed. To disconnect the app, open ChatGPT Settings.")
+			}
+			return 0
 		}
 		fmt.Fprintln(stderr, chatGPTNotice)
 		if err := provider.LoginChatGPT(ctx, transport, browser); err != nil {
@@ -59,6 +75,7 @@ const usage = `Usage: thras run [OPTIONS] 'question'
        thras chat [OPTIONS]
        thras resume [OPTIONS] [SESSION_ID]
        thras accounts login openai
+       thras accounts logout openai
        thras models list --provider chatgpt
 Options: --provider openai|chatgpt, --model MODEL, --output text|json|jsonl, --non-interactive`
 

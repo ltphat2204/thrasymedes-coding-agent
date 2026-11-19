@@ -1,6 +1,8 @@
 package main
 
 import (
+	"bufio"
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -56,6 +58,92 @@ func TestChatGPTResumeInfersSavedRouteWithoutConsultingCatalog(t *testing.T) {
 	_, persisted := c.session(id)
 	if strings.Contains(persisted, planAccess) || strings.Contains(persisted, planRefresh) || strings.Contains(persisted, "scripted-subject") {
 		t.Fatal("session persisted private ChatGPT data")
+	}
+}
+
+func TestChatGPTLogoutClearsTokensAndStopsAnOpenConversation(t *testing.T) {
+	for _, mode := range []string{"success", "transient", "unconfirmed", "off-origin", "redirect"} {
+		t.Run(mode, func(t *testing.T) {
+			c := newCLI(t)
+			var revokes, requests atomic.Int32
+			server := planServer(t, "", func(w http.ResponseWriter, r *http.Request) {
+				switch r.URL.Path {
+				case "/.well-known/openid-configuration":
+					if r.Method != "GET" || r.Header.Get("Authorization") != "" {
+						t.Error("discovery must not receive credentials")
+					}
+					host := "auth.openai.com"
+					if mode == "off-origin" {
+						host = "api.openai.com"
+					}
+					fmt.Fprintf(w, `{"revocation_endpoint":"https://%s/api/accounts/oauth/revoke"}`, host)
+				case "/api/accounts/oauth/revoke":
+					if r.ParseForm() != nil || r.Method != "POST" || !strings.HasPrefix(r.Header.Get("Content-Type"), "application/x-www-form-urlencoded") || r.Form.Get("token") != planRefresh || r.Form.Get("token_type_hint") != "refresh_token" || r.Form.Get("client_id") != "oaiapp_scripted" || r.Header.Get("Authorization") != "" {
+						t.Error("wrong revocation request")
+					}
+					n := revokes.Add(1)
+					if mode == "unconfirmed" || (mode == "transient" && n == 1) {
+						w.WriteHeader(http.StatusServiceUnavailable)
+						fmt.Fprint(w, planRefresh)
+					} else if mode == "redirect" {
+						w.Header().Set("Location", "https://api.openai.com/v1/models")
+						w.WriteHeader(http.StatusTemporaryRedirect)
+					}
+				case "/v1/responses":
+					requests.Add(1)
+					planReply(w)
+				default:
+					t.Error("unexpected credential request")
+				}
+			})
+			loginPlan(t, c, server.URL)
+			id := startPinnedPlan(t, c, server.URL)
+			conversation := c.chatGPT(server.URL, "", testKey, "resume", id)
+			stdin, err := conversation.StdinPipe()
+			if err != nil {
+				t.Fatal(err)
+			}
+			stderr, err := conversation.StderrPipe()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := conversation.Start(); err != nil {
+				t.Fatal(err)
+			}
+			defer conversation.Wait()
+			defer stdin.Close()
+			scan := bufio.NewScanner(stderr)
+			for scan.Scan() && !strings.Contains(scan.Text(), "[session_id: ") {
+			}
+			if !strings.Contains(scan.Text(), id) {
+				t.Fatalf("conversation did not open: %s (%v)", scan.Text(), scan.Err())
+			}
+			out, err := c.chatGPT(server.URL, "", testKey, "accounts", "logout", "openai").CombinedOutput()
+			want := "remote revocation confirmed"
+			if mode == "unconfirmed" || mode == "off-origin" || mode == "redirect" {
+				want = "remote revocation was not confirmed"
+			}
+			if err != nil || !strings.Contains(string(out), want) || strings.Contains(string(out), planRefresh) {
+				t.Fatalf("logout did not report redacted revocation result: %s (%v)", out, err)
+			}
+			counts := map[string]int32{"success": 1, "transient": 2, "unconfirmed": 3, "off-origin": 0, "redirect": 1}
+			if revokes.Load() != counts[mode] {
+				t.Fatalf("unexpected revocation attempts: %d", revokes.Load())
+			}
+			fmt.Fprintln(stdin, "after sign-out")
+			stdin.Close()
+			var diagnostics bytes.Buffer
+			for scan.Scan() {
+				fmt.Fprintln(&diagnostics, scan.Text())
+			}
+			if err := conversation.Wait(); err == nil || requests.Load() != 1 || !strings.Contains(diagnostics.String(), "accounts login openai") {
+				t.Fatalf("open conversation sent a request after sign-out: %s (%v)", &diagnostics, err)
+			}
+			out, err = c.chatGPT(server.URL, "signed-out-returning", "", "accounts", "login", "openai").CombinedOutput()
+			if err != nil || !strings.Contains(string(out), "Using ChatGPT plan") {
+				t.Fatalf("logout did not clear the ID hint and retain the registration: %s (%v)", out, err)
+			}
+		})
 	}
 }
 

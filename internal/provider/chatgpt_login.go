@@ -69,7 +69,7 @@ func LoginChatGPT(ctx context.Context, transport http.RoundTripper, browser Brow
 			return errChatGPTStore
 		}
 		signIn = chatGPTSignIn{clientID: existing.ClientID, idTokenHint: existing.IDToken,
-			consent: !existing.HasPlanPermission()}
+			consent: !existing.SignedOut && !existing.HasPlanPermission()}
 	}
 	grant, err := authorizeChatGPT(ctx, browser, hostID, signIn)
 	if err != nil {
