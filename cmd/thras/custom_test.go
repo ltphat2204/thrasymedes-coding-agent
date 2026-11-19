@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -16,8 +17,8 @@ import (
 
 const customKey = "custom-scripted-do-not-record"
 
-// Use the real production transport against an explicitly configured loopback
-// origin. Refuse every other destination, including the real OpenAI API.
+// Allow only explicitly scripted loopback origins over HTTP, including when a
+// test exercises multiple endpoints. Refuse the real OpenAI API.
 func TestCustomCLIProcess(t *testing.T) {
 	if len(os.Args) < 3 || os.Args[1] != "-test.run=^TestCustomCLIProcess$" || os.Args[2] != "--" {
 		return
@@ -28,7 +29,9 @@ func TestCustomCLIProcess(t *testing.T) {
 type customLoopbackTransport string
 
 func (s customLoopbackTransport) RoundTrip(req *http.Request) (*http.Response, error) {
-	if s == "" || req.URL.Scheme+"://"+req.URL.Host != string(s) {
+	origin := req.URL.Scheme + "://" + req.URL.Host
+	ip, _ := netip.ParseAddr(req.URL.Hostname())
+	if req.URL.Scheme != "http" || !ip.IsLoopback() || !slices.Contains(strings.Split(string(s), ","), origin) {
 		if log := os.Getenv("THRAS_TEST_UNSCRIPTED_LOG"); log != "" {
 			_ = os.WriteFile(log, []byte("unexpected HTTP request\n"), 0600)
 		}

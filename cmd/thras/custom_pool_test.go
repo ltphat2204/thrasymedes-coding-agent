@@ -84,20 +84,28 @@ func poolReply(w http.ResponseWriter, member string) {
 
 func TestCustomPoolAssignsNewSessionsAcrossProcesses(t *testing.T) {
 	var calls atomic.Int32
-	server := poolServer(t, func(w http.ResponseWriter, _ *http.Request, member string) {
-		calls.Add(1)
-		poolReply(w, member)
-	})
-	c := customCLI(t, server.URL)
-	setPoolConfig(c, poolConfig(server.URL))
+	endpoints := make(map[string]string)
+	for _, want := range []string{"a", "b"} {
+		server := poolServer(t, func(w http.ResponseWriter, _ *http.Request, member string) {
+			if member != want {
+				t.Errorf("expected endpoint %s, got request for %s", want, member)
+			}
+			calls.Add(1)
+			poolReply(w, member)
+		})
+		endpoints[want] = server.URL
+	}
+	origins := endpoints["a"] + "," + endpoints["b"]
+	c := customCLI(t, endpoints["a"])
+	setPoolConfig(c, strings.Replace(poolConfig(endpoints["a"]), endpoints["a"]+"/b/v1", endpoints["b"]+"/b/v1", 1))
 	for i, member := range []string{"a", "b", "a"} {
 		args := []string{"run"}
 		if i != 1 { // Both explicit selection and the configured default share the pool.
 			args = append(args, "--model", "balanced")
 		}
-		out, err := poolCommand(c, server.URL, append(args, "reply")...).CombinedOutput()
+		out, err := poolCommand(c, origins, append(args, "reply")...).CombinedOutput()
 		if err != nil || !strings.Contains(string(out), "reply from "+member) ||
-			!strings.Contains(string(out), "lab-"+member+" "+server.URL+"/"+member+"/v1") ||
+			!strings.Contains(string(out), "lab-"+member+" "+endpoints[member]+"/"+member+"/v1") ||
 			!strings.Contains(string(out), "model: vendor/coding-model") || strings.Contains(string(out), customKey) || strings.Contains(string(out), poolKeyB) {
 			t.Fatalf("assignment %d: expected concrete route %s without credentials: %v\n%s", i, member, err, out)
 		}
@@ -388,5 +396,35 @@ func TestCustomPoolRateLimitWaitsThenFailsOnPinnedRoute(t *testing.T) {
 	resume.Stdin = strings.NewReader("try again on the original route\n")
 	finishedSession(t, expectExit(t, resume, 0), "reply from a")
 	finishedSession(t, expectExit(t, poolCommand(c, server.URL, "run", "--output", "jsonl", "new session"), 0), "reply from b")
+	assertNoUnscriptedCustomRequest(t, c)
+}
+
+func TestCustomPoolCapsOversizedRetryAfter(t *testing.T) {
+	limited := make(chan time.Time, 1)
+	var calls atomic.Int32
+	server := poolServer(t, func(w http.ResponseWriter, _ *http.Request, member string) {
+		if member != "a" || calls.Add(1) != 1 {
+			t.Error("cooldown must never retry or reroute")
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		w.Header().Set("Retry-After", "99999999999999999999999")
+		limited <- time.Now()
+		w.WriteHeader(http.StatusTooManyRequests)
+	})
+	c := customCLI(t, server.URL)
+	setPoolConfig(c, poolConfig(server.URL))
+	out := expectExit(t, poolCommand(c, server.URL, "run", "--output", "jsonl", "limited"), 1)
+	select {
+	case at := <-limited:
+		if elapsed := time.Since(at); elapsed < 5*time.Second || elapsed > 10*time.Second {
+			t.Fatalf("oversized Retry-After should saturate at the local cap, got %s", elapsed)
+		}
+	default:
+		t.Fatalf("did not reach custom inference: %s", out)
+	}
+	if !strings.Contains(string(out), "rate limit or quota reached") {
+		t.Fatalf("expected the normal rate-limit failure: %s", out)
+	}
 	assertNoUnscriptedCustomRequest(t, c)
 }
