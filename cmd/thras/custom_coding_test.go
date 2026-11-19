@@ -23,10 +23,13 @@ const (
 )
 
 type codingChatRequest struct {
-	Model    string
-	Stream   bool
-	Messages []obj
-	Tools    []obj
+	Model         string
+	Stream        bool
+	Messages      []obj
+	Tools         []obj
+	StreamOptions struct {
+		IncludeUsage bool `json:"include_usage"`
+	} `json:"stream_options"`
 }
 
 func readCodingChat(t *testing.T, r *http.Request) codingChatRequest {
@@ -126,6 +129,9 @@ func TestCustomCodingFixture(t *testing.T) {
 			customChoice(w, obj{}, "tool_calls")
 			chatDone(w)
 		case 3:
+			if !req.StreamOptions.IncludeUsage {
+				t.Error("the Chat request did not opt into usage reporting")
+			}
 			if len(req.Messages) != 7 {
 				t.Error("missing editing continuation")
 			} else {
@@ -136,6 +142,8 @@ func TestCustomCodingFixture(t *testing.T) {
 				}
 			}
 			customChoice(w, obj{"content": reply}, "stop")
+			customEvent(w, obj{"choices": []obj{}, "usage": obj{"prompt_tokens": 72, "completion_tokens": 8, "total_tokens": 80,
+				"prompt_tokens_details": obj{"cached_tokens": 0}, "completion_tokens_details": obj{"reasoning_tokens": 2}}})
 			chatDone(w)
 		default:
 			t.Error("extra scripted request")
@@ -173,6 +181,16 @@ func TestCustomCodingFixture(t *testing.T) {
 		if steps[i]["data"].(obj)["decision"] != "approved" {
 			t.Fatal("missing approval decision")
 		}
+	}
+	responses := customResponses(t, stdout)
+	if len(responses) != 3 || responses[0]["usage"] != nil || responses[0]["usage_source"] != nil {
+		t.Fatal("unreported usage must not turn into a measured zero")
+	}
+	assertCustomAccounting(t, responses[2], "")
+	usage, _ := responses[2]["usage"].(obj)
+	if responses[2]["usage_source"] != "provider-reported" || usage["input_tokens"] != float64(72) || usage["output_tokens"] != float64(8) ||
+		usage["total_tokens"] != float64(80) || usage["cached_tokens"] != float64(0) || usage["reasoning_tokens"] != float64(2) || usage["cache_write_tokens"] != nil {
+		t.Fatal("provider accounting lost usage or inferred an unreported measurement")
 	}
 	_, raw := c.session(id)
 	if strings.Contains(stdout+raw, customKey) || requests.Load() != 3 {

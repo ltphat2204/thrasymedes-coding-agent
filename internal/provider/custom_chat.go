@@ -90,12 +90,16 @@ func (p *CustomChat) Stream(ctx context.Context, request agent.ModelRequest, emi
 			Name: tool.Name, Description: tool.Description, Parameters: tool.Schema,
 		}})
 	}
+	type streamOptions struct {
+		IncludeUsage bool `json:"include_usage"`
+	}
 	body, err := json.Marshal(struct {
-		Model    string              `json:"model"`
-		Stream   bool                `json:"stream"`
-		Messages []chatMessage       `json:"messages"`
-		Tools    []chatFunctionEntry `json:"tools,omitempty"`
-	}{p.route.Model, true, messages, tools})
+		Model         string              `json:"model"`
+		Stream        bool                `json:"stream"`
+		StreamOptions streamOptions       `json:"stream_options"`
+		Messages      []chatMessage       `json:"messages"`
+		Tools         []chatFunctionEntry `json:"tools,omitempty"`
+	}{p.route.Model, true, streamOptions{IncludeUsage: true}, messages, tools})
 	if err != nil {
 		return nil, errors.New("could not encode custom Chat Completions request")
 	}
@@ -104,15 +108,20 @@ func (p *CustomChat) Stream(ctx context.Context, request agent.ModelRequest, emi
 		return nil, err
 	}
 	defer res.Body.Close()
+	result := &agent.ModelResponse{Message: agent.Message{Role: "assistant"}, StopReason: "incomplete", Quota: &agent.Quota{Remaining: "unknown"}}
+	requestID := res.Header.Get("x-request-id")
+	if customName.MatchString(requestID) && p.redact(requestID) == requestID {
+		result.RequestID = requestID
+	}
 	if res.StatusCode != http.StatusOK {
-		return nil, customChatRejection(res.StatusCode, readChatError(res.Body))
+		return result, customChatRejection(result, res.StatusCode, readChatError(res.Body))
 	}
 	media, _, _ := mime.ParseMediaType(res.Header.Get("Content-Type"))
 	if media != "text/event-stream" {
-		return nil, errors.New("custom endpoint did not return a Chat Completions event stream")
+		return result, errors.New("custom endpoint did not return a Chat Completions event stream")
 	}
 	res.Body = boundedBody{Reader: io.LimitReader(res.Body, maxResponseBytes), Closer: res.Body}
-	return p.consume(ctx, ssestream.NewDecoder(res), res.Header.Get("x-request-id"), emit)
+	return p.consume(ctx, ssestream.NewDecoder(res), result, emit)
 }
 
 type chatChunk struct {
@@ -143,11 +152,22 @@ type chatUsage struct {
 	} `json:"completion_tokens_details"`
 }
 
-func (p *CustomChat) consume(ctx context.Context, stream ssestream.Decoder, requestID string, emit func(string) error) (*agent.ModelResponse, error) {
-	result := &agent.ModelResponse{Message: agent.Message{Role: "assistant"}, StopReason: "incomplete"}
-	if customName.MatchString(requestID) && p.redact(requestID) == requestID {
-		result.RequestID = requestID
+func (u chatUsage) normalize() *agent.Usage {
+	present := func(n *int64) *int64 {
+		if n == nil || *n < 0 {
+			return nil
+		}
+		return n
 	}
+	usage := agent.Usage{InputTokens: present(u.Prompt), OutputTokens: present(u.Completion), TotalTokens: present(u.Total),
+		CachedTokens: present(u.PromptDetails.Cached), ReasoningTokens: present(u.CompletionDetails.Reasoning)}
+	if usage == (agent.Usage{}) {
+		return nil
+	}
+	return &usage
+}
+
+func (p *CustomChat) consume(ctx context.Context, stream ssestream.Decoder, result *agent.ModelResponse, emit func(string) error) (*agent.ModelResponse, error) {
 	var finish string
 	var calls pendingChatCalls
 	var text strings.Builder
@@ -181,8 +201,7 @@ func (p *CustomChat) consume(ctx context.Context, stream ssestream.Decoder, requ
 		event := stream.Event()
 		data := bytes.TrimSpace(event.Data)
 		if event.Type == "error" {
-			result.StopReason = "error"
-			return result, customChatRejection(0, readChatError(bytes.NewReader(data)))
+			return result, customChatRejection(result, 0, readChatError(bytes.NewReader(data)))
 		}
 		if bytes.Equal(data, []byte("[DONE]")) {
 			if finish == "" {
@@ -215,14 +234,13 @@ func (p *CustomChat) consume(ctx context.Context, stream ssestream.Decoder, requ
 		if json.Unmarshal(data, &chunk) != nil {
 			return result, invalidChatStream
 		}
-		if hasChatField(chunk.Error) {
-			result.StopReason = "error"
-			return result, customChatRejection(0, readChatError(bytes.NewReader(data)))
-		}
 		if chunk.Usage != nil {
-			u := chunk.Usage
-			result.Usage = &agent.Usage{InputTokens: u.Prompt, OutputTokens: u.Completion, TotalTokens: u.Total,
-				CachedTokens: u.PromptDetails.Cached, ReasoningTokens: u.CompletionDetails.Reasoning}
+			if usage := chunk.Usage.normalize(); usage != nil {
+				result.Usage, result.UsageSource = usage, "provider-reported"
+			}
+		}
+		if hasChatField(chunk.Error) {
+			return result, customChatRejection(result, 0, readChatError(bytes.NewReader(data)))
 		}
 		if len(chunk.Choices) == 0 && chunk.Usage != nil {
 			continue
@@ -276,13 +294,23 @@ func readChatError(body io.Reader) chatError {
 	return envelope.Error
 }
 
-func customChatRejection(status int, problem chatError) error {
+func customChatRejection(result *agent.ModelResponse, status int, problem chatError) error {
+	result.StopReason = "error"
 	var message string
 	switch {
 	case status == 401 || status == 403:
 		message = "custom endpoint denied authorization; check the configured credential and model access"
 	case status == 429 || problem.Code == "rate_limit_exceeded" || problem.Code == "insufficient_quota":
-		message = "custom endpoint rate limit or quota reached; check the selected account"
+		message = "custom endpoint rate limit or quota reached (locally observed); check the selected account"
+		switch {
+		case status == http.StatusTooManyRequests:
+			result.Quota.ObservedLimit = "http_429"
+		case status == 0:
+			// Only these two classified codes may reach the trace.
+			result.Quota.ObservedLimit = "stream_" + problem.Code
+		default:
+			result.Quota.ObservedLimit = "http_limit_error"
+		}
 	case status >= 500:
 		message = "custom endpoint is unavailable; try again later"
 	case status == 404 || problem.Param == "model" || problem.Code == "model_not_found" || problem.Code == "invalid_model":
