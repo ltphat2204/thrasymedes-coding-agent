@@ -92,6 +92,24 @@ func TestChatGPTPlanLimitInStreamNeverCompletesOrDispatches(t *testing.T) {
 	}
 }
 
+func TestChatGPTPlanTextReportsUsageWithoutInferringQuota(t *testing.T) {
+	c := newCLI(t)
+	server := planServer(t, "", func(w http.ResponseWriter, r *http.Request) {
+		planCodingRequest(t, r)
+		answer(w, "Done.", obj{"usage": obj{"input_tokens": 12, "output_tokens": 0, "total_tokens": 12}})
+	})
+	signInCodingFixture(t, c, server.URL)
+	cmd := c.chatGPT(server.URL, "", "", "run", "--provider", "chatgpt", "--model", "scripted-coding", "Question")
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	expectExit(t, cmd, 0)
+	for _, want := range []string{"provider-reported token usage", "input=12", "output=0", "quota: unknown"} {
+		if !strings.Contains(stderr.String(), want) {
+			t.Fatalf("missing %q from usage diagnostics: %s", want, stderr.String())
+		}
+	}
+}
+
 func TestChatGPTPlanRateLimitHonorsRetryAfterWithoutRetrying(t *testing.T) {
 	c := newCLI(t)
 	var requests atomic.Int32
