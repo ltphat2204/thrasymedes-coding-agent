@@ -36,57 +36,86 @@ var (
 	errChatGPTPermission    = errors.New("ChatGPT identity verified but ChatGPT plan permission was not granted; run thras accounts login openai to grant it, or manage usage at " + ChatGPTUsageURL)
 )
 
-func LoginChatGPT(ctx context.Context, transport http.RoundTripper, browser Browser) error {
+type ChatGPTLoginOptions struct {
+	NewRegistration bool
+	AccountID       string
+}
+
+func LoginChatGPT(ctx context.Context, transport http.RoundTripper, browser Browser, options ChatGPTLoginOptions) (string, error) {
 	workspace, err := os.Getwd()
 	if err != nil {
-		return errChatGPTStore
+		return "", errChatGPTStore
 	}
 	dir, err := chatGPTDir(true, workspace)
 	if err != nil {
-		return err
+		return "", err
 	}
 	unlock, err := lockChatGPT(dir)
 	if err != nil {
-		return err
+		return "", err
 	}
 	defer unlock()
 	existing, err := readChatGPTConnection(dir)
 	if err != nil && !os.IsNotExist(err) {
-		return err
+		return "", err
 	}
-	if existing != nil && existing.HasPlanPermission() {
-		return errors.New("a ChatGPT connection already exists; sign out before replacing it")
+	selected, err := selectChatGPTRegistration(dir, existing, options)
+	if err != nil {
+		return "", err
 	}
 	hostID, err := chatGPTHostID(dir)
 	if err != nil {
-		return err
+		return "", err
 	}
 	var signIn chatGPTSignIn
-	if existing != nil {
-		signIn = chatGPTSignIn{clientID: existing.ClientID, consent: true}
+	if selected != nil {
+		signIn = chatGPTSignIn{clientID: selected.ClientID, idTokenHint: selected.IDToken,
+			consent: !selected.SignedOut && !selected.HasPlanPermission()}
 	}
 	grant, err := authorizeChatGPT(ctx, browser, hostID, signIn)
 	if err != nil {
-		return err
+		return "", err
 	}
 	conn, err := exchangeChatGPTGrant(ctx, chatGPTHTTPClient(transport), grant, hostID)
 	if err != nil {
-		return err
+		return "", err
 	}
-	if existing != nil && conn.AccountID() != existing.AccountID() {
-		return errors.New("authorization returned a different ChatGPT identity; original connection unchanged")
+	account := conn.AccountID()
+	if selected != nil && account != selected.AccountID() {
+		return "", errors.New("authorization returned a different ChatGPT identity; original connection unchanged")
 	}
-	b, err := json.Marshal(conn)
-	if err != nil {
-		return errChatGPTStore
+	if existing != nil && account != existing.AccountID() {
+		if err := archiveChatGPTRegistration(dir, existing); err != nil {
+			return "", err
+		}
 	}
-	if err := privateChatGPTWrite(dir, chatGPTConnectionFile, b); err != nil {
-		return err
+	if err := saveChatGPTConnection(dir, conn); err != nil {
+		return "", err
 	}
 	if !conn.HasPlanPermission() {
-		return errChatGPTPermission
+		return account, errChatGPTPermission
 	}
-	return nil
+	return account, nil
+}
+
+func selectChatGPTRegistration(dir string, existing *ChatGPTConnection, options ChatGPTLoginOptions) (*ChatGPTConnection, error) {
+	if options.AccountID != "" && (!ValidChatGPTAccountID(options.AccountID) || options.NewRegistration) {
+		return nil, errors.New("select a saved ChatGPT account by its account ID or use --new")
+	}
+	switching := options.NewRegistration || (options.AccountID != "" && (existing == nil || existing.AccountID() != options.AccountID))
+	if existing != nil && !existing.SignedOut {
+		_, accessErr := existing.InferenceCredential()
+		if switching || (accessErr == nil && time.Now().Add(chatGPTRefreshSkew).Before(existing.expiresAt())) {
+			return nil, errors.New("a ChatGPT connection already exists; sign out before replacing it")
+		}
+	}
+	if options.NewRegistration {
+		return nil, nil
+	}
+	if switching {
+		return loadChatGPTRegistration(dir, options.AccountID)
+	}
+	return existing, nil
 }
 
 // Authorization and catalog requests never follow redirects. Tests substitute
@@ -122,13 +151,8 @@ func exchangeChatGPTGrant(ctx context.Context, client *http.Client, grant chatGP
 	if json.NewDecoder(res.Body).Decode(&conn.chatGPTTokens) != nil || conn.IDToken == "" {
 		return nil, errChatGPTIdentity
 	}
-	keys := oidc.NewRemoteKeySet(oidc.ClientContext(ctx, client), chatGPTIssuer+"/.well-known/jwks.json")
-	verifier := oidc.NewVerifier(chatGPTIssuer, keys, &oidc.Config{ClientID: grant.clientID, SupportedSigningAlgs: []string{oidc.RS256}})
-	id, err := verifier.Verify(ctx, conn.IDToken)
-	if err != nil || id.Subject == "" || id.IssuedAt.IsZero() || subtle.ConstantTimeCompare([]byte(id.Nonce), []byte(grant.nonce)) != 1 {
-		return nil, errChatGPTIdentity
-	}
-	if id.AccessTokenHash != "" && id.VerifyAccessToken(conn.AccessToken) != nil {
+	id, err := verifyChatGPTIdentity(ctx, client, grant.clientID, conn.IDToken, conn.AccessToken)
+	if err != nil || subtle.ConstantTimeCompare([]byte(id.Nonce), []byte(grant.nonce)) != 1 {
 		return nil, errChatGPTIdentity
 	}
 	conn.Subject = id.Subject
@@ -138,6 +162,16 @@ func exchangeChatGPTGrant(ctx context.Context, client *http.Client, grant chatGP
 		}
 	}
 	return conn, nil
+}
+
+func verifyChatGPTIdentity(ctx context.Context, client *http.Client, clientID, token, access string) (*oidc.IDToken, error) {
+	keys := oidc.NewRemoteKeySet(oidc.ClientContext(ctx, client), chatGPTIssuer+"/.well-known/jwks.json")
+	verifier := oidc.NewVerifier(chatGPTIssuer, keys, &oidc.Config{ClientID: clientID, SupportedSigningAlgs: []string{oidc.RS256}})
+	id, err := verifier.Verify(ctx, token)
+	if err != nil || id.Subject == "" || id.IssuedAt.IsZero() || (id.AccessTokenHash != "" && id.VerifyAccessToken(access) != nil) {
+		return nil, errChatGPTIdentity
+	}
+	return id, nil
 }
 
 type chatGPTGrant struct {
@@ -151,8 +185,8 @@ func randomURLToken() string {
 }
 
 type chatGPTSignIn struct {
-	clientID string
-	consent  bool
+	clientID, idTokenHint string
+	consent               bool
 }
 
 func authorizeChatGPT(ctx context.Context, browser Browser, hostID string, signIn chatGPTSignIn) (chatGPTGrant, error) {
@@ -171,8 +205,28 @@ func authorizeChatGPT(ctx context.Context, browser Browser, hostID string, signI
 		err   error
 	}
 	pending := make(chan result, 1)
+	// A one-use loopback launch URL keeps the retained ID token out of the
+	// OS browser launcher's arguments. Only OpenAI receives the hint.
+	launchPath := "/auth/start/" + randomURLToken()
+	launch := make(chan string, 1)
 	server := &http.Server{ReadHeaderTimeout: 5 * time.Second, WriteTimeout: 5 * time.Second, MaxHeaderBytes: 16 << 10, Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodGet || r.Host != listener.Addr().String() || r.URL.Path != "/auth/callback" {
+		if r.Method != http.MethodGet || r.Host != listener.Addr().String() {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("Referrer-Policy", "no-referrer")
+		if r.URL.Path == launchPath {
+			select {
+			case target := <-launch:
+				w.Header().Set("Location", target)
+				w.WriteHeader(http.StatusFound)
+			default:
+				http.NotFound(w, r)
+			}
+			return
+		}
+		if r.URL.Path != "/auth/callback" {
 			http.NotFound(w, r)
 			return
 		}
@@ -195,8 +249,6 @@ func authorizeChatGPT(ctx context.Context, browser Browser, hostID string, signI
 			}
 			res.grant = chatGPTGrant{code: q.Get("code"), clientID: issued, verifier: verifier, redirect: redirect, nonce: nonce}
 		}
-		w.Header().Set("Cache-Control", "no-store")
-		w.Header().Set("Referrer-Policy", "no-referrer")
 		fmt.Fprintln(w, "Return to Thrasymedes to see the sign-in result.")
 		if f, ok := w.(http.Flusher); ok {
 			f.Flush()
@@ -220,11 +272,19 @@ func authorizeChatGPT(ctx context.Context, browser Browser, hostID string, signI
 		q.Set("agent_name_hint", "Thrasymedes")
 	} else {
 		q.Set("client_id", signIn.clientID)
+		if signIn.idTokenHint != "" {
+			q.Set("id_token_hint", signIn.idTokenHint)
+		}
 		if signIn.consent {
 			q.Set("prompt", "consent")
 		}
 	}
-	if err := browser(ctx, chatGPTIssuer+"/api/accounts/authorize?"+q.Encode()); err != nil {
+	address := chatGPTIssuer + "/api/accounts/authorize?" + q.Encode()
+	if signIn.idTokenHint != "" {
+		launch <- address
+		address = "http://" + listener.Addr().String() + launchPath
+	}
+	if err := browser(ctx, address); err != nil {
 		return chatGPTGrant{}, errors.New("could not open the ChatGPT sign-in browser")
 	}
 	select {

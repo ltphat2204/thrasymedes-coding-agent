@@ -1,8 +1,10 @@
 package provider
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -35,17 +37,26 @@ type chatGPTTokens struct {
 
 type ChatGPTConnection struct {
 	chatGPTTokens
-	Issuer   string    `json:"issuer"`
-	Subject  string    `json:"subject"`
-	ClientID string    `json:"client_id"`
-	HostID   string    `json:"ext_agent_host_id"`
-	SavedAt  time.Time `json:"saved_at"`
+	Issuer    string    `json:"issuer"`
+	Subject   string    `json:"subject"`
+	ClientID  string    `json:"client_id"`
+	HostID    string    `json:"ext_agent_host_id"`
+	SavedAt   time.Time `json:"saved_at"`
+	SignedOut bool      `json:"signed_out,omitempty"`
 }
 
 // AccountID binds the route to a verified subject and registration (workspace),
 // not to the current access token. No token or user identifier enters the log.
 func (c *ChatGPTConnection) AccountID() string {
 	return fmt.Sprintf("%x", sha256.Sum256([]byte("thras/chatgpt/account/v1\x00"+c.Issuer+"\x00"+c.Subject+"\x00"+c.ClientID)))
+}
+
+func ValidChatGPTAccountID(s string) bool {
+	if len(s) != sha256.Size*2 || s != strings.ToLower(s) {
+		return false
+	}
+	_, err := hex.DecodeString(s)
+	return err == nil
 }
 
 // Secrets identifies local credential material to exclude from model and tool data.
@@ -62,11 +73,31 @@ func (c *ChatGPTConnection) HasPlanPermission() bool {
 	return false
 }
 
-func (c *ChatGPTConnection) InferenceCredential() (string, error) {
-	if !c.HasPlanPermission() {
-		return "", errChatGPTPermission
+func (c *ChatGPTConnection) RequirePlan() error {
+	if c.SignedOut {
+		return errChatGPTLoginRequired
 	}
-	if c.AccessToken == "" || !strings.EqualFold(c.TokenType, "Bearer") || c.ExpiresIn <= 0 || c.ExpiresIn > int64((1<<63-1)/time.Second) || !time.Now().Before(c.SavedAt.Add(time.Duration(c.ExpiresIn)*time.Second)) {
+	if c.AccessToken == "" && c.RefreshToken == "" {
+		return errChatGPTReauthorize
+	}
+	if !c.HasPlanPermission() {
+		return errChatGPTPermission
+	}
+	return nil
+}
+
+func (c *ChatGPTConnection) expiresAt() time.Time {
+	if c.ExpiresIn <= 0 || c.ExpiresIn > int64((1<<63-1)/time.Second) {
+		return time.Time{}
+	}
+	return c.SavedAt.Add(time.Duration(c.ExpiresIn) * time.Second)
+}
+
+func (c *ChatGPTConnection) InferenceCredential() (string, error) {
+	if err := c.RequirePlan(); err != nil {
+		return "", err
+	}
+	if c.AccessToken == "" || !strings.EqualFold(c.TokenType, "Bearer") || !time.Now().Before(c.expiresAt()) {
 		return "", errors.New("ChatGPT plan authorization expired or is invalid; restore the ChatGPT connection")
 	}
 	return c.AccessToken, nil
@@ -177,7 +208,11 @@ func privateChatGPTRead(dir, name string) ([]byte, error) {
 }
 
 func readChatGPTConnection(dir string) (*ChatGPTConnection, error) {
-	b, err := privateChatGPTRead(dir, chatGPTConnectionFile)
+	return readChatGPTRegistration(dir, chatGPTConnectionFile)
+}
+
+func readChatGPTRegistration(dir, name string) (*ChatGPTConnection, error) {
+	b, err := privateChatGPTRead(dir, name)
 	if err != nil {
 		if os.IsNotExist(err) {
 			return nil, err
@@ -188,7 +223,43 @@ func readChatGPTConnection(dir string) (*ChatGPTConnection, error) {
 	if json.Unmarshal(b, &c) != nil || c.Issuer != chatGPTIssuer || c.Subject == "" || c.ClientID == "" || c.ClientID == dynamicClient || c.HostID == "" {
 		return nil, errChatGPTStore
 	}
+	host, err := privateChatGPTRead(dir, chatGPTHostFile)
+	if err != nil || c.HostID != string(host) {
+		return nil, errChatGPTStore
+	}
 	return &c, nil
+}
+
+func archiveChatGPTRegistration(dir string, conn *ChatGPTConnection) error {
+	if !conn.SignedOut {
+		return errChatGPTStore
+	}
+	archived := *conn
+	archived.chatGPTTokens = chatGPTTokens{}
+	return writeChatGPTRegistration(dir, "chatgpt-account-"+conn.AccountID()+".json", &archived)
+}
+
+func loadChatGPTRegistration(dir, account string) (*ChatGPTConnection, error) {
+	conn, err := readChatGPTRegistration(dir, "chatgpt-account-"+account+".json")
+	if os.IsNotExist(err) {
+		return nil, errors.New("saved ChatGPT account not found; use the account ID shown at sign-in")
+	}
+	if err != nil || !conn.SignedOut || conn.AccountID() != account || conn.AccessToken != "" || conn.RefreshToken != "" || conn.IDToken != "" {
+		return nil, errChatGPTStore
+	}
+	return conn, nil
+}
+
+func saveChatGPTConnection(dir string, conn *ChatGPTConnection) error {
+	return writeChatGPTRegistration(dir, chatGPTConnectionFile, conn)
+}
+
+func writeChatGPTRegistration(dir, name string, conn *ChatGPTConnection) error {
+	b, err := json.Marshal(conn)
+	if err != nil {
+		return errChatGPTStore
+	}
+	return privateChatGPTWrite(dir, name, b)
 }
 
 func privateChatGPTWrite(dir, name string, b []byte) error {
@@ -226,6 +297,29 @@ func chatGPTHostID(dir string) (string, error) {
 	return host, privateChatGPTWrite(dir, chatGPTHostFile, []byte(host))
 }
 
+var errChatGPTBusy = errors.New("another thras process is updating the ChatGPT connection; try again shortly")
+
+func waitChatGPTLock(ctx context.Context, dir string) (func(), error) {
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	ticker := time.NewTicker(20 * time.Millisecond)
+	defer ticker.Stop()
+	for {
+		if ctx.Err() != nil {
+			return nil, errChatGPTBusy
+		}
+		unlock, err := lockChatGPT(dir)
+		if !errors.Is(err, errChatGPTBusy) {
+			return unlock, err
+		}
+		select {
+		case <-ctx.Done():
+			return nil, errChatGPTBusy
+		case <-ticker.C:
+		}
+	}
+}
+
 func lockChatGPT(dir string) (func(), error) {
 	fd, err := unix.Open(filepath.Join(dir, "chatgpt.lock"), unix.O_CREAT|unix.O_NOFOLLOW|unix.O_CLOEXEC|unix.O_RDWR, 0600)
 	if err != nil {
@@ -233,7 +327,10 @@ func lockChatGPT(dir string) (func(), error) {
 	}
 	if err := unix.Flock(fd, unix.LOCK_EX|unix.LOCK_NB); err != nil {
 		_ = unix.Close(fd)
-		return nil, errors.New("another thras process is updating the ChatGPT connection; try again shortly")
+		if errors.Is(err, unix.EWOULDBLOCK) || errors.Is(err, unix.EINTR) {
+			return nil, errChatGPTBusy
+		}
+		return nil, errChatGPTStore
 	}
 	return func() { _ = unix.Close(fd) }, nil
 }
