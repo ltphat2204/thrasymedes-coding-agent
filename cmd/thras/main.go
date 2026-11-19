@@ -127,8 +127,8 @@ func run(ctx context.Context, command string, args []string, stdout, stderr io.W
 		return output.fail("setup", "", err.Error())
 	}
 	defer s.Close()
-	if *providerName == "chatgpt" {
-		fmt.Fprintln(stderr, "Using ChatGPT plan.", provider.ChatGPTEndpoint, "model:", *model, "· Manage usage:", provider.ChatGPTUsageURL)
+	if name, endpoint, model := s.Route(); name == "chatgpt" {
+		fmt.Fprintln(stderr, "Using ChatGPT plan.", endpoint, "model:", model, "· Manage usage:", provider.ChatGPTUsageURL)
 	}
 	var approve agent.Approve
 	if !*nonInteractive {
