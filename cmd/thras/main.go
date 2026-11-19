@@ -81,6 +81,9 @@ func entrypointWithBrowser(args []string, stdout, stderr io.Writer, transport ht
 		fmt.Fprintln(stdout, "ChatGPT connection authorized. Using ChatGPT plan. Manage usage:", provider.ChatGPTUsageURL)
 		return 0
 	case "models":
+		if len(args) > 1 && args[1] == "probe" {
+			return probeModel(ctx, args[2:], stdout, stderr, transport)
+		}
 		return listModels(ctx, args[1:], stdout, stderr, transport)
 	case "run", "chat", "resume":
 		return run(ctx, args[0], args[1:], stdout, stderr, transport)
@@ -96,6 +99,7 @@ const usage = `Usage: thras run [OPTIONS] 'question'
        thras accounts login openai [--new | --account ACCOUNT_ID]
        thras accounts logout openai
        thras models list --provider chatgpt | --endpoint ENDPOINT
+       thras models probe --provider chatgpt --model MODEL
 Options: --provider openai|chatgpt, --model MODEL_OR_ROUTE, --output text|json|jsonl, --non-interactive`
 
 const maxPrompt = 32768
@@ -167,6 +171,7 @@ func run(ctx context.Context, command string, args []string, stdout, stderr io.W
 		fmt.Fprintln(stderr, "Using custom endpoint:", endpoint, "· account:", account, "· model:", model, "· quota: unknown")
 	}
 	if name, endpoint, model := s.Route(); name == "chatgpt" {
+		output.chatGPTPlan = true
 		fmt.Fprintln(stderr, "Using ChatGPT plan.", endpoint, "model:", model, "· Manage usage:", provider.ChatGPTUsageURL)
 	}
 	var approve agent.Approve

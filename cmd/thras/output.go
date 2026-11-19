@@ -15,9 +15,15 @@ import (
 type presentation struct {
 	format         string
 	stdout, stderr io.Writer
+	chatGPTPlan    bool
 }
 
 func (p presentation) emit(event session.Event, data any) error {
+	if response, ok := data.(*agent.ModelResponse); ok && p.chatGPTPlan && response.Quota != nil && p.format != "jsonl" {
+		if err := reportPlanUsage(p.stderr, response); err != nil {
+			return err
+		}
+	}
 	switch p.format {
 	case "jsonl":
 		if response, ok := data.(*agent.ModelResponse); ok {
@@ -65,6 +71,28 @@ func (p presentation) emit(event session.Event, data any) error {
 		}
 	}
 	return nil
+}
+
+func reportPlanUsage(w io.Writer, response *agent.ModelResponse) error {
+	var fields []string
+	if u := response.Usage; u != nil {
+		for _, field := range []struct {
+			name  string
+			value *int64
+		}{
+			{"input", u.InputTokens}, {"output", u.OutputTokens}, {"total", u.TotalTokens},
+			{"cached", u.CachedTokens}, {"cache_write", u.CacheWriteTokens}, {"reasoning", u.ReasoningTokens},
+		} {
+			if field.value != nil {
+				fields = append(fields, field.name+"="+strconv.FormatInt(*field.value, 10))
+			}
+		}
+	}
+	if len(fields) == 0 {
+		fields = []string{"unknown"}
+	}
+	_, err := fmt.Fprintf(w, "[ChatGPT plan · provider-reported token usage: %s · quota: %s]\n", strings.Join(fields, ", "), response.Quota.Remaining)
+	return err
 }
 
 // Render untrusted model text without letting it reposition the cursor or
