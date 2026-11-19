@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -28,6 +29,9 @@ type customLoopbackTransport string
 
 func (s customLoopbackTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	if s == "" || req.URL.Scheme+"://"+req.URL.Host != string(s) {
+		if log := os.Getenv("THRAS_TEST_UNSCRIPTED_LOG"); log != "" {
+			_ = os.WriteFile(log, []byte("unexpected HTTP request\n"), 0600)
+		}
 		return nil, fmt.Errorf("test refuses a non-scripted provider request")
 	}
 	return http.DefaultTransport.RoundTrip(req)
@@ -62,7 +66,7 @@ func customCLI(t *testing.T, endpoint string) cliFixture {
 func customCommand(c cliFixture, endpoint string, args ...string) *exec.Cmd {
 	cmd := c.cmd(endpoint, args...)
 	cmd.Args[1] = "-test.run=^TestCustomCLIProcess$"
-	cmd.Env = append(cmd.Env, "LAB_A_KEY="+customKey)
+	cmd.Env = append(cmd.Env, "LAB_A_KEY="+customKey, "THRAS_TEST_UNSCRIPTED_LOG="+filepath.Join(c.home, "unscripted-request"))
 	return cmd
 }
 
@@ -160,5 +164,104 @@ func TestCustomSelectedModelRunsWithoutCatalog(t *testing.T) {
 	if pinned["provider"] != "openai-chat-completions" || pinned["account"] != "gateway-a" || pinned["model"] != "vendor/coding-model" ||
 		!strings.Contains(fmt.Sprint(pinned["endpoint"]), server.URL+"/custom/v1") || strings.Contains(raw, customKey) {
 		t.Fatalf("session did not pin the actual custom route or exposed credential material: %v", pinned)
+	}
+}
+
+func TestCustomEndpointFailuresNeverReroute(t *testing.T) {
+	for _, tc := range []struct {
+		name, want string
+		status     int
+		list       bool
+	}{
+		{"catalog redirect", "redirect refused", http.StatusTemporaryRedirect, true},
+		{"inference redirect", "redirect refused", http.StatusTemporaryRedirect, false},
+		{"unavailable", "custom endpoint is unavailable", http.StatusServiceUnavailable, false},
+		{"invalid model", "custom model not found or unavailable", http.StatusBadRequest, false},
+		{"authorization", "check the configured credential and model access", http.StatusUnauthorized, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var requests atomic.Int32
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				requests.Add(1)
+				path := "/custom/v1/chat/completions"
+				if tc.list {
+					path = "/custom/v1/models"
+				}
+				if r.URL.RequestURI() != path || r.Header.Get("Authorization") != "Bearer "+customKey {
+					t.Error("custom request hit an unexpected target or sent the wrong credential")
+				}
+				if tc.status == http.StatusTemporaryRedirect {
+					// Same origin redirects normally forward Authorization; none may be followed.
+					w.Header().Set("Location", "/must-not-follow")
+				}
+				w.WriteHeader(tc.status)
+				fmt.Fprintf(w, `{"error":{"code":"model_not_found","message":%q}}`, customKey)
+			}))
+			defer server.Close()
+			c := customCLI(t, server.URL)
+			args := []string{"run", "--model", "custom-a", "hello"}
+			if tc.list {
+				args = []string{"models", "list", "--endpoint", "lab-a"}
+			}
+			out, err := customCommand(c, server.URL, args...).CombinedOutput()
+			if err == nil || !strings.Contains(string(out), tc.want) || strings.Contains(string(out), customKey) || requests.Load() != 1 {
+				t.Fatalf("expected only the configured origin to receive one request and a redacted failure: %v\n%s", err, out)
+			}
+			assertNoUnscriptedCustomRequest(t, c)
+		})
+	}
+}
+
+func assertNoUnscriptedCustomRequest(t *testing.T, c cliFixture) {
+	t.Helper()
+	if _, err := os.Stat(filepath.Join(c.home, "unscripted-request")); !os.IsNotExist(err) {
+		t.Fatalf("CLI attempted another provider destination or could not inspect transport evidence: %v", err)
+	}
+}
+
+func TestCustomFinishWithoutTerminalEventFails(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		customChoice(w, obj{"content": "partial response"}, nil)
+		customChoice(w, obj{}, "stop")
+		// Clean HTTP EOF is not equivalent to receiving the Chat terminal event.
+	}))
+	defer server.Close()
+	c := customCLI(t, server.URL)
+	out, err := customCommand(c, server.URL, "run", "--model", "custom-a", "reply").CombinedOutput()
+	if err == nil || !strings.Contains(string(out), "ended without a complete response") || strings.Contains(string(out), "[completed;") {
+		t.Fatalf("expected incomplete stream to fail: %v\n%s", err, out)
+	}
+	assertNoUnscriptedCustomRequest(t, c)
+}
+
+func TestCustomOriginAndCredentialMustBeExplicitlyTrusted(t *testing.T) {
+	for _, tc := range []struct {
+		name, base, want string
+		configure        func(cliFixture, string)
+		overrideEnv      []string
+	}{
+		{"public HTTP", "http://custom.example", "requires a trusted HTTPS or numeric loopback HTTP", nil, nil},
+		{"URL with userinfo", "https://" + customKey + "@example.test", "requires a trusted HTTPS or numeric loopback HTTP", nil, nil},
+		{"missing own credential", "http://127.0.0.1:1", "custom credential is missing", nil, []string{"LAB_A_KEY="}},
+		{"project cannot authorize the origin", "http://127.0.0.1:1", "no enabled custom account configured", func(c cliFixture, base string) {
+			if err := os.Remove(filepath.Join(c.home, ".config", "thras", "config.yaml")); err != nil {
+				c.t.Fatal(err)
+			}
+			c.file(".thras/config.yaml", customConfig(base))
+		}, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c := customCLI(t, tc.base)
+			if tc.configure != nil {
+				tc.configure(c, tc.base)
+			}
+			cmd := customCommand(c, "", "models", "list", "--endpoint", "lab-a")
+			cmd.Env = slices.Concat(cmd.Env, tc.overrideEnv)
+			out, err := cmd.CombinedOutput()
+			if err == nil || !strings.Contains(string(out), tc.want) || strings.Contains(string(out), customKey) {
+				t.Fatalf("expected an actionable, redacted trust error before HTTP: %v\n%s", err, out)
+			}
+			assertNoUnscriptedCustomRequest(t, c)
+		})
 	}
 }

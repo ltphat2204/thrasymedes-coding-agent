@@ -140,7 +140,8 @@ func (c *CustomConfig) resolveAccount(name string) (CustomRoute, error) {
 func customBaseURL(raw string) (string, error) {
 	invalid := errors.New("custom endpoint requires a trusted HTTPS or numeric loopback HTTP API base without user info, query, or fragment")
 	u, err := url.Parse(raw)
-	if err != nil || u.Hostname() == "" || u.User != nil || u.Opaque != "" || u.RawQuery != "" || u.ForceQuery || strings.ContainsAny(raw, "#%") {
+	if err != nil || u.Hostname() == "" || u.User != nil || u.Opaque != "" || u.RawQuery != "" || u.ForceQuery ||
+		strings.ContainsAny(raw, "#%\\") || strings.IndexFunc(raw, func(r rune) bool { return r < '!' || r > '~' }) >= 0 {
 		return "", invalid
 	}
 	u.Host = strings.ToLower(u.Host)
@@ -149,7 +150,7 @@ func customBaseURL(raw string) (string, error) {
 		return "", invalid
 	}
 	prefix := strings.TrimRight(u.Path, "/")
-	if prefix != "" && (prefix != path.Clean(prefix) || strings.ContainsAny(prefix, "\\ \t\r\n")) {
+	if prefix != "" && prefix != path.Clean(prefix) {
 		return "", invalid
 	}
 	u.Path = prefix

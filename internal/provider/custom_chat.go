@@ -229,10 +229,10 @@ func customChatRejection(status int, problem chatError) error {
 		message = "custom endpoint denied authorization; check the configured credential and model access"
 	case status == 429 || problem.Code == "rate_limit_exceeded" || problem.Code == "insufficient_quota":
 		message = "custom endpoint rate limit or quota reached; check the selected account"
-	case status == 404 || problem.Param == "model" || problem.Code == "model_not_found" || problem.Code == "invalid_model":
-		message = "custom model not found or unavailable; check the configured model ID, API base, and access"
 	case status >= 500:
 		message = "custom endpoint is unavailable; try again later"
+	case status == 404 || problem.Param == "model" || problem.Code == "model_not_found" || problem.Code == "invalid_model":
+		message = "custom model not found or unavailable; check the configured model ID, API base, and access"
 	default:
 		message = "custom endpoint rejected Chat Completions; check model access and streaming or tool support"
 	}
