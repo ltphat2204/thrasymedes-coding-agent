@@ -27,9 +27,16 @@ type Tool struct {
 }
 
 type ToolResult struct {
-	Content   string `json:"content,omitempty"`
-	Truncated bool   `json:"truncated,omitempty"`
-	Error     string `json:"error,omitempty"`
+	Content   string       `json:"content,omitempty"`
+	Truncated bool         `json:"truncated,omitempty"`
+	Error     string       `json:"error,omitempty"`
+	Check     *CheckResult `json:"check,omitempty"`
+}
+
+type CheckResult struct {
+	Status   string `json:"status"`
+	ExitCode *int   `json:"exit_code,omitempty"`
+	Signal   string `json:"signal,omitempty"`
 }
 
 // Item order matters for provider continuation. Only the originating adapter

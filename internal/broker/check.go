@@ -1,0 +1,170 @@
+package broker
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"syscall"
+	"time"
+	"unicode/utf8"
+
+	"thrasymedes/internal/agent"
+)
+
+const (
+	checkTool        = "run_project_check"
+	checkTime        = 10 * time.Second
+	checkDrainTime   = time.Second
+	checkOutputLimit = 8192
+)
+
+type projectCheck struct {
+	argv   []string
+	review string
+}
+
+func parseCheck(workspace, secret, config string) (projectCheck, error) {
+	if config == "" {
+		return projectCheck{}, nil
+	}
+	invalid := errors.New("THRAS_PROJECT_CHECK must be a bounded JSON array of strings with an absolute executable path first")
+	var fields []*string
+	if len(config) > reviewLimit || !utf8.ValidString(config) || json.Unmarshal([]byte(config), &fields) != nil || len(fields) == 0 {
+		return projectCheck{}, invalid
+	}
+	argv, quoted := make([]string, 0, len(fields)), make([]string, 0, len(fields))
+	for _, arg := range fields {
+		if arg == nil || strings.ContainsAny(*arg, "\x00\ufffd") || (secret != "" && strings.Contains(*arg, secret)) {
+			return projectCheck{}, invalid
+		}
+		argv = append(argv, *arg)
+		quoted = append(quoted, strconv.QuoteToASCII(*arg))
+	}
+	if !filepath.IsAbs(argv[0]) {
+		return projectCheck{}, invalid
+	}
+	review := fmt.Sprintf("\nRun project check in workspace %s\nargv: [%s]\nThis runs with the developer's privileges and is not OS-sandboxed. Approve only in a trusted disposable workspace.",
+		strconv.QuoteToASCII(workspace), strings.Join(quoted, ", "))
+	if len(review) > reviewLimit {
+		return projectCheck{}, invalid
+	}
+	return projectCheck{argv: argv, review: review}, nil
+}
+
+func checkDefinition() agent.Tool {
+	return agent.Tool{
+		Name: checkTool, Description: "Request the developer-configured project check. The developer must approve each invocation. Takes no arguments.",
+		Schema: map[string]any{"type": "object", "properties": map[string]any{}, "additionalProperties": false},
+	}
+}
+
+func (b *Workspace) prepareCheck(args string) (agent.Action, agent.ToolResult) {
+	if _, err := stringArgs(args); err != nil {
+		return agent.Action{}, agent.ToolResult{Error: "invalid run_project_check arguments: expected an empty object"}
+	}
+	if b.check.review == "" {
+		return agent.Action{}, agent.ToolResult{Error: "no developer project check configured"}
+	}
+	return agent.Action{Review: b.check.review, Run: b.runCheck}, agent.ToolResult{}
+}
+
+func (b *Workspace) runCheck(turn context.Context, start func() error) (agent.ToolResult, error) {
+	const stale = "project check not started: the reviewed workspace moved or changed identity"
+	if turn.Err() != nil {
+		return agent.ToolResult{Error: "turn stopped before project check started"}, nil
+	}
+	if !b.workspaceStillSelected() {
+		return agent.ToolResult{Error: stale}, nil
+	}
+	if err := start(); err != nil {
+		return agent.ToolResult{}, err
+	}
+	if !b.workspaceStillSelected() {
+		return agent.ToolResult{Error: stale}, nil
+	}
+
+	ctx, cancel := context.WithTimeout(turn, checkTime)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, b.check.argv[0], b.check.argv[1:]...)
+	cmd.Dir = b.workspace.Name()
+	cmd.Env = []string{} // non-nil: inherit nothing (including PWD and provider credentials)
+	// The child reads /dev/null and has its own session/process group. Never
+	// signal the CLI's group or rely on WaitDelay for group cancellation.
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	cmd.Cancel = func() error {
+		if err := syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL); err != syscall.ESRCH {
+			return err
+		}
+		return os.ErrProcessDone
+	}
+	cmd.WaitDelay = checkDrainTime
+	var captured checkOutput
+	cmd.Stdout, cmd.Stderr = &captured, &captured
+
+	if err := cmd.Start(); err != nil {
+		return agent.ToolResult{Check: &agent.CheckResult{Status: "start_failed"}, Error: "could not start the configured project check; verify the executable and workspace"}, nil
+	}
+	err := cmd.Wait()
+	observed := &agent.CheckResult{Status: "passed"}
+	if code := cmd.ProcessState.ExitCode(); code >= 0 {
+		observed.ExitCode = &code
+	}
+	if status, ok := cmd.ProcessState.Sys().(syscall.WaitStatus); ok && status.Signaled() {
+		observed.Signal = status.Signal().String()
+	}
+	content, truncated := captured.result(b.secret)
+	result := agent.ToolResult{Check: observed, Content: content, Truncated: truncated}
+	switch {
+	case errors.Is(ctx.Err(), context.DeadlineExceeded):
+		observed.Status = "timed_out"
+		result.Error = "project check timed out; effects were not rolled back"
+	case errors.Is(ctx.Err(), context.Canceled):
+		observed.Status = "cancelled"
+		result.Error = "project check cancelled; effects were not rolled back"
+	case errors.Is(err, exec.ErrWaitDelay):
+		observed.Status = "output_drain_failed"
+		result.Error = "project check exited but its output pipes did not close in time"
+	case err != nil:
+		observed.Status = "failed"
+		result.Error = "project check did not pass"
+	}
+	return result, nil
+}
+
+// Retain one fixed budget across stdout and stderr, but continue draining so a
+// verbose child does not block on a full pipe. os/exec serializes writes to the
+// same writer; no ordering between concurrent writers in the child is assumed.
+type checkOutput struct {
+	data      bytes.Buffer
+	truncated bool
+}
+
+func (w *checkOutput) Write(p []byte) (int, error) {
+	n := min(len(p), checkOutputLimit-w.data.Len())
+	_, _ = w.data.Write(p[:n])
+	w.truncated = w.truncated || n < len(p)
+	return len(p), nil
+}
+
+func (w *checkOutput) result(secret string) (string, bool) {
+	content := w.data.String()
+	if secret != "" {
+		content = strings.ReplaceAll(content, secret, "[REDACTED]")
+	}
+	content = strings.ToValidUTF8(content, "\ufffd")
+	if len(content) > checkOutputLimit {
+		content = content[:checkOutputLimit]
+		for !utf8.ValidString(content) {
+			content = content[:len(content)-1]
+		}
+		w.truncated = true
+	}
+	return content, w.truncated
+}

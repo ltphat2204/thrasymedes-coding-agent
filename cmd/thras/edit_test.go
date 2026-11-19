@@ -20,7 +20,7 @@ import (
 	"github.com/creack/pty"
 )
 
-const editPrompt = "Type yes to approve this action, or no to deny: "
+const approvalPrompt = "Type yes to approve this action, or no to deny: "
 
 func editCall(id, path, content string) obj {
 	args, _ := json.Marshal(obj{"path": path, "content": content})
@@ -29,11 +29,16 @@ func editCall(id, path, content string) obj {
 
 func editServer(t *testing.T, calls []obj, result func(obj)) *httptest.Server {
 	t.Helper()
+	return toolServer(t, "edit_file", calls, result)
+}
+
+func toolServer(t *testing.T, name string, calls []obj, result func(obj)) *httptest.Server {
+	t.Helper()
 	var rounds atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body := readRequest(t, r)
-		if !strings.Contains(body, `"name":"edit_file"`) {
-			t.Error("the CLI did not advertise edit_file")
+		if !strings.Contains(body, `"name":"`+name+`"`) {
+			t.Errorf("the CLI did not advertise %s", name)
 		}
 		if rounds.Add(1) == 1 {
 			complete(w, calls, nil)
@@ -64,7 +69,7 @@ func editServer(t *testing.T, calls []obj, result func(obj)) *httptest.Server {
 			}
 		}
 		result(results)
-		answer(w, "Edit outcome received.", nil)
+		answer(w, "Tool outcome received.", nil)
 	}))
 	t.Cleanup(server.Close)
 	return server
@@ -88,7 +93,7 @@ func openTestTTY(t *testing.T) (master, slave *os.File) {
 	return master, slave
 }
 
-func startTTYEdit(t *testing.T, cmd *exec.Cmd) (*os.File, func() string, func(int) []obj) {
+func startTTYRun(t *testing.T, cmd *exec.Cmd) (*os.File, func() string, func(int) []obj) {
 	t.Helper()
 	master, slave := openTestTTY(t)
 	cmd.Stdin, cmd.Stderr = slave, slave
@@ -105,7 +110,7 @@ func startTTYEdit(t *testing.T, cmd *exec.Cmd) (*os.File, func() string, func(in
 		done := make(chan string, 1)
 		go func() {
 			var read strings.Builder
-			for read.Len() < 32768 && !strings.HasSuffix(read.String(), editPrompt) {
+			for read.Len() < 32768 && !strings.HasSuffix(read.String(), approvalPrompt) {
 				b, err := reader.ReadByte()
 				if err != nil {
 					break
@@ -116,7 +121,7 @@ func startTTYEdit(t *testing.T, cmd *exec.Cmd) (*os.File, func() string, func(in
 		}()
 		select {
 		case got := <-done:
-			if !strings.HasSuffix(got, editPrompt) {
+			if !strings.HasSuffix(got, approvalPrompt) {
 				t.Fatalf("terminal closed without review: %q", got)
 			}
 			return got
@@ -142,7 +147,7 @@ func waitExit(t *testing.T, cmd *exec.Cmd, code int, stdout *strings.Builder) {
 	}
 }
 
-func editHistory(t *testing.T, c cliFixture, events []obj, outcome string, steps ...string) []obj {
+func toolHistory(t *testing.T, c cliFixture, events []obj, outcome string, steps ...string) []obj {
 	t.Helper()
 	final := events[len(events)-1]
 	if final["type"] != "task.finished" || final["data"].(obj)["status"] != outcome {
@@ -157,7 +162,7 @@ func editHistory(t *testing.T, c cliFixture, events []obj, outcome string, steps
 		}
 	}
 	if !slices.Equal(eventTypes(relevant), steps) {
-		t.Fatalf("unexpected edit history: %s", raw)
+		t.Fatalf("unexpected tool history: %s", raw)
 	}
 	return relevant
 }
@@ -175,7 +180,7 @@ func TestRunAppliesOnlyTheReviewedEditAndContinues(t *testing.T) {
 			t.Errorf("the approved edit did not return success to the model: %v", results)
 		}
 	})
-	terminal, review, wait := startTTYEdit(t, c.cmd(server.URL, "run", "--output", "jsonl", "Edit hello.txt"))
+	terminal, review, wait := startTTYRun(t, c.cmd(server.URL, "run", "--output", "jsonl", "Edit hello.txt"))
 	shown := review()
 	for _, want := range []string{`"src/hello.txt"`, `"one \t\n"`, `"two\n\x1b"`} {
 		if !strings.Contains(shown, want) || strings.ContainsRune(shown, '\x1b') {
@@ -186,7 +191,7 @@ func TestRunAppliesOnlyTheReviewedEditAndContinues(t *testing.T) {
 	if _, err := terminal.WriteString("yes\n"); err != nil {
 		t.Fatal(err)
 	}
-	history := editHistory(t, c, wait(0), "completed", "approval.requested", "approval.decided", "tool.started", "tool.completed")
+	history := toolHistory(t, c, wait(0), "completed", "approval.requested", "approval.decided", "tool.started", "tool.completed")
 	for i := 1; i < len(history); i++ {
 		if history[i]["parent"] != history[i-1]["id"] {
 			t.Fatalf("edit records are not correlated: %v", history)
@@ -215,7 +220,7 @@ func TestRunDeniedEditDoesNotAuthorizeTheNextProposal(t *testing.T) {
 			}
 		}
 	})
-	terminal, review, wait := startTTYEdit(t, c.cmd(server.URL, "run", "--output", "jsonl", "Edit file.txt"))
+	terminal, review, wait := startTTYRun(t, c.cmd(server.URL, "run", "--output", "jsonl", "Edit file.txt"))
 	review()
 	if _, err := terminal.WriteString("no\nyes\n"); err != nil {
 		t.Fatal(err)
@@ -224,7 +229,7 @@ func TestRunDeniedEditDoesNotAuthorizeTheNextProposal(t *testing.T) {
 	if _, err := terminal.WriteString("yes please\n"); err != nil {
 		t.Fatal(err)
 	}
-	history := editHistory(t, c, wait(0), "completed", "approval.requested", "approval.decided", "tool.completed", "approval.requested", "approval.decided", "tool.completed")
+	history := toolHistory(t, c, wait(0), "completed", "approval.requested", "approval.decided", "tool.completed", "approval.requested", "approval.decided", "tool.completed")
 	for _, i := range []int{1, 4} {
 		if history[i]["data"].(obj)["decision"] != "denied" {
 			t.Fatalf("expected denial: %v", history)
@@ -246,7 +251,7 @@ func TestRunBlocksEditsWithoutUsableInteractiveApproval(t *testing.T) {
 			cmd := c.cmd(server.URL, append(args, "Edit file.txt")...)
 			var events []obj
 			if scenario == "terminal EOF" {
-				terminal, review, wait := startTTYEdit(t, cmd)
+				terminal, review, wait := startTTYRun(t, cmd)
 				review()
 				if _, err := terminal.WriteString("\x04"); err != nil {
 					t.Fatal(err)
@@ -274,7 +279,7 @@ func TestRunBlocksEditsWithoutUsableInteractiveApproval(t *testing.T) {
 				}
 				events = records(t, string(stdout))
 			}
-			history := editHistory(t, c, events, "approval_required", "approval.requested", "approval.decided", "tool.completed")
+			history := toolHistory(t, c, events, "approval_required", "approval.requested", "approval.decided", "tool.completed")
 			if history[1]["data"].(obj)["decision"] != "unavailable" {
 				t.Fatalf("expected unavailable approval: %v", history)
 			}
@@ -295,7 +300,7 @@ func TestRunChecksEditAgainAfterApproval(t *testing.T) {
 					t.Errorf("expected stale edit result: %v", results)
 				}
 			})
-			terminal, review, wait := startTTYEdit(t, c.cmd(server.URL, "run", "--output", "jsonl", "Edit file.txt"))
+			terminal, review, wait := startTTYRun(t, c.cmd(server.URL, "run", "--output", "jsonl", "Edit file.txt"))
 			review()
 			path := filepath.Join(c.workspace, "dir/file.txt")
 			want := "before"
@@ -328,7 +333,7 @@ func TestRunChecksEditAgainAfterApproval(t *testing.T) {
 			if _, err := terminal.WriteString("yes\n"); err != nil {
 				t.Fatal(err)
 			}
-			history := editHistory(t, c, wait(0), "completed", "approval.requested", "approval.decided", "tool.completed")
+			history := toolHistory(t, c, wait(0), "completed", "approval.requested", "approval.decided", "tool.completed")
 			if history[1]["data"].(obj)["decision"] != "approved" {
 				t.Fatalf("approved stale edit not recorded: %v", history)
 			}
@@ -342,12 +347,12 @@ func TestRunInterruptWhileAwaitingEditApproval(t *testing.T) {
 	c.file("file.txt", "before")
 	server := editServer(t, []obj{editCall("edit", "file.txt", "after")}, nil)
 	cmd := c.cmd(server.URL, "run", "--output", "jsonl", "Edit file.txt")
-	_, review, wait := startTTYEdit(t, cmd)
+	_, review, wait := startTTYRun(t, cmd)
 	review()
 	if err := cmd.Process.Signal(syscall.SIGINT); err != nil {
 		t.Fatal(err)
 	}
-	history := editHistory(t, c, wait(130), "stopped", "approval.requested", "approval.decided", "tool.completed")
+	history := toolHistory(t, c, wait(130), "stopped", "approval.requested", "approval.decided", "tool.completed")
 	if history[1]["data"].(obj)["decision"] != "cancelled" {
 		t.Fatalf("cancellation was not recorded: %v", history)
 	}
@@ -398,7 +403,7 @@ func TestRunRejectsUnsafeOrUnreviewableEditTargetsBeforeApproval(t *testing.T) {
 			t.Fatalf("refusals should return to the model: %v\n%s", err, stdout)
 		}
 		refusals := slices.Repeat([]string{"tool.completed"}, end-offset)
-		editHistory(t, c, records(t, string(stdout)), "completed", refusals...)
+		toolHistory(t, c, records(t, string(stdout)), "completed", refusals...)
 	}
 	c.content("dir/file.txt", "original")
 	c.content(" ambiguous.txt", "leading space")

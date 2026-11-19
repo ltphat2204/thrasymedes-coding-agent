@@ -24,9 +24,14 @@ const readTool = "read_file"
 type Workspace struct {
 	workspace *os.Root
 	secret    string
+	check     projectCheck
 }
 
-func Open(workspace, secret string) (*Workspace, error) {
+func Open(workspace, secret, checkConfig string) (*Workspace, error) {
+	check, err := parseCheck(workspace, secret, checkConfig)
+	if err != nil {
+		return nil, err
+	}
 	for _, part := range strings.Split(filepath.ToSlash(workspace), "/") {
 		if gitName(part) {
 			return nil, errors.New("Git metadata cannot be used as a workspace")
@@ -40,19 +45,23 @@ func Open(workspace, secret string) (*Workspace, error) {
 		root.Close()
 		return nil, errors.New("select a plain workspace or conventional Git checkout, not Git metadata or a linked checkout")
 	}
-	return &Workspace{workspace: root, secret: secret}, nil
+	return &Workspace{workspace: root, secret: secret, check: check}, nil
 }
 
 func (b *Workspace) Close() error { return b.workspace.Close() }
 
 func (b *Workspace) Tools() []agent.Tool {
-	return []agent.Tool{{
+	tools := []agent.Tool{{
 		Name: readTool, Description: "Read up to 8192 bytes from a regular UTF-8 file at a workspace-relative path. Git metadata and links are excluded.",
 		Schema: map[string]any{
 			"type": "object", "required": []string{"path"}, "additionalProperties": false,
 			"properties": map[string]any{"path": map[string]any{"type": "string"}},
 		},
 	}, editDefinition()}
+	if b.check.review != "" {
+		tools = append(tools, checkDefinition())
+	}
+	return tools
 }
 
 func (b *Workspace) Prepare(ctx context.Context, call agent.Call) (agent.Action, agent.ToolResult) {
@@ -69,6 +78,8 @@ func (b *Workspace) Prepare(ctx context.Context, call agent.Call) (agent.Action,
 			return agent.Action{}, agent.ToolResult{Error: "turn stopped before edit review"}
 		}
 		return b.prepareEdit(call.Arguments)
+	case checkTool:
+		return b.prepareCheck(call.Arguments)
 	default:
 		return agent.Action{}, agent.ToolResult{Error: "unknown tool"}
 	}

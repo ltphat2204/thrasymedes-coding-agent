@@ -104,12 +104,7 @@ func readPreimage(parent *os.Root, name string) (string, os.FileInfo, os.FileInf
 // Reopen from the selected root, then compare identity, mode and all bytes;
 // equal size and timestamps (or an identical replacement) aren't approval.
 func (b *Workspace) currentEdit(e edit) *os.Root {
-	rootInfo, err := b.workspace.Stat(".")
-	if err != nil {
-		return nil
-	}
-	selected, err := os.Lstat(b.workspace.Name())
-	if err != nil || !selected.IsDir() || !os.SameFile(selected, rootInfo) {
+	if !b.workspaceStillSelected() {
 		return nil
 	}
 	parent, name, err := b.checkedParent(e.path)

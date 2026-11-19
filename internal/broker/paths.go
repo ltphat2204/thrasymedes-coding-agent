@@ -9,6 +9,16 @@ import (
 	"syscall"
 )
 
+// Ensure the canonical pathname still names the directory held by the broker.
+func (b *Workspace) workspaceStillSelected() bool {
+	rootInfo, err := b.workspace.Stat(".")
+	if err != nil {
+		return false
+	}
+	selected, err := os.Lstat(b.workspace.Name())
+	return err == nil && selected.IsDir() && os.SameFile(selected, rootInfo)
+}
+
 func gitName(part string) bool {
 	name := strings.TrimRight(part, ". ")
 	return strings.EqualFold(name, ".git") || strings.EqualFold(name, "git~1")

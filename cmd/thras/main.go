@@ -86,7 +86,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, transport
 	if err != nil || strings.Contains(workspace, key) {
 		return failSetup("could not determine the workspace directory")
 	}
-	tools, err := broker.Open(workspace, key)
+	tools, err := broker.Open(workspace, key, os.Getenv("THRAS_PROJECT_CHECK"))
 	if err != nil {
 		return failSetup(err.Error())
 	}
