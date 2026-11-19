@@ -69,10 +69,6 @@ func LoadCustomConfig(workspace string) (*CustomConfig, error) {
 	if err != nil || !filepath.IsAbs(home) {
 		return nil, unreadable
 	}
-	home, err = filepath.EvalSymlinks(home)
-	if err != nil {
-		return nil, unreadable
-	}
 	if workspace == "" {
 		workspace, err = os.Getwd()
 		if err != nil {
@@ -80,6 +76,10 @@ func LoadCustomConfig(workspace string) (*CustomConfig, error) {
 		}
 	}
 	if !outsideWorkspace(filepath.Join(home, ".config", "thras"), workspace) {
+		return nil, unreadable
+	}
+	home, err = filepath.EvalSymlinks(home)
+	if err != nil || !outsideWorkspace(filepath.Join(home, ".config", "thras"), workspace) {
 		return nil, unreadable
 	}
 	root, err := os.OpenRoot(home)
@@ -112,15 +112,15 @@ func LoadCustomConfig(workspace string) (*CustomConfig, error) {
 	if errors.Is(err, os.ErrNotExist) {
 		return &CustomConfig{}, nil
 	}
-	if err != nil || !info.Mode().IsRegular() || !trustedConfigOwner(info) || info.Sys().(*syscall.Stat_t).Nlink != 1 {
+	if err != nil || !trustedConfigFile(info) {
 		return nil, unreadable
 	}
-	file, err := root.Open("config.yaml")
+	file, err := root.OpenFile("config.yaml", os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
 	if err != nil {
 		return nil, unreadable
 	}
 	defer file.Close()
-	if opened, err := file.Stat(); err != nil || !os.SameFile(info, opened) || !trustedConfigOwner(opened) {
+	if opened, err := file.Stat(); err != nil || !os.SameFile(info, opened) || !trustedConfigFile(opened) {
 		return nil, unreadable
 	}
 	const maxConfigBytes = 128 << 10
@@ -137,6 +137,10 @@ func LoadCustomConfig(workspace string) (*CustomConfig, error) {
 		return &config, ErrInvalidCustomConfig
 	}
 	return &config, nil
+}
+
+func trustedConfigFile(info os.FileInfo) bool {
+	return info.Mode().IsRegular() && trustedConfigOwner(info) && info.Sys().(*syscall.Stat_t).Nlink == 1
 }
 
 func trustedConfigOwner(info os.FileInfo) bool {

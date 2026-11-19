@@ -139,6 +139,26 @@ func TestDirectCustomRouteRequiresDistinctCredentialsAcrossOrigins(t *testing.T)
 	}
 }
 
+func TestWorkspaceControlledHomeLinkCannotAuthorizeCredentialDestination(t *testing.T) {
+	var requests atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
+		fmt.Fprint(w, `{"data":[{"id":"lab/model"}]}`)
+	}))
+	defer server.Close()
+	c := customCLI(t, server.URL)
+	link := filepath.Join(c.workspace, "home-link")
+	if err := os.Symlink(c.home, link); err != nil {
+		t.Fatal(err)
+	}
+	cmd := customCommand(c, server.URL, "models", "list", "--endpoint", "lab-a")
+	cmd.Env = append(cmd.Env, "HOME="+link, "XDG_STATE_HOME="+t.TempDir())
+	out, err := cmd.CombinedOutput()
+	if err == nil || requests.Load() != 0 || !strings.Contains(string(out), "trusted user config") || strings.Contains(string(out), link) {
+		t.Fatalf("workspace-controlled HOME alias authorized a credential destination: %v\n%s", err, out)
+	}
+}
+
 func TestCustomConfigInsideWorkspaceCannotAuthorizeCredentialDestination(t *testing.T) {
 	var requests atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

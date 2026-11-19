@@ -161,6 +161,17 @@ func outsideWorkspace(path, workspace string) bool {
 	if err != nil {
 		return false
 	}
+	// A link controlled by the workspace is untrusted even when its target
+	// resolves outside it. Check both the path used and the resolved path.
+	for candidate := path; ; candidate = filepath.Dir(candidate) {
+		info, err := os.Stat(candidate)
+		if (err == nil && os.SameFile(info, ws)) || (err != nil && !errors.Is(err, os.ErrNotExist)) {
+			return false
+		}
+		if filepath.Dir(candidate) == candidate {
+			break
+		}
+	}
 	for {
 		resolved, err := filepath.EvalSymlinks(path)
 		if err == nil {
