@@ -180,7 +180,7 @@ func TestRunReportsIncompleteResponseWithoutDispatchingAndRetainsUsage(t *testin
 	}
 	final := events[len(events)-1]
 	history, raw := c.session(final["session_id"].(string))
-	modelResponse := history[2]["data"].(obj)
+	modelResponse := history[3]["data"].(obj)
 	usage := modelResponse["usage"].(obj)
 	if modelResponse["stop_reason"] != "incomplete" || usage["input_tokens"] != float64(0) || usage["output_tokens"] != nil ||
 		final["data"].(obj)["status"] != "failed" || strings.Contains(raw, "pending") {
@@ -304,7 +304,7 @@ func TestRunInterruptClosesProviderRequestWithoutRunningPendingTools(t *testing.
 		t.Fatalf("did not publish stopped status: %s", stdout.String())
 	}
 	history, raw := c.session(final["session_id"].(string))
-	if !slices.Equal(eventTypes(history), []string{"task.started", "user.message", "task.finished"}) || history[2]["data"].(obj)["status"] != "stopped" {
+	if !slices.Equal(eventTypes(history), []string{"session.started", "task.started", "user.message", "task.finished"}) || history[3]["data"].(obj)["status"] != "stopped" {
 		t.Fatalf("did not persist stopped status: %s", raw)
 	}
 }
@@ -541,7 +541,7 @@ func TestRunStreamsAReadAndRecordsItsHistory(t *testing.T) {
 		t.Fatal("missing session ID")
 	}
 	history, raw := c.session(id)
-	if !slices.Equal(eventTypes(history), []string{"task.started", "user.message", "model.response", "tool.started", "tool.completed", "model.response", "task.finished"}) {
+	if !slices.Equal(eventTypes(history), []string{"session.started", "task.started", "user.message", "model.response", "tool.started", "tool.completed", "model.response", "task.finished"}) {
 		t.Fatalf("unexpected history: %s", raw)
 	}
 	var seq float64
@@ -551,8 +551,8 @@ func TestRunStreamsAReadAndRecordsItsHistory(t *testing.T) {
 		}
 		seq = e["seq"].(float64)
 	}
-	firstUsage := history[2]["data"].(obj)["usage"].(obj)
-	if firstUsage["cached_tokens"] != float64(0) || firstUsage["total_tokens"] != float64(27) || history[5]["data"].(obj)["usage"] != nil ||
+	firstUsage := history[3]["data"].(obj)["usage"].(obj)
+	if firstUsage["cached_tokens"] != float64(0) || firstUsage["total_tokens"] != float64(27) || history[6]["data"].(obj)["usage"] != nil ||
 		!strings.Contains(raw, "hello from the workspace") || strings.Contains(raw+string(stdout)+stderr.String(), testKey) {
 		t.Fatalf("incorrect usage or session contents: %s", raw)
 	}

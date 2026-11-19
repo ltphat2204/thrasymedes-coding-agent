@@ -1,22 +1,40 @@
-// Package session writes the canonical, append-only local turn history.
+// Package session stores the append-only local conversation history, not a work queue.
 package session
 
 import (
+	"bufio"
+	"bytes"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
+	"syscall"
 	"time"
+
+	"golang.org/x/sys/unix"
+)
+
+const (
+	version   = 1
+	maxRecord = 8 << 20 // Allow for JSON-escaped provider output (bounded at 1 MiB).
+	logName   = "session.jsonl"
+)
+
+var (
+	validID    = regexp.MustCompile(`^[a-f0-9]{32}$`)
+	invalidLog = errors.New("invalid or unsupported session history; refusing to resume")
 )
 
 type Event struct {
 	Version   int             `json:"schema_version"`
 	ID        string          `json:"id"`
 	SessionID string          `json:"session_id"`
-	TaskID    string          `json:"task_id"`
+	TaskID    string          `json:"task_id,omitempty"`
 	Sequence  uint64          `json:"seq"`
 	Timestamp time.Time       `json:"timestamp"`
 	Type      string          `json:"type"`
@@ -24,65 +42,254 @@ type Event struct {
 	Data      json.RawMessage `json:"data"`
 }
 
-type Log struct {
-	ID   string
-	file *os.File
-	seq  uint64
+type Header struct {
+	Workspace   string `json:"workspace"`
+	Device      uint64 `json:"device"`
+	Inode       uint64 `json:"inode"`
+	Provider    string `json:"provider"`
+	Model       string `json:"model"`
+	CheckDigest string `json:"project_check_digest,omitempty"`
 }
 
-func Create() (*Log, error) {
-	state := os.Getenv("XDG_STATE_HOME")
-	if !filepath.IsAbs(state) {
-		home, err := os.UserHomeDir()
-		if err != nil || !filepath.IsAbs(home) {
-			return nil, errors.New("cannot locate a private session directory; set HOME or XDG_STATE_HOME")
-		}
-		state = filepath.Join(home, ".local", "state")
-	}
-	if err := os.MkdirAll(state, 0700); err != nil {
-		return nil, errors.New("could not create the session state directory")
+type Log struct {
+	ID       string
+	Header   Header
+	file     *os.File
+	seq      uint64
+	events   []Event
+	writeErr error
+}
+
+func Create(header Header, workspace os.FileInfo) (*Log, error) {
+	dir, err := sessionDir(workspace, true)
+	if err != nil {
+		return nil, err
 	}
 	var random [16]byte
 	rand.Read(random[:])
 	id := hex.EncodeToString(random[:])
-	dir := state
-	for _, component := range []string{"thras", "sessions", id} {
-		dir = filepath.Join(dir, component)
-		err := os.Mkdir(dir, 0700)
-		if err != nil && (component == id || !errors.Is(err, os.ErrExist)) {
-			return nil, errors.New("could not create a private session directory")
-		}
-		info, err := os.Lstat(dir)
-		if err != nil || !info.IsDir() || info.Mode().Perm()&0077 != 0 {
-			return nil, errors.New("session directory must be private and not a symlink")
-		}
+	dir = filepath.Join(dir, id)
+	if err := os.Mkdir(dir, 0700); err != nil {
+		return nil, errors.New("could not create a private session directory")
 	}
-	file, err := os.OpenFile(filepath.Join(dir, "session.jsonl"), os.O_WRONLY|os.O_CREATE|os.O_EXCL|os.O_APPEND, 0600)
+	log, err := openLog(dir, id, unix.O_CREAT|unix.O_EXCL)
 	if err != nil {
-		return nil, errors.New("could not create the private session log")
+		return nil, err
 	}
-	return &Log{ID: id, file: file}, nil
+	if _, err := log.Record("", "session.started", "", header); err != nil {
+		log.Close()
+		return nil, err
+	}
+	log.Header = header
+	return log, nil
+}
+
+func Open(id string, workspace os.FileInfo) (*Log, error) {
+	if id != "" && !validID.MatchString(id) {
+		return nil, errors.New("session ID must be 32 lowercase hexadecimal characters")
+	}
+	dir, err := sessionDir(workspace, false)
+	if err != nil {
+		return nil, err
+	}
+	if id == "" {
+		id, err = latest(dir)
+		if err != nil {
+			return nil, err
+		}
+	}
+	dir = filepath.Join(dir, id)
+	if err := requireOutside(dir, workspace); err != nil {
+		return nil, err
+	}
+	log, err := openLog(dir, id, 0)
+	if err != nil {
+		return nil, err
+	}
+	if err := log.load(); err != nil {
+		log.Close()
+		return nil, err
+	}
+	return log, nil
+}
+
+func sessionDir(workspace os.FileInfo, create bool) (string, error) {
+	state := os.Getenv("XDG_STATE_HOME")
+	if !filepath.IsAbs(state) {
+		home, err := os.UserHomeDir()
+		if err != nil || !filepath.IsAbs(home) {
+			return "", errors.New("cannot locate a private session directory; set HOME or XDG_STATE_HOME")
+		}
+		state = filepath.Join(home, ".local", "state")
+	}
+	if err := requireOutside(filepath.Join(state, "thras", "sessions"), workspace); err != nil {
+		return "", err
+	}
+	if create && os.MkdirAll(state, 0700) != nil {
+		return "", errors.New("could not create the session state directory")
+	}
+	for _, component := range []string{"thras", "sessions"} {
+		state = filepath.Join(state, component)
+		if create {
+			if err := os.Mkdir(state, 0700); err != nil && !errors.Is(err, os.ErrExist) {
+				return "", errors.New("could not create a private session directory")
+			}
+		}
+		if !privateDir(state) {
+			return "", errors.New("session directory is missing or not private")
+		}
+	}
+	return state, nil
+}
+
+// Check the nearest existing ancestor and its resolved parents before making
+// directories. Comparing identity also handles case-insensitive filesystems.
+func requireOutside(path string, workspace os.FileInfo) error {
+	for {
+		resolved, err := filepath.EvalSymlinks(path)
+		if err == nil {
+			for ; ; resolved = filepath.Dir(resolved) {
+				info, err := os.Stat(resolved)
+				if err != nil {
+					return errors.New("could not verify the session state directory")
+				}
+				if os.SameFile(info, workspace) {
+					return errors.New("session state must be outside the workspace; set XDG_STATE_HOME")
+				}
+				if filepath.Dir(resolved) == resolved {
+					return nil
+				}
+			}
+		}
+		parent := filepath.Dir(path)
+		if !errors.Is(err, os.ErrNotExist) || parent == path {
+			return errors.New("could not locate the session state directory")
+		}
+		path = parent
+	}
+}
+
+func privateDir(path string) bool {
+	info, err := os.Lstat(path)
+	return err == nil && info.IsDir() && private(info)
+}
+
+func private(info os.FileInfo) bool {
+	st, ok := info.Sys().(*syscall.Stat_t)
+	return ok && int(st.Uid) == os.Geteuid() && info.Mode().Perm()&0077 == 0
+}
+
+func latest(dir string) (string, error) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return "", errors.New("could not list sessions")
+	}
+	var id string
+	var newest time.Time
+	for _, entry := range entries {
+		if !validID.MatchString(entry.Name()) || !entry.IsDir() {
+			continue
+		}
+		info, err := os.Lstat(filepath.Join(dir, entry.Name(), logName))
+		if err == nil && (id == "" || !info.ModTime().Before(newest)) {
+			id, newest = entry.Name(), info.ModTime()
+		}
+	}
+	if id == "" {
+		return "", errors.New("no session to resume")
+	}
+	return id, nil
+}
+
+func openLog(dir, id string, flags int) (*Log, error) {
+	if !privateDir(dir) {
+		return nil, errors.New("session directory is missing or not private")
+	}
+	path := filepath.Join(dir, logName)
+	fd, err := unix.Open(path, flags|unix.O_RDWR|unix.O_APPEND|unix.O_NOFOLLOW|unix.O_NONBLOCK|unix.O_CLOEXEC, 0600)
+	if err != nil {
+		return nil, errors.New("could not open the private session log")
+	}
+	f := os.NewFile(uintptr(fd), path)
+	info, err := f.Stat()
+	if err != nil || !info.Mode().IsRegular() || !private(info) || info.Sys().(*syscall.Stat_t).Nlink != 1 {
+		f.Close()
+		return nil, errors.New("session log must be a private regular file without aliases")
+	}
+	if err := unix.Flock(fd, unix.LOCK_EX|unix.LOCK_NB); err != nil {
+		f.Close()
+		return nil, errors.New("could not lock session log; another invocation may be using it")
+	}
+	return &Log{ID: id, file: f}, nil
 }
 
 func (l *Log) Close() error { return l.file.Close() }
 
+func (l *Log) NextTaskID() string { return l.eventID(l.seq + 1) }
+
+func (l *Log) eventID(seq uint64) string { return l.ID + ":" + strconv.FormatUint(seq, 10) }
+
+func (l *Log) load() error {
+	reader := bufio.NewReaderSize(l.file, maxRecord)
+	for {
+		line, err := reader.ReadSlice('\n')
+		if err == io.EOF {
+			if len(line) != 0 {
+				return errors.New("session log has an unterminated final record; refusing to resume or append")
+			}
+			break
+		}
+		if err != nil {
+			return invalidLog
+		}
+		var event Event
+		if json.Unmarshal(line, &event) != nil || event.Version != version || event.SessionID != l.ID ||
+			event.Sequence <= l.seq || event.ID != l.eventID(event.Sequence) || event.Timestamp.IsZero() ||
+			len(event.Data) == 0 || bytes.Equal(event.Data, []byte("null")) {
+			return invalidLog
+		}
+		l.seq = event.Sequence
+		l.events = append(l.events, event)
+	}
+	if len(l.events) == 0 {
+		return invalidLog
+	}
+	first := l.events[0]
+	if first.Type != "session.started" || first.Sequence != 1 || first.TaskID != "" || first.Parent != "" ||
+		json.Unmarshal(first.Data, &l.Header) != nil || l.Header.Inode == 0 || l.Header.Provider == "" ||
+		l.Header.Model == "" || !filepath.IsAbs(l.Header.Workspace) {
+		return invalidLog
+	}
+	return nil
+}
+
 func (l *Log) Record(taskID, kind, parent string, data any) (Event, error) {
+	if l.writeErr != nil {
+		return Event{}, l.writeErr
+	}
 	encoded, err := json.Marshal(data)
 	if err != nil {
-		return Event{}, errors.New("could not encode session event")
+		l.writeErr = errors.New("could not encode session event")
+		return Event{}, l.writeErr
 	}
 	l.seq++
 	event := Event{
-		Version: 1, ID: l.ID + ":" + strconv.FormatUint(l.seq, 10), SessionID: l.ID,
+		Version: version, ID: l.eventID(l.seq), SessionID: l.ID,
 		TaskID: taskID, Sequence: l.seq, Timestamp: time.Now().UTC(), Type: kind, Parent: parent, Data: encoded,
 	}
 	if kind != "model.delta" {
-		if err := json.NewEncoder(l.file).Encode(event); err != nil {
-			return Event{}, errors.New("could not append session event")
+		line, err := json.Marshal(event)
+		if err != nil || len(line)+1 > maxRecord {
+			l.writeErr = errors.New("could not encode a bounded session record")
+		} else if _, err := l.file.Write(append(line, '\n')); err != nil {
+			l.writeErr = errors.New("could not append session event")
+		} else if l.file.Sync() != nil {
+			l.writeErr = errors.New("could not sync session event")
 		}
-		if err := l.file.Sync(); err != nil {
-			return Event{}, errors.New("could not sync session event")
+		if l.writeErr != nil {
+			return Event{}, l.writeErr
 		}
+		l.events = append(l.events, event)
 	}
 	return event, nil
 }

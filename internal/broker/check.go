@@ -3,6 +3,7 @@ package broker
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -56,6 +57,16 @@ func parseCheck(workspace, secret, config string) (projectCheck, error) {
 		return projectCheck{}, invalid
 	}
 	return projectCheck{argv: argv, review: review}, nil
+}
+
+// CheckDigest binds resume to the same validated argv, independent of JSON whitespace.
+// It does not attest to the executable or project file contents.
+func (b *Workspace) CheckDigest() string {
+	if len(b.check.argv) == 0 {
+		return ""
+	}
+	argv, _ := json.Marshal(b.check.argv)
+	return fmt.Sprintf("%x", sha256.Sum256(argv))
 }
 
 func checkDefinition() agent.Tool {

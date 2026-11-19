@@ -50,6 +50,8 @@ func Open(workspace, secret, checkConfig string) (*Workspace, error) {
 
 func (b *Workspace) Close() error { return b.workspace.Close() }
 
+func (b *Workspace) Identity() (os.FileInfo, error) { return b.workspace.Stat(".") }
+
 func (b *Workspace) Tools() []agent.Tool {
 	tools := []agent.Tool{{
 		Name: readTool, Description: "Read up to 8192 bytes from a regular UTF-8 file at a workspace-relative path. Git metadata and links are excluded.",
