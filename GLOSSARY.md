@@ -16,8 +16,14 @@ A workspace whose code the developer trusts to run with their privileges and who
 **Tool Broker**:
 The authority that evaluates and executes tool requests within the developer's permissions.
 
+**Code Mode**:
+A way for Thrasymedes to request several tool actions in one script and return a summary with a reference to the individual outcomes.
+
+**Nested tool call**:
+A request made by a Code Mode script. The Tool Broker evaluates it separately from the request to run the script.
+
 **Project check**:
-A developer-configured command that verifies a property of the project, such as whether its tests pass.
+A command that verifies a property of the project, such as whether its tests pass. Thrasymedes can discover it from the project or the developer can configure it explicitly; running it requires approval.
 
 **Unknown tool outcome**:
 A tool action recorded as started but without a recorded result. It is not evidence of success, failure, or rollback.

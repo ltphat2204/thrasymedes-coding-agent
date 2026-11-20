@@ -19,6 +19,16 @@ type presentation struct {
 }
 
 func (p presentation) emit(event session.Event, data any) error {
+	if message, ok := data.(agent.Message); ok && message.Result != nil && message.Result.Code != nil && p.format != "jsonl" {
+		result := message.Result
+		w := p.stdout
+		if p.format == "json" {
+			w = p.stderr
+		}
+		_, err := fmt.Fprintf(w, "[Code Mode %s; trace_id: %s; completed edits: %v; unknown calls: %v]\n",
+			result.Code.Status, result.Code.TraceID, result.Code.CompletedEdits, result.Code.UnknownCalls)
+		return err
+	}
 	if response, ok := data.(*agent.ModelResponse); ok && p.chatGPTPlan && response.Quota != nil && p.format != "jsonl" {
 		if err := reportPlanUsage(p.stderr, response); err != nil {
 			return err
@@ -123,6 +133,9 @@ func (p presentation) projectCheck(result agent.ToolResult) error {
 		status += "; output truncated"
 	}
 	text := "[project check: " + status + "]\n"
+	if check.RunID != "" {
+		text += "[check run ID: " + check.RunID + "]\n"
+	}
 	if result.Error != "" {
 		text += result.Error + "\n"
 	}

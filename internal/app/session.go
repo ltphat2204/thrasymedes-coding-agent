@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strings"
 	"syscall"
 
 	"thrasymedes/internal/agent"
@@ -106,8 +107,18 @@ func (s *Session) openRoute(cfg Config, workspace string, route resolvedRoute) e
 		return errors.New("could not identify the workspace directory")
 	}
 	st := identity.Sys().(*syscall.Stat_t)
+	var npmChecks []session.NPMCheck
+	if cfg.Resume {
+		npmChecks = cfg.saved.NPMChecks
+	} else {
+		npmChecks = tools.DiscoverNPMChecks()
+	}
+	if err := tools.SetNPMChecks(npmChecks); err != nil {
+		return err
+	}
 	header := session.Header{Workspace: workspace, Device: uint64(st.Dev), Inode: uint64(st.Ino),
-		Provider: route.provider, Endpoint: route.endpoint, Account: route.account, Model: cfg.Model,
+		NPMChecks: npmChecks,
+		Provider:  route.provider, Endpoint: route.endpoint, Account: route.account, Model: cfg.Model,
 		CheckDigest: tools.CheckDigest(), CredentialFingerprint: route.credentialFingerprint}
 	if cfg.Resume {
 		if err := checkWorkspace(*cfg.saved, workspace, identity); err != nil {
@@ -122,6 +133,7 @@ func (s *Session) openRoute(cfg Config, workspace string, route resolvedRoute) e
 			return err
 		}
 	}
+	tools.SetSessionLog(s.log)
 	if route.newModel != nil {
 		s.model = route.newModel(s.log.Header.Model)
 	}
@@ -163,6 +175,10 @@ func (s *Session) Close() {
 
 func (s *Session) ID() string { return s.log.ID }
 
+func (s *Session) VerifyCodeMode(ctx context.Context, executable string) error {
+	return s.tools.VerifyCodeMode(ctx, executable)
+}
+
 func (s *Session) Route() (provider, endpoint, model string) {
 	h := s.log.Header
 	return h.Provider, h.Endpoint, h.Model
@@ -187,7 +203,7 @@ func (s *Session) Turn(ctx context.Context, prompt string, approve agent.Approve
 		if err != nil {
 			return "", err
 		}
-		if present != nil && present(event, data) != nil {
+		if present != nil && !strings.HasPrefix(kind, "code.") && present(event, data) != nil {
 			return "", errors.New("could not present task event")
 		}
 		return event.ID, nil

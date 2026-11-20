@@ -1,6 +1,6 @@
 # SRS-0001 — Thrasymedes system requirements
 
-**Status:** Draft · **Revision:** 0.12
+**Status:** Draft · **Revision:** 0.13
 
 Derived from [PRD-0001](prd.md) and the [RFC proposal](rfc.md). Consult the [SAD](sad.md) for architecture, the [FSD](fsd.md) for behavior and the [ATS](ats.md) for evidence. The initial requirements apply to local macOS coding tasks.
 
@@ -8,7 +8,7 @@ Derived from [PRD-0001](prd.md) and the [RFC proposal](rfc.md). Consult the [SAD
 |---|---|---|---|---|
 | <a id="sr-01"></a>SR-01 | PR-01 | Support interactive and one-shot coding with streamed events, cancellation, basic approvals, machine-readable output and a persisted session. | FSD §§7–8, 12 | ATS M0 |
 | <a id="sr-02"></a>SR-02 | PR-02 | Keep multiple verified ChatGPT registrations with isolated credentials and at most one explicitly selected active account, separate from custom endpoint credentials. Fetch live catalogs per selected connection or endpoint. Select the route and model for new sessions from CLI flags or a user-configured direct default. Pin the endpoint, account, and model through resume, and support protocol-specific tool continuations. Report capability evidence and usage, preserve unknown quota, reject legacy round-robin routes before network or cursor writes, and never rotate accounts or fall back to a different route after failure. | [FSD §6.7](fsd.md#67-provider-management-dedicated-early-milestone-m1) | [ATS M1](ats.md#m1--dedicated-provider-management) |
-| SR-03 | PR-03 | Broker all tool calls under a common policy. Persist Code Mode scripts and trace nested calls, enforce bounded results and restrict execution when host isolation is limited. | FSD §§10–12 | ATS M2 |
+| <a id="sr-03"></a>SR-03 | PR-03 | Broker all tool calls under a common policy. Persist Code Mode scripts, trace nested calls and enforce bounded results. Offer Code Mode automatically when worker isolation is verified and disable it otherwise. Save auto-discovered root npm check commands and definitions per session, refuse stale definitions, and require explicit approval per direct run. Scripts can read bounded completed check logs from their own session but cannot execute checks or shell. Report partial edits without rollback or replay. | [FSD §10](fsd.md#10-code-mode-required-detailed-design) | [ATS M2](ats.md#m2--code-mode--macos-safety-vertical-slice) |
 | SR-04 | PR-04 | Budget context per model, bound compaction retries, preserve access to historical evidence and resume without replaying completed side effects. | FSD §§9, 12 | ATS M3 |
 | SR-05 | PR-05 | Support direct and worktree execution, protect pre-existing edits, refuse unsafe restoration and expose TypeScript/JavaScript definitions, references, symbols, and diagnostics. | FSD §14 | ATS M4 |
 | SR-06 | PR-06 | Load repository instructions and skills, broker MCP tools and scoped documentation fetches, support typed hooks and keep project memory inspectable, scoped and revocable. | FSD §§11, 13, 15 | ATS M5 |
@@ -35,7 +35,7 @@ Derived from [PRD-0001](prd.md) and the [RFC proposal](rfc.md). Consult the [SAD
 14. **Commit, push and PR creation require separate explicit approvals** bound to a precise proposal and content fingerprint. Neither shell nor nested Code Mode may bypass these gates.
 15. **Lightweight coding subagents are required for core complete:** fresh bounded child sessions, scoped capabilities, parallel read-only code inspection/review, and one active writer per workspace. No open-ended research agents.
 16. **Parallel writing agents are the architectural target, not part of the initial core:** each writer owns a separate isolated worktree and changes are integrated only through validated, reviewable proposals.
-17. Security is enforced by OS capabilities/policies and the broker, **never by Goja VM confinement alone**. On unsupported sandbox configurations, capabilities are restricted and limitations explicitly surfaced.
+17. Security is enforced by OS capabilities/policies and the broker, **never by Goja VM confinement alone**. If the M2 worker boundary cannot be verified, disable Code Mode without override, explain why, and retain existing direct-tool rules.
 18. Compaction must terminate deterministically; human gates are durable and resumable, not unbounded process waits.
 
 ## 3. Capability matrix

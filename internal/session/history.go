@@ -34,6 +34,7 @@ type reference struct {
 func (l *Log) History() ([]agent.Message, []Unknown, error) {
 	var rounds []*round
 	var starts []*attempt
+	nestedStarts := make(map[string]*attempt)
 	refs := make(map[string]reference)
 	counts := make(map[string]int)
 	var task string
@@ -46,6 +47,7 @@ func (l *Log) History() ([]agent.Message, []Unknown, error) {
 			// A new task also closes the previous invocation's unfinished task.
 			task, hasUser = e.TaskID, false
 			clear(refs)
+			clear(nestedStarts)
 			continue
 		}
 		if task == "" || e.TaskID != task {
@@ -95,6 +97,23 @@ func (l *Log) History() ([]agent.Message, []Unknown, error) {
 			if e.Type == "tool.started" {
 				starts = append(starts, refs[e.ID].attempt)
 			}
+		case "code.tool.started":
+			a := &attempt{start: e.ID}
+			if json.Unmarshal(e.Data, &a.call) != nil {
+				return nil, nil, invalidLog
+			}
+			nestedStarts[e.ID] = a
+			starts = append(starts, a)
+		case "code.tool.completed":
+			if a := nestedStarts[e.Parent]; a != nil {
+				var msg agent.Message
+				if json.Unmarshal(e.Data, &msg) != nil || msg.CallID != a.call.ID || msg.Result == nil || a.result != nil {
+					return nil, nil, invalidLog
+				}
+				a.result = msg.Result
+			}
+		case "code.saved", "code.run", "code.call", "code.finished", "code.approval.requested", "code.approval.decided":
+			// Private trace events are never projected into the conversation.
 		default:
 			return nil, nil, invalidLog
 		}

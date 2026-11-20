@@ -14,6 +14,7 @@ import (
 	"unicode/utf8"
 
 	"thrasymedes/internal/agent"
+	"thrasymedes/internal/session"
 	"thrasymedes/internal/textsafe"
 )
 
@@ -22,9 +23,11 @@ const readLimit = 8192
 const readTool = "read_file"
 
 type Workspace struct {
-	workspace *os.Root
-	secrets   []string
-	check     projectCheck
+	workspace      *os.Root
+	secrets        []string
+	check          projectCheck
+	log            *session.Log
+	codeExecutable string
 }
 
 func Open(workspace, checkConfig string, secrets ...string) (*Workspace, error) {
@@ -60,8 +63,11 @@ func (b *Workspace) Tools() []agent.Tool {
 			"properties": map[string]any{"path": map[string]any{"type": "string"}},
 		},
 	}, editDefinition()}
-	if b.check.review != "" {
-		tools = append(tools, checkDefinition())
+	if b.HasProjectChecks() {
+		tools = append(tools, b.CheckDefinition())
+	}
+	if b.codeExecutable != "" {
+		tools = append(tools, codeDefinition())
 	}
 	return tools
 }

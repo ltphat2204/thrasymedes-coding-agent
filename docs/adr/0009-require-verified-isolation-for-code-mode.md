@@ -1,0 +1,5 @@
+# Require verified isolation for Code Mode
+
+M2 enables Code Mode automatically once macOS worker isolation is verified; a warning or developer approval cannot substitute for that boundary. If verification fails, direct tools remain available under their existing rules, including separately approved project checks in trusted disposable workspaces, but no script runs. M2 does not expose shell or allow scripts to invoke project checks: confining the JavaScript worker would not confine commands launched by the Tool Broker. Root npm check discovery only reads definitions and saves them with the session; before each direct run the developer reviews the command and definition, and a changed definition requires a new session. Scripts may read bounded logs of completed checks in the same session without gaining execution authority.
+
+[Extends ADR-0002](0002-broker-all-tool-execution.md) · [M2 milestone](../milestones/0003-code-mode.md) · [Product requirement](../spec/0001-go-coding-harness/prd.md#product-requirements)

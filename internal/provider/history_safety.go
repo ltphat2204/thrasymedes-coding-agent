@@ -64,5 +64,6 @@ func marshalRedactedResult(result *agent.ToolResult, redact func(string) string)
 		check.Status, check.Signal = redact(check.Status), redact(check.Signal)
 		clean.Check = &check
 	}
+	clean.BoundCodeResult()
 	return json.Marshal(clean)
 }

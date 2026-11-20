@@ -29,32 +29,46 @@ func terminalApproval(input *os.File, prompt io.Writer) agent.Approve {
 		if _, err := unix.IoctlGetTermios(out, getTerminalMode); err != nil {
 			return agent.Unavailable
 		}
-		// If a terminal operation blocks, cancellation ends this invocation:
-		// there is no next turn or input reader to compete with it.
-		done := make(chan agent.Decision, 1)
+		// A blocked terminal write must not outlive a deadline as a reader.
+		prompted := make(chan bool, 1)
 		go func() {
-			done <- readDecision(input, output, review)
+			_, err := fmt.Fprintln(output, review)
+			if err != nil || ctx.Err() != nil || flushTerminalInput(in) != nil {
+				prompted <- false
+				return
+			}
+			_, err = fmt.Fprint(output, "Type yes to approve this action, or no to deny: ")
+			prompted <- err == nil
 		}()
 		select {
-		case d := <-done:
-			return d
+		case ok := <-prompted:
+			if !ok {
+				return agent.Unavailable
+			}
 		case <-ctx.Done():
 			return agent.Cancelled
 		}
+		return readDecision(ctx, input)
 	}
 }
 
-func readDecision(input, output *os.File, review string) agent.Decision {
-	if _, err := fmt.Fprintln(output, review); err != nil {
-		return agent.Unavailable
+func readDecision(ctx context.Context, input *os.File) agent.Decision {
+	fds := []unix.PollFd{{Fd: int32(input.Fd()), Events: unix.POLLIN}}
+	for {
+		if ctx.Err() != nil {
+			return agent.Cancelled
+		}
+		ready, err := unix.Poll(fds, 25)
+		if err == unix.EINTR || err == nil && ready == 0 {
+			continue
+		}
+		if err != nil || fds[0].Revents&unix.POLLIN == 0 {
+			return agent.Unavailable
+		}
+		break
 	}
-	// Discard input queued before this prompt, including a second answer to
-	// an earlier proposal. Never buffer any input across approval requests.
-	if err := flushTerminalInput(int(input.Fd())); err != nil {
-		return agent.Unavailable
-	}
-	if _, err := fmt.Fprint(output, "Type yes to approve this action, or no to deny: "); err != nil {
-		return agent.Unavailable
+	if ctx.Err() != nil {
+		return agent.Cancelled
 	}
 	var line [256]byte
 	n, err := input.Read(line[:])

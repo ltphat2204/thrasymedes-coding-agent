@@ -43,15 +43,16 @@ type Event struct {
 }
 
 type Header struct {
-	Workspace             string `json:"workspace"`
-	Device                uint64 `json:"device"`
-	Inode                 uint64 `json:"inode"`
-	Provider              string `json:"provider"`
-	Endpoint              string `json:"endpoint,omitempty"`
-	Account               string `json:"account,omitempty"`
-	Model                 string `json:"model"`
-	CheckDigest           string `json:"project_check_digest,omitempty"`
-	CredentialFingerprint string `json:"credential_fingerprint,omitempty"`
+	Workspace             string     `json:"workspace"`
+	Device                uint64     `json:"device"`
+	Inode                 uint64     `json:"inode"`
+	Provider              string     `json:"provider"`
+	Endpoint              string     `json:"endpoint,omitempty"`
+	Account               string     `json:"account,omitempty"`
+	Model                 string     `json:"model"`
+	CheckDigest           string     `json:"project_check_digest,omitempty"`
+	NPMChecks             []NPMCheck `json:"npm_checks,omitempty"`
+	CredentialFingerprint string     `json:"credential_fingerprint,omitempty"`
 }
 
 type Log struct {
@@ -109,7 +110,7 @@ func Open(id string, workspace os.FileInfo) (*Log, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := log.load(); err != nil {
+	if err := log.load(false); err != nil {
 		log.Close()
 		return nil, err
 	}
@@ -156,7 +157,7 @@ func requireOutside(path string, workspace os.FileInfo) error {
 				if err != nil {
 					return errors.New("could not verify the session state directory")
 				}
-				if os.SameFile(info, workspace) {
+				if workspace != nil && os.SameFile(info, workspace) {
 					return errors.New("session state must be outside the workspace; set XDG_STATE_HOME")
 				}
 				if filepath.Dir(resolved) == resolved {
@@ -205,11 +206,15 @@ func latest(dir string) (string, error) {
 }
 
 func openLog(dir, id string, flags int) (*Log, error) {
+	return openLogFile(dir, id, flags|unix.O_RDWR|unix.O_APPEND, true)
+}
+
+func openLogFile(dir, id string, flags int, lock bool) (*Log, error) {
 	if !privateDir(dir) {
 		return nil, errors.New("session directory is missing or not private")
 	}
 	path := filepath.Join(dir, logName)
-	fd, err := unix.Open(path, flags|unix.O_RDWR|unix.O_APPEND|unix.O_NOFOLLOW|unix.O_NONBLOCK|unix.O_CLOEXEC, 0600)
+	fd, err := unix.Open(path, flags|unix.O_NOFOLLOW|unix.O_NONBLOCK|unix.O_CLOEXEC, 0600)
 	if err != nil {
 		return nil, errors.New("could not open the private session log")
 	}
@@ -219,9 +224,11 @@ func openLog(dir, id string, flags int) (*Log, error) {
 		f.Close()
 		return nil, errors.New("session log must be a private regular file without aliases")
 	}
-	if err := unix.Flock(fd, unix.LOCK_EX|unix.LOCK_NB); err != nil {
-		f.Close()
-		return nil, errors.New("could not lock session log; another invocation may be using it")
+	if lock {
+		if err := unix.Flock(fd, unix.LOCK_EX|unix.LOCK_NB); err != nil {
+			f.Close()
+			return nil, errors.New("could not lock session log; another invocation may be using it")
+		}
 	}
 	return &Log{ID: id, file: f}, nil
 }
@@ -232,12 +239,12 @@ func (l *Log) NextTaskID() string { return l.eventID(l.seq + 1) }
 
 func (l *Log) eventID(seq uint64) string { return l.ID + ":" + strconv.FormatUint(seq, 10) }
 
-func (l *Log) load() error {
+func (l *Log) load(allowIncompleteTail bool) error {
 	reader := bufio.NewReaderSize(l.file, maxRecord)
 	for {
 		line, err := reader.ReadSlice('\n')
 		if err == io.EOF {
-			if len(line) != 0 {
+			if len(line) != 0 && !allowIncompleteTail {
 				return errors.New("session log has an unterminated final record; refusing to resume or append")
 			}
 			break

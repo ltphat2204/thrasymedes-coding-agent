@@ -17,6 +17,7 @@ import (
 	"unicode/utf8"
 
 	"thrasymedes/internal/agent"
+	"thrasymedes/internal/session"
 	"thrasymedes/internal/textsafe"
 )
 
@@ -24,12 +25,13 @@ const (
 	checkTool        = "run_project_check"
 	checkTime        = 10 * time.Second
 	checkDrainTime   = time.Second
-	checkOutputLimit = 8192
+	checkOutputLimit = session.CheckOutputLimit
 )
 
 type projectCheck struct {
 	argv   []string
 	review string
+	npm    []session.NPMCheck
 }
 
 func parseCheck(workspace, config string, secrets []string) (projectCheck, error) {
@@ -61,11 +63,16 @@ func parseCheck(workspace, config string, secrets []string) (projectCheck, error
 }
 
 // ProtectSecrets extends workspace redaction after a credential rotates. A
-// configured check may not expose a newly learned credential in its argv.
+// project check preview may not expose a newly learned credential.
 func (b *Workspace) ProtectSecrets(secrets ...string) error {
 	for _, arg := range b.check.argv {
 		if textsafe.ContainsSecret(arg, secrets...) {
 			return errors.New("THRAS_PROJECT_CHECK contains private credential data")
+		}
+	}
+	for _, check := range b.check.npm {
+		if textsafe.ContainsSecret(check.Definition, secrets...) || textsafe.ContainsSecret(b.npmPath(), secrets...) {
+			return errors.New("saved npm project check contains private credential data")
 		}
 	}
 	for _, secret := range secrets {
@@ -86,29 +93,80 @@ func (b *Workspace) CheckDigest() string {
 	return fmt.Sprintf("%x", sha256.Sum256(argv))
 }
 
-func checkDefinition() agent.Tool {
-	return agent.Tool{
+func (b *Workspace) HasProjectChecks() bool { return b.check.review != "" || len(b.check.npm) != 0 }
+
+func (b *Workspace) CheckDefinition() agent.Tool {
+	properties := map[string]any{}
+	tool := agent.Tool{
 		Name: checkTool, Description: "Request the developer-configured project check. The developer must approve each invocation. Takes no arguments.",
-		Schema: map[string]any{"type": "object", "properties": map[string]any{}, "additionalProperties": false},
+		Schema: map[string]any{"type": "object", "properties": properties, "additionalProperties": false},
 	}
+	if len(b.check.npm) != 0 {
+		names := make([]string, 0, len(b.check.npm))
+		for _, check := range b.check.npm {
+			names = append(names, check.Name)
+		}
+		tool.Description = "Request a saved npm project check by name. The developer must approve each invocation."
+		if b.check.review != "" {
+			names = append(names, "manual")
+			tool.Description += " Select manual to request the developer-configured manual check."
+		}
+		properties["name"] = map[string]any{"type": "string", "enum": names}
+		tool.Schema["required"] = []string{"name"}
+	}
+	return tool
 }
 
 func (b *Workspace) prepareCheck(args string) (action, agent.ToolResult) {
-	if _, err := stringArgs(args); err != nil {
-		return action{}, agent.ToolResult{Error: "invalid run_project_check arguments: expected an empty object"}
+	fail := func(msg string) (action, agent.ToolResult) { return action{}, agent.ToolResult{Error: msg} }
+	var argv, env []string
+	var verify func() error
+	review := b.check.review
+	if len(b.check.npm) == 0 {
+		if _, err := stringArgs(args); err != nil {
+			return fail("invalid run_project_check arguments: expected an empty object")
+		}
+	} else {
+		fields, err := stringArgs(args, "name")
+		if err != nil {
+			if _, legacyErr := stringArgs(args); legacyErr != nil || review == "" {
+				return fail("invalid run_project_check arguments: expected a saved check name")
+			}
+		}
+		if name, requested := fields["name"]; requested && !(name == "manual" && review != "") {
+			i := slices.IndexFunc(b.check.npm, func(check session.NPMCheck) bool { return check.Name == name })
+			if i < 0 {
+				return fail("unknown saved npm project check")
+			}
+			check := b.check.npm[i]
+			review, err = b.npmReview(check)
+			if err != nil {
+				return fail(err.Error())
+			}
+			verify = func() error { return b.verifyNPMCheck(check) }
+			if err := verify(); err != nil {
+				return fail(err.Error())
+			}
+			argv, env = check.Argv, []string{"PATH=" + b.npmPath()}
+		}
 	}
-	if b.check.review == "" {
-		return action{}, agent.ToolResult{Error: "no developer project check configured"}
+	if review == "" {
+		return fail("no developer project check configured")
+	}
+	if argv == nil {
+		argv, env = b.check.argv, []string{} // Inherit nothing, including PWD and provider credentials.
 	}
 	return action{
 		title:   "Run project check",
-		review:  b.check.review,
+		review:  review,
 		warning: "This runs with the developer's privileges and is not OS-sandboxed. Approve only in a trusted disposable workspace.",
-		run:     b.runCheck,
+		run: func(ctx context.Context, start func() error) (agent.ToolResult, error) {
+			return b.runCheck(ctx, start, argv, env, verify)
+		},
 	}, agent.ToolResult{}
 }
 
-func (b *Workspace) runCheck(turn context.Context, start func() error) (agent.ToolResult, error) {
+func (b *Workspace) runCheck(turn context.Context, start func() error, argv, env []string, verify func() error) (agent.ToolResult, error) {
 	const stale = "project check not started: the reviewed workspace moved or changed identity"
 	if turn.Err() != nil {
 		return agent.ToolResult{Error: "turn stopped before project check started"}, nil
@@ -116,18 +174,28 @@ func (b *Workspace) runCheck(turn context.Context, start func() error) (agent.To
 	if !b.workspaceStillSelected() {
 		return agent.ToolResult{Error: stale}, nil
 	}
+	if verify != nil {
+		if err := verify(); err != nil {
+			return agent.ToolResult{Error: err.Error()}, nil
+		}
+	}
 	if err := start(); err != nil {
 		return agent.ToolResult{}, err
 	}
 	if !b.workspaceStillSelected() {
 		return agent.ToolResult{Error: stale}, nil
 	}
+	if verify != nil {
+		if err := verify(); err != nil {
+			return agent.ToolResult{Error: err.Error()}, nil
+		}
+	}
 
 	ctx, cancel := context.WithTimeout(turn, checkTime)
 	defer cancel()
-	cmd := exec.Command(b.check.argv[0], b.check.argv[1:]...)
+	cmd := exec.Command(argv[0], argv[1:]...)
 	cmd.Dir = b.workspace.Name()
-	cmd.Env = []string{} // non-nil: inherit nothing (including PWD and provider credentials)
+	cmd.Env = env
 	// The child reads /dev/null and has its own session/process group. Never
 	// signal the CLI's group or rely on WaitDelay for group cancellation.
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}

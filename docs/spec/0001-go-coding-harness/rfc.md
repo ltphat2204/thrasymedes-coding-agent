@@ -17,6 +17,7 @@ See the [feature index](README.md) for the product scope, requirements, architec
 - [ADR-0005](../../adr/0005-gate-git-actions-on-reviewed-proposals.md) · Gate Git actions on reviewed proposals
 - [ADR-0006](../../adr/0006-stage-coding-delegation.md) · Stage coding delegation before parallel writes
 - [ADR-0008](../../adr/0008-use-chatgpt-plan-for-openai-inference.md) · Use the official ChatGPT plan flow for OpenAI inference
+- [ADR-0009](../../adr/0009-require-verified-isolation-for-code-mode.md) · Require verified isolation for Code Mode
 
 The four interview decisions referenced as ADR-011 through ADR-014 in RFC v0.9 are recorded here as ADR-0003 through ADR-0006 in repository order.
 
@@ -37,7 +38,7 @@ The four interview decisions referenced as ADR-011 through ADR-014 in RFC v0.9 a
 ## Open technical decisions
 
 1. **Script interpreter:** validate Goja vs an alternative in a 1-week spike: synchronous tool bridge, interrupts, cancellation, heap control, compatibility, crash behavior. Prefer simplicity; no promise of full Node.js semantics.
-2. **Sandbox scope:** native execution with approvals first vs opt-in container profile; document supported OS/platform and limitations.
+2. **Sandbox backend:** validate a macOS isolation backend against [ADR-0009](../../adr/0009-require-verified-isolation-for-code-mode.md) and document supported platform versions and limitations.
 3. **Logging policy:** redacted structured trace by default, optional restricted raw outputs; define retention and encryption needs.
 4. **Tools exposure:** direct 4 primitives + Code Mode, or Code Mode-only with emergency direct fallback; benchmark rather than assume.
 5. **Workflow thresholds:** start with deterministic risk tags and explicit override; calibrate escalation thresholds on real repositories.

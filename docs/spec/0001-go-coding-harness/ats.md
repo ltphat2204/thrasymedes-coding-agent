@@ -1,6 +1,6 @@
 # ATS-0001 — Thrasymedes acceptance test specification
 
-**Status:** Draft · **Revision:** 0.12
+**Status:** Draft · **Revision:** 0.13
 
 Source requirements are in the [SRS](srs.md) and expected behavior is in the [FSD](fsd.md). Section numbers from RFC-0001 v0.9 are retained for traceability. The cases and phase gates below describe planned evidence.
 
@@ -38,8 +38,15 @@ M1 delivers [PR-02](prd.md#product-requirements) through [SR-02](srs.md#sr-02). 
 
 ### M2 — Code Mode + macOS safety vertical slice
 
-- Saved JS scripts, separate Go worker, brokered nested calls, bounded aggregate results, inspectable trace, OS isolation capability detection, explicit limited-trust fallback policy.
-- **Exit:** 5+ nested calls execute in one code script, output is summarized, traces show all calls and policy outcomes; privileged operations cannot be smuggled through shell.
+M2 delivers [PR-03](prd.md#product-requirements) through [SR-03](srs.md#sr-03). See the [milestone scope](../../milestones/0003-code-mode.md) and [ADR-0009](../../adr/0009-require-verified-isolation-for-code-mode.md).
+
+| ID | Scenario and expected evidence | Requirements and behavior |
+|---|---|---|
+| M2-AC-01 | From a pinned [BUG-04](../../../evals/bug-04/README.md) workspace, a scripted provider drives the real CLI through one saved script with at least five nested calls. An individually approved edit passes the separately approved direct project check and the independent verifier. The provider receives one bounded code result; the inspectable trace records all nested calls and their policy outcomes. | [SR-03](srs.md#sr-03); [FSD §10](fsd.md#10-code-mode-required-detailed-design) |
+| M2-AC-02 | Verify on real macOS that the worker cannot use ambient filesystem, network, or process authority and can still reach the Tool Broker. Verified isolation makes `code` available without an opt-in flag. If isolation is unsupported or the check fails, the CLI explains the limitation and runs no worker script; existing direct tools remain available. Attempts to use shell, a nested project check, or privileged Git operations are denied and traced without starting a process or changing Git metadata. Mock isolation tests alone do not pass this gate. | [SR-03](srs.md#sr-03); [FSD §10: macOS security](fsd.md#macos-security-rule-for-code-mode) |
+| M2-AC-03 | Exercise the 25-call, 8 KiB result, and 60-second limits, cancellation, and a script that fails after an approved edit. A pending edit with expired approval is not applied. The host survives and the CLI can inspect completed, denied, and unknown outcomes by trace ID. Completed edits remain in place. Resume does not replay any operation; explicit same-session script reuse requires fresh edit approvals and references from other sessions are refused. | [SR-03](srs.md#sr-03); [FSD §§10](fsd.md#10-code-mode-required-detailed-design), [12](fsd.md#12-persistence-resume-and-safety) |
+| M2-AC-04 | Record deterministic test results, fixture and macOS isolation run metadata, model-visible and retained trace bytes, call outcomes, and a documented failure review. No new live model trial is required. | [SR-10](srs.md#sr-10); [ATS §21.4](#214-quantitative-metrics--definitions-and-denominators), [§21.9](#219-human-review-rubric-and-failure-taxonomy) |
+| M2-AC-05 | Discover only existing root npm `test`, `build`, and `lint` scripts without launching anything or writing to the repo. Persist the exact commands and definitions in the owning session. Each direct approval shows both; a declined run has no effects. Resume without rediscovery and refuse a changed definition with new-session guidance. Verify legacy manual checks still work. A script reads a bounded completed check log by run ID in the same session; pending or foreign runs are refused and log access launches no process. | [SR-03](srs.md#sr-03); [FSD §10: M2 project checks](fsd.md#m2-project-checks-and-logs) |
 
 ### M3 — Context, compaction and persistence
 
@@ -130,7 +137,7 @@ M1 delivers [PR-02](prd.md#product-requirements) through [SR-02](srs.md#sr-02). 
 
 35. TypeScript LSP returns references and diagnostics consistently across an npm/pnpm workspace without auto-installing dependencies.
 36. A remembered repository decision carries provenance and is invalidated when referenced source changes; it never overrides tool policy.
-37. A failed Code Mode script after multiple writes reports completed mutations and performs only hash-checked safe restoration.
+37. A failed Code Mode script after multiple edits reports completed mutations. M2 leaves edits in place; when restoration is available in M4, it must check current content hashes before restoring.
 38. A privileged Git operation attempted through shell, MCP or a child is refused without its own valid approval.
 39. Direct mode computes agent-only patch against a captured dirty baseline; `thras undo` never deletes pre-existing user changes.
 40. Worktree mode avoids leaking local `.env` or secrets by default and does not auto-copy ignored dependencies.

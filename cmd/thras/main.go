@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"flag"
 	"fmt"
 	"io"
@@ -13,9 +14,17 @@ import (
 
 	"thrasymedes/internal/agent"
 	"thrasymedes/internal/app"
+	"thrasymedes/internal/codemode"
+	"thrasymedes/internal/session"
 )
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "codemode-worker" {
+		if codemode.Worker(os.Args[2:]) != nil {
+			os.Exit(1)
+		}
+		return
+	}
 	os.Exit(entrypoint(os.Args[1:], os.Stdout, os.Stderr, nil))
 }
 
@@ -32,6 +41,22 @@ func entrypointWithBrowser(args []string, stdout, stderr io.Writer, transport ht
 		return 0
 	}
 	switch args[0] {
+	case "trace":
+		if len(args) != 3 || args[1] != "show" {
+			fmt.Fprintln(stderr, usage)
+			return 2
+		}
+		trace, err := session.InspectCodeTrace(args[2])
+		if err == nil {
+			encoder := json.NewEncoder(stdout)
+			encoder.SetIndent("", "  ")
+			err = encoder.Encode(trace)
+		}
+		if err != nil {
+			fmt.Fprintln(stderr, err)
+			return 1
+		}
+		return 0
 	case "accounts":
 		if len(args) < 3 || args[2] != "openai" {
 			fmt.Fprintln(stderr, usage)
@@ -126,6 +151,7 @@ func entrypointWithBrowser(args []string, stdout, stderr io.Writer, transport ht
 const usage = `Usage: thras run [OPTIONS] 'question'
        thras chat [OPTIONS]
        thras resume [OPTIONS] [SESSION_ID]
+       thras trace show TRACE_ID
        thras accounts login openai [--new | --account ACCOUNT_ID]
        thras accounts list openai
        thras accounts use openai --account ACCOUNT_ID
@@ -204,6 +230,13 @@ func run(ctx context.Context, command string, args []string, stdout, stderr io.W
 		return output.fail("setup", "", err.Error())
 	}
 	defer s.Close()
+	executable, codeErr := os.Executable()
+	if codeErr == nil {
+		codeErr = s.VerifyCodeMode(ctx, executable)
+	}
+	if codeErr != nil {
+		fmt.Fprintln(stderr, "Code Mode unavailable; direct tools remain available:", terminalText(codeErr.Error()))
+	}
 	if endpoint, account, model, ok := s.CustomModelRoute(); ok {
 		fmt.Fprintln(stderr, "Using custom endpoint:", endpoint, "· account:", account, "· model:", model, "· quota: unknown")
 	}

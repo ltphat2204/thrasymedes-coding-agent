@@ -1,6 +1,6 @@
 # FSD-0001 — Thrasymedes functional specification
 
-**Status:** Draft · **Revision:** 0.13
+**Status:** Draft · **Revision:** 0.14
 
 Describes behavior and interfaces for the [system requirements](srs.md). The [ATS](ats.md) defines acceptance evidence. See the [SAD](sad.md) for component architecture and shared interfaces. Section numbers from RFC-0001 v0.9 are retained for traceability. Code samples are design illustrations.
 
@@ -19,8 +19,7 @@ thras resume          # reopen last session
 thras sessions list
 thras context         # inspect token use and loaded resources
 thras compact         # manual compact
-thras trace last      # inspect last execution tree
-thras trace show <run-id> --tool-calls
+thras trace show <trace-id>    # inspect a saved Code Mode run
 thras tools list
 thras skills list
 thras mcp list
@@ -53,19 +52,16 @@ thras tui                     # future full-screen UI, only after core stabiliza
 Example model tool call (the model supplies the source, Thrasymedes saves it before running):
 
 ```js
-// stored as .../sessions/<session-id>/scripts/step-0008.js
-const matches = tools.grep({ pattern: 'ParseConfig', glob: '**/*.go' });
-const files = matches.files.slice(0, 5);
-const test = tools.shell({ command: 'go test ./parser/...', timeout_ms: 60000 });
-return {
-  inspected: files,
-  test_exit: test.exit_code,
-  failures: test.output.split('\n').filter(x => /FAIL|Error/.test(x)).slice(0, 10),
-  full_trace: trace.id
-};
+// saved as a code.saved event in the private session journal
+const paths = ['pagination.cjs', 'pagination.test.cjs'];
+const inspected = paths.map(path => {
+  const result = tools.read({ path });
+  return { path, read: !result.error };
+});
+return { inspected };
 ```
 
-Only this object (subject to result budget) is returned to the **model**. The full source code, every tool call/result, timings, exit codes, stdout/stderr and errors live in inspectable session artifacts. This is a *single Code Mode invocation*, not multiple round trips through the LLM.
+Only the bounded script summary and receipt go back to the **model**. Source and retained tool outcomes live in inspectable session artifacts. This is a *single Code Mode invocation*, not multiple round trips through the model. Any project check is a separate direct tool call.
 
 **Note:** Code Mode is **not unique to Thrasymedes**: current Pi and OpenCode provide it. The purpose of owning it is to tune execution semantics, logging, context budgets, and permissions in Go.
 ## 6. Model Provider Layer — P0, a real execution path
@@ -374,14 +370,20 @@ source_events: ['event-0007', 'event-0011', 'event-0022']
 
 ### Core semantics
 
-- The model is offered a `code` tool accepting JS source or a reference to a previously saved script. The runtime **atomically persists the source** under session artifacts prior to execution.
+- When macOS worker isolation is verified, `run`, `chat`, and `resume` automatically offer the model a `code` tool; no opt-in flag is required. It accepts new JavaScript source or a saved script reference from the same session. Save new source atomically before execution. An explicit request to reuse a script is a fresh run and does not reuse old approvals.
 - Source runs as a function body in a JS interpreter embedded in a **separate worker process written in Go**, invoked as `thras codemode-worker`.
 - The worker has **no Node.js, require/import, direct filesystem, shell, network, environment or host process API**.
-- Only brokered methods exist: `tools.read`, `tools.grep`, `tools.glob`, `tools.write`, `tools.edit`, `tools.shell`, `tools.mcp.*` (latter after activation), `trace.id`, and `text`/`return`.
-- Every nested call is validated and authorized **independently**, even if `code` itself was approved.
-- The result returned to the model is the structured return value or explicit `text(...)` emissions only, subject to output token cap. Silent outputs are not inserted into model context.
-- Full redacted logs are written as trace artifacts; user can inspect with `thras trace` and selectively request bounded details later.
-- A failed script cannot rollback already completed side-effecting nested tool calls; receipt records all executed operations. **File mutations** use workspace preimages and a journal with conflict-aware best-effort restore, not a fictitious all-or-nothing transaction. Shell/network/MCP side effects are not generally reversible.
+- M2 scripts can read and request edits to existing workspace files through the existing Tool Broker, or read a bounded completed project-check log from their own session. They can access `trace.id` and emit `text(...)` or `return` a result. File creation, search, shell and check execution are not available to scripts in M2.
+- Every nested call is validated and authorized independently. Each edit requires its own approval. The per-script limits are 25 nested calls, 8 KiB of model-facing result, and 60 seconds including any approval wait. If the deadline expires while awaiting approval, do not apply that edit.
+- Only the bounded summary and receipt go to the model. The CLI reports the trace ID and provides one local command to inspect the source, each call, and its recorded outcome. Model-driven lookup of historical traces is deferred to M3.
+- M2 leaves completed edits in place on script failure. The trace records each completed outcome and marks any start without a result as unknown. Resume does not automatically replay the script or its nested calls. M4 adds workspace checkpoints and conflict-aware restoration; neither milestone promises all-or-nothing rollback.
+
+### M2 project checks and logs
+
+- On a new session, discover existing `test`, `build`, and `lint` scripts from the workspace root's `package.json` for npm projects. Discovery reads configuration only: it runs nothing and writes nothing into the repository. Other package managers and monorepo discovery are deferred to M4. The existing manual `THRAS_PROJECT_CHECK` remains supported.
+- Store each discovered name, exact command and script definition in the session. To run one, the agent requests the check by name through the direct Tool Broker. Review shows the command and definition; each run requires fresh approval in a trusted disposable workspace. Execute the pinned body using `/bin/sh -c` with a PATH that includes `node_modules/.bin`, not `npm run` (which would reread mutable configuration after approval). M2 does not run implicit npm pre/post hooks, use `.npmrc`, populate npm lifecycle variables, or install dependencies. The agent cannot supply arbitrary commands and a script cannot request check execution.
+- Resume keeps the saved commands without rediscovery. Refuse a check whose saved definition no longer matches the project and direct the developer to start a new session to rediscover it. Never rerun a check on resume.
+- A completed check returns its exit status when available, a run ID, and bounded output. A script can retrieve that bounded log only by run ID from the same session, including after resume. Missing, incomplete, or other-session records are refused. Reading a log never starts or replays a process.
 
 ### JS interpreter choice
 
@@ -389,51 +391,42 @@ Use **`github.com/dop251/goja` as a candidate** because it is pure Go, supports 
 
 ### macOS security rule for Code Mode
 
-**Goja is an interpreter candidate, not a sandbox.** Historical VM vulnerabilities and the ability to expose Go host functions mean generated JavaScript is untrusted. A normal child process is insufficient as a privilege boundary. The parent must detect an available macOS OS-isolation backend for the worker and separately sandbox shell processes as policy requires; `sandbox-exec`/Seatbelt mechanisms must be evaluated for support and stability, not assumed permanently supported. The worker receives **no credentials**, ambient filesystem/network access or unrestricted process capability. The only useful authority comes from a narrow, authenticated, size-bounded broker IPC protocol. If no adequate backend is available, fail closed on operations needing strong isolation or use an explicitly approved, clearly labeled limited-trust mode. Guard against symlink/path traversal, time-of-check/time-of-use races and untrusted project scripts.
+**Goja interprets JavaScript; it is not a sandbox.** The macOS cgo worker installs a deny-default Seatbelt profile before opening the guest protocol. It verifies filesystem, network, and process denials and completes a challenge over private inherited pipes before receiving source. It runs without credentials or a hard heap quota; wall time and IPC are bounded. If isolation is unavailable or fails verification, explain why and keep Code Mode disabled without override; direct tools retain their current trust rules. The broker still checks workspace paths and edit preconditions.
 
-A broker-side approval for Git operations and workspace scope remains mandatory even when shell commands or child agents attempt to bypass ordinary tool names. String matching against `git commit` is not a security boundary; sandbox write permissions for Git metadata and explicit privileged Git operations are required.
+M2 does not provide shell or privileged Git execution; the broker rejects those requests and excludes Git metadata from workspace tools. Future shell support requires separate process isolation and the existing Git approval gates. Command-string matching alone cannot enforce that boundary. See [ADR-0009](../../adr/0009-require-verified-isolation-for-code-mode.md).
 
 ### Worker protocol
 
-Use framed JSON messages (length-prefixed or JSONL with strict max size) over stdin/stdout:
+After the startup challenge, use size-bounded length-prefixed JSON frames over two inherited pipes; stdio is disconnected from the terminal. The source is data, not a filesystem capability:
 
 ```json
-{"type":"script.run","script_id":"step-0008","path":".../step-0008.js","limits":{"wall_ms":60000,"tool_calls":25,"max_result_bytes":8192}}
-{"type":"tool.invoke","call_id":"nested-1","tool":"grep","args":{"pattern":"ParseConfig"}}
-{"type":"tool.result","call_id":"nested-1","ok":true,"result":{"files":["parser/a.go"]}}
-{"type":"script.done","status":"ok","result":{"inspected":["parser/a.go"]}}
+{"type":"script.run","trace_id":"<session-id>:7","source":"return tools.read({path:'pagination.cjs'});"}
+{"type":"tool.invoke","id":1,"tool":"read_file","args":{"path":"pagination.cjs"}}
+{"type":"tool.result","id":1,"result":{"content":"…"}}
+{"type":"script.done","summary":"…"}
 ```
 
 The worker must never be able to call an unrestricted host function. The broker maps each invocation to current task identity, permissions, scope, and trace span.
 
 ### Trace layout
 
-```text
-~/.local/state/thras/sessions/<id>/
-  session.jsonl                 # model/user/tool events, compact references
-  context/summary-0002.json    # context-view snapshot
-  scripts/step-0008.js         # exact model-authored source
-  traces/step-0008.jsonl       # per-call nested spans + policy decisions
-  outputs/<span-id>.stdout     # optional large, redacted output
-  outputs/<span-id>.stderr
-  outputs/<span-id>.json       # structured tool result
-```
-
-Use atomic file writes and owner-only permissions where supported. Consider log retention and redact known secrets before writing. Such redaction is best effort and does not make logs safe to share publicly. Sensitive MCP outputs may be summarized without storing their original payload, as specified by tool policy.
+M2 uses the owner-only `session.jsonl` journal. A `code.saved` event durably stores exact source before execution. `code.run` refers to that event and its ID is the trace ID. Linked `code.*` events retain nested calls, approvals and results without entering the model's conversation history. `thras trace show TRACE_ID` reads the valid prefix of this journal; a torn final record prevents resume but does not prevent inspection of earlier events. Redaction is best effort and does not make traces safe to share publicly.
 
 ### Exact result contract
 
 ```json
 {
-  "status":"ok",
-  "script":"step-0008.js",
-  "summary":{"test_exit":1,"failures":["FAIL parser.TestTimeout"]},
-  "trace_id":"run-0fc9",
-  "truncated":false
+  "content":"Inspected two files and applied the approved fix.",
+  "code":{
+    "status":"completed",
+    "script_id":"<session-id>:6",
+    "trace_id":"<session-id>:7",
+    "completed_edits":[3]
+  }
 }
 ```
 
-When output exceeds limit, it is truncated in the model-facing result; trace stores the retained source data (subject to privacy policy). `trace.read(span_id, start, limit)` supports bounded, audited retrieval. The model gets no implicit raw log dump.
+If the serialized model-facing result exceeds the limit, cut the summary and set `truncated`. On failure, the receipt includes a status and the numbered completed edits and unknown calls when present. The local trace retains per-call records subject to storage and privacy limits. Bounded model lookup of historical traces belongs to M3; M2 permits only the same-session check-log lookup described above.
 
 ### Failure/abuse cases
 
@@ -441,18 +434,17 @@ When output exceeds limit, it is truncated in the model-facing result; trace sto
 |---|---|
 | Endless JS loop | Parent kills worker on deadline; marks partial trace |
 | Tool call over count budget | Broker rejects; no further side effects |
-| Shell command denied | Nested call fails; reason visible in trace + bounded summary |
-| Script crash after edit | Edit persists; do not replay; user sees completed spans |
-| Huge grep output | Store/trim per policy; model sees filtered result only |
-| JS tries `require`, `fetch`, process/env | Unavailable unless explicitly brokered as a tool |
-| Nested MCP call | Same authorization, schema and tracing as direct call |
+| Shell or project-check request from script | Broker denies and traces the request without starting a process |
+| Script crash after edit | Edit persists; do not replay; user sees completed and unknown outcomes |
+| Large aggregate result | Model receives a bounded summary; call outcomes remain inspectable |
+| JS tries `require`, `fetch`, process/env | Not exposed to M2 scripts |
+| Check log from another session, or no completed run | Refuse lookup without starting a process |
 | Worker crashes | Host remains alive and records failed call |
 | JS starts hundreds of operations | Cap tool count, concurrency, bytes and wall time |
 
-**Security limitation:** a sandboxed *JS interpreter* does not make `tools.shell` safe. Operating-system sandboxing for side-effecting processes is a distinct security boundary. Command-string pattern matching alone is insufficient.
 ## 11. Built-in tools and extensibility
 
-Default model-visible tools (small catalog):
+The planned core catalog below is not the M2 tool surface. In M2 the existing direct tools remain alongside Code Mode when isolation is verified; shell is unavailable.
 
 1. `read` — bounded file reads with byte/line ranges.
 2. `edit` — exact text replace, precondition and atomic write.

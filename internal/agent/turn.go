@@ -31,9 +31,19 @@ type ToolResult struct {
 	Truncated bool         `json:"truncated,omitempty"`
 	Error     string       `json:"error,omitempty"`
 	Check     *CheckResult `json:"check,omitempty"`
+	Code      *CodeResult  `json:"code,omitempty"`
+}
+
+type CodeResult struct {
+	TraceID        string `json:"trace_id"`
+	ScriptID       string `json:"script_id"`
+	Status         string `json:"status"`
+	CompletedEdits []int  `json:"completed_edits,omitempty"`
+	UnknownCalls   []int  `json:"unknown_calls,omitempty"`
 }
 
 type CheckResult struct {
+	RunID    string `json:"run_id,omitempty"`
 	Status   string `json:"status"`
 	ExitCode *int   `json:"exit_code,omitempty"`
 	Signal   string `json:"signal,omitempty"`

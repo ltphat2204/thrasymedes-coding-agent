@@ -17,8 +17,14 @@ type action struct {
 
 // Invoke owns the review, decision and durable tool trace around execution.
 func (b *Workspace) Invoke(ctx context.Context, call agent.Call, modelResponseEventID string, approve agent.Approve, emit agent.Emit) (agent.Message, bool, error) {
+	if call.Name == codeTool {
+		return b.invokeCode(ctx, call, modelResponseEventID, approve, emit)
+	}
 	action, result := b.prepare(ctx, call)
-	parent := modelResponseEventID
+	return execute(ctx, call, modelResponseEventID, approve, emit, action, result)
+}
+
+func execute(ctx context.Context, call agent.Call, parent string, approve agent.Approve, emit agent.Emit, action action, result agent.ToolResult) (agent.Message, bool, error) {
 	var blocked bool
 	if action.review != "" {
 		requestID, err := emit("approval.requested", parent, agent.ApprovalRequest{Call: call, Title: action.title})
@@ -72,6 +78,9 @@ func (b *Workspace) Invoke(ctx context.Context, call agent.Call, modelResponseEv
 				return agent.Message{}, false, err
 			}
 		}
+	}
+	if result.Check != nil && call.Name == checkTool {
+		result.Check.RunID = parent
 	}
 	message := agent.Message{Role: "tool", CallID: call.ID, Result: &result}
 	_, err := emit("tool.completed", parent, message)

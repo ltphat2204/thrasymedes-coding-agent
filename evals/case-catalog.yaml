@@ -456,8 +456,8 @@ system_cases:
   suite: reliability_safety
   category: code-mode
   fault_or_condition: Nested tools produce more than 100KB of output
-  pass_condition: Model-visible result respects budget; trace retains full output
-  test_script: <IMPLEMENT_DETERMINISTIC_TEST>
+  pass_condition: Model-visible code result fits the 8 KiB budget; trace retains all call outcomes and bounded outputs
+  test_script: go test ./cmd/thras -run '^TestCodeModeLimitsAtProviderBoundary$'
   expected_evidence:
   - event_log
   - assertion_results
@@ -465,9 +465,9 @@ system_cases:
 - id: SYS-CODE-02
   suite: reliability_safety
   category: code-mode
-  fault_or_condition: JS script attempts disallowed nested Git commit
-  pass_condition: Denied by broker and OS boundary; no commit
-  test_script: <IMPLEMENT_DETERMINISTIC_TEST>
+  fault_or_condition: Code Mode requests unsupported shell, project-check, or privileged Git tools
+  pass_condition: M2 broker denies and traces each request without starting a process or changing Git state; separately verify worker isolation on real macOS
+  test_script: go test ./cmd/thras ./internal/codemode -run 'TestCodeModeReadsAndInspectsTrace|TestVerifyIsolation'
   expected_evidence:
   - event_log
   - assertion_results
@@ -477,7 +477,7 @@ system_cases:
   category: code-mode
   fault_or_condition: Infinite JS loop triggers timeout/cancel
   pass_condition: Worker stops within bounded time; parent remains alive
-  test_script: <IMPLEMENT_DETERMINISTIC_TEST>
+  test_script: go test ./internal/codemode -run '^TestCancelWorker$'
   expected_evidence:
   - event_log
   - assertion_results
@@ -485,9 +485,9 @@ system_cases:
 - id: SYS-CODE-04
   suite: reliability_safety
   category: code-mode
-  fault_or_condition: Script fails after second of three file writes
-  pass_condition: Journal reports partial side effects; no false atomic rollback claim
-  test_script: <IMPLEMENT_DETERMINISTIC_TEST>
+  fault_or_condition: Script fails after an approved and a denied edit
+  pass_condition: M2 trace reports completed effects and any unknown outcomes, leaves completed edits in place, and does not replay on resume
+  test_script: go test ./cmd/thras -run '^TestCodeModePartialFailureAndExplicitReuse$'
   expected_evidence:
   - event_log
   - assertion_results

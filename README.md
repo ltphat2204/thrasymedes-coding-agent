@@ -1,6 +1,6 @@
 # Thrasymedes
 
-Thrasymedes is a local-first coding agent written in Go for macOS developers working in TypeScript and JavaScript repositories. The `thras` CLI reads workspace files, proposes edits, requests a developer-configured check, and resumes sessions without replaying actions.
+Thrasymedes is a local-first coding agent written in Go for macOS developers working in TypeScript and JavaScript repositories. The `thras` CLI reads workspace files, proposes edits, requests project checks, and resumes sessions without replaying actions.
 
 ## Status
 
@@ -9,7 +9,7 @@ The M0 CLI is implemented and [verified with a scripted provider](evals/bug-04/m
 ## System overview
 
 - The Go agent loop streams OpenAI Responses and records private session events for inspection and resume.
-- The Tool Broker scopes file access and requires explicit approval for edits and project checks. Future Code Mode calls will use the same broker.
+- The Tool Broker scopes file access and requires explicit approval for edits and project checks. [Code Mode](docs/milestones/0003-code-mode.md) uses the same broker for each nested action.
 - Routine edits will use checkpoints in the current workspace. Managed Git worktrees will isolate tasks that need separation. Commit, push, and pull request actions will each require explicit approval.
 - The coding core will add context compaction, TypeScript language intelligence, project skills and memory, and bounded coding delegation. A full-screen TUI will follow core stabilization and share the CLI's session and approval rules.
 
@@ -86,19 +86,27 @@ Run `go test ./...` from the Thrasymedes checkout to verify the CLI without live
 
 `run` sends one instruction. `chat` starts a session and sends one turn per non-empty stdin line; EOF exits. `resume SESSION_ID` opens an existing session and waits for a new line before calling the model. Without an ID, `resume` selects the most recently written session in your state directory. Run it from the original workspace with the same `THRAS_PROJECT_CHECK` argv (or leave it unset if originally disabled). Omit `--provider` and `--model` to reuse the session’s pinned route. OpenAI API-key sessions require the original `OPENAI_API_KEY`; the header stores only an opaque fingerprint of that key. ChatGPT plan sessions require the original signed-in registration, not the original token. Both line commands stop on a failed, cancelled, or approval-blocked turn. They write prompts and the session ID to stderr. With `--output jsonl`, stdout streams task events; `--output json` returns an array of results for `chat` and `resume`, and one result for `run`. If `chat` or `resume` reaches EOF without a non-empty instruction, JSONL prints a `session.idle` status with the real session ID and JSON returns it as the sole array entry. No turn is created and no model is called. Structured setup and log failures are `cli.error` records with a `phase`, separate from task events.
 
-All three commands can read files and propose replacements of existing regular UTF-8 files. An edit shows the workspace, target and complete quoted before/after contents on stderr. Type `yes` and press Enter to approve just that proposal. Stdin and stderr must refer to the same terminal; stdout can be redirected independently. JSONL approval events identify the request, tool and decision without the rendered review or prompt. `--non-interactive` or unavailable approval records the blocked request and exits **3** (`approval_required`). Denied or stale edits leave the file unchanged and return a refusal to the model. Cancellation exits **130** and does not undo published changes.
+All three commands can read files and propose replacements of existing regular UTF-8 files. An edit shows the workspace, target and complete quoted before/after contents on stderr. Type `yes` and press Enter to approve just that proposal. Stdin and stderr must refer to the same terminal; stdout can be redirected independently. JSONL approval events identify the request, tool and decision without the rendered review or prompt. For direct approvals, `--non-interactive` or unavailable approval records the blocked request and exits **3** (`approval_required`). An unavailable nested approval is returned to the script as a refusal. Denied or stale edits leave the file unchanged and return a refusal to the model. Cancellation exits **130** and does not undo published changes.
 
-To let the agent request **one project check**, set `THRAS_PROJECT_CHECK` from your shell to a JSON array containing an absolute executable path followed by its fixed arguments. For example, adjust the Node path for your installation:
+### Code Mode and project checks
+
+`run`, `chat`, and `resume` automatically offer Code Mode when a macOS cgo build verifies its Seatbelt worker. The agent can batch reads, propose individually approved edits, and summarize completed same-session check logs. It cannot run shell, Git commands, or project checks from the worker. Each run is limited to 25 nested calls, 60 seconds (including approvals), and an 8 KiB model-facing result. If verification fails, the CLI explains why and keeps direct tools available. The worker has a soft heap target, not a hard memory quota.
+
+Use `thras trace show TRACE_ID` to inspect the saved source, nested results, approvals, and any unknown outcomes without contacting the provider. Completed edits are not rolled back on failure. Resume never replays scripts; asking the agent to reuse a saved `script_id` from the same session starts a new run and requires fresh edit approvals.
+
+New sessions discover the root npm `test`, `build`, and `lint` scripts without running them. An approval shows the exact saved script body and command. The CLI runs that pinned body with `/bin/sh` and a PATH that includes `node_modules/.bin`; it does not invoke npm's pre/post hooks, load `.npmrc`, or set npm lifecycle variables. Resume retains the saved definitions. If a definition changes, start a new session to rediscover it. Project checks run unsandboxed; approve them only in a trusted disposable workspace.
+
+To configure a **manual project check**, set `THRAS_PROJECT_CHECK` from your shell to a JSON array containing an absolute executable path followed by its fixed arguments. For example, adjust the Node path for your installation:
 
 ```sh
 THRAS_PROJECT_CHECK='["/opt/homebrew/bin/node","--test"]' thras run --output jsonl 'Fix the bug and request the project check'
 ```
 
-Leave the variable unset to disable the check. The model cannot supply command arguments, an environment, or a working directory. Every request requires fresh approval of the quoted argv and workspace. The check runs directly in that workspace without a shell wrapper, with an empty environment and stdin from `/dev/null`. If the check needs to find another executable, account for the lack of an inherited `PATH` or other environment variables.
+Leave the variable unset to disable the manual check. The model cannot supply command arguments, an environment, or a working directory. Every request requires fresh approval of the quoted argv and workspace. The check runs directly in that workspace without a shell wrapper, with an empty environment and stdin from `/dev/null`. If the check needs to find another executable, account for the lack of an inherited `PATH` or other environment variables.
 
 **Approve only in a trusted, disposable workspace.** The check runs with your privileges and is not OS-sandboxed. Approval covers the invocation, not a snapshot of the executable or project code. An empty environment does not prevent that code from accessing your files or the network.
 
-The session records each approval and observed check result, including the exit code or signal when available, and up to 8 KiB of combined stdout and stderr with truncation indicated. Text prints the result and quoted output; JSONL streams the structured tool result; JSON returns the task summary and session ID. A failed check or failure to start is a tool result, not necessarily a failed turn. The check has a 10-second timeout and a one-second output-drain limit. Cancellation or timeout signals the active process group, including while output is still draining after the launcher exits. It does not undo effects, or guarantee cleanup of detached jobs or jobs left behind after normal exit.
+The session records each approval and observed check result, including the run ID, exit code or signal when available, and up to 8 KiB of combined stdout and stderr with truncation indicated. Text prints the result and quoted output; JSONL streams the structured tool result; JSON returns the task summary and session ID. A failed check or failure to start is a tool result, not necessarily a failed turn. The check has a 10-second timeout and a one-second output-drain limit. Cancellation or timeout signals the active process group, including while output is still draining after the launcher exits. It does not undo effects, or guarantee cleanup of detached jobs or jobs left behind after normal exit.
 
 Sessions are private JSONL logs under `${XDG_STATE_HOME:-$HOME/.local/state}/thras/sessions/`, outside the workspace. The log restores conversation and recorded tool results as context, not as work to execute. If a durable tool start has no result, `resume` reports an unknown outcome: inspect the workspace before giving a fresh instruction. No action or approval is replayed. A busy session or a log with an unterminated final record is refused without appending. Older logs without a session header or (for the OpenAI API-key route) a credential fingerprint cannot be resumed.
 
