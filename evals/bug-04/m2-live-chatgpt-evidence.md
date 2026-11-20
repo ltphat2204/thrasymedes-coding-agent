@@ -1,6 +1,6 @@
 # M2 live review — BUG-04 with ChatGPT `gpt-6-luna`
 
-**Result: failed.** Live inference reached the model, but every Code Mode worker launch during the turn failed verification. The repository remained unchanged. This is separate from the [passing deterministic M2 gate](m2-evidence.md).
+**Result: failed.** Live inference reached the model, but every Code Mode worker launch during the turn failed verification. The repository remained unchanged. This is separate from the [passing deterministic M2 gate](m2-evidence.md). See the [issue 06 diagnosis and retest](m2-live-codemode-launch-retest.md) for subsequent evidence.
 
 - **Harness:** `eb48d24d24a1ef836481259185e9073e212d9e11` · macOS 26.6.2 arm64 · Go 1.25.5 · Node v22.20.0. Fresh BUG-04 fixture v1 at `7fe4d463191f3d68f929ec4194f36838888a152a`. Both baseline checks failed for the expected pagination overlap.
 - **Route:** One explicitly activated ChatGPT registration in isolated configuration. The operator confirmed included plan use and disabled purchased credits. The live catalog listed `gpt-6-luna`; the run used it on the ChatGPT Responses route with no API key or provider fallback.

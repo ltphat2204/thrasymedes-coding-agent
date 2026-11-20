@@ -1,6 +1,6 @@
 # 06: Fix Code Mode worker verification during live inference
 
-**Status:** ready-for-agent
+**Status:** ready-for-human — fix verified offline and live brokered reads passed; the full live BUG-04 gate needs operator approvals. See the [retest evidence](../../../evals/bug-04/m2-live-codemode-launch-retest.md).
 
 **Blocked by:** None.
 
@@ -18,8 +18,8 @@ If verification fails after Code Mode was offered, explain the failure and withd
 
 ## Acceptance criteria
 
-- [ ] Record the identified cause and add a deterministic macOS regression that exercises provider I/O followed by worker launch and brokered execution. The test reproduces the pre-fix failure and passes after the fix. Keep the existing negative test that rejects an unexpected inherited descriptor.
-- [ ] A deterministic CLI test forces verification to fail after the initial offer. No guest source runs; the failed attempt is inspectable in the trace; later model requests in the same invocation omit `code`; an unsolicited `code` request is refused without retrying the worker. Direct tools remain usable, and a fresh invocation may offer Code Mode after a successful probe.
+- [x] Record the identified cause and add a deterministic macOS regression that exercises provider I/O followed by worker launch and brokered execution. The test reproduces the pre-fix failure and passes after the fix. Keep the existing negative test that rejects an unexpected inherited descriptor.
+- [x] A deterministic CLI test forces verification to fail after the initial offer. No guest source runs; the failed attempt is inspectable in the trace; later model requests in the same invocation omit `code`; an unsolicited `code` request is refused without retrying the worker. Direct tools remain usable, and a fresh invocation may offer Code Mode after a successful probe.
 - [ ] On the fixed revision, run a fresh pinned BUG-04 fixture against the authorized ChatGPT plan route with purchased credits off and no billing or provider fallback. The live model completes a Code Mode script with brokered calls, an individually approved edit, and a separately approved direct project check that exits 0. The independent verifier passes outside the workspace, with no manual patch repair. Record the revision, selected model, trace outcomes, and verdict in a new redacted evidence file.
 
 This follow-up does not reopen the [passing deterministic M2 gate](../../../evals/bug-04/m2-evidence.md) or change its original acceptance criteria.

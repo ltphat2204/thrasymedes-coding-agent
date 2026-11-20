@@ -1,6 +1,6 @@
 # FSD-0001 — Thrasymedes functional specification
 
-**Status:** Draft · **Revision:** 0.14
+**Status:** Draft · **Revision:** 0.15
 
 Describes behavior and interfaces for the [system requirements](srs.md). The [ATS](ats.md) defines acceptance evidence. See the [SAD](sad.md) for component architecture and shared interfaces. Section numbers from RFC-0001 v0.9 are retained for traceability. Code samples are design illustrations.
 
