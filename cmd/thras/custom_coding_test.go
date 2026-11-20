@@ -104,11 +104,13 @@ func TestCustomCodingFixture(t *testing.T) {
 					t.Error("invalid Chat function declaration")
 				}
 				name, _ := fn["name"].(string)
-				names = append(names, name)
+				if name != "code" { // The worker is auto-offered only on verified hosts.
+					names = append(names, name)
+				}
 			}
 			slices.Sort(names)
 			if !slices.Equal(names, []string{"edit_file", "read_file", "run_project_check"}) {
-				t.Error("missing broker declarations")
+				t.Errorf("unexpected direct broker declarations: %v", names)
 			}
 			if len(req.Messages) != 2 || req.Messages[1]["content"] != prompt {
 				t.Error("missing task prompt")
