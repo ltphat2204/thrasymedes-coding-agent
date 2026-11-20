@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -85,7 +86,7 @@ func TestCodeModeLimitsAtProviderBoundary(t *testing.T) {
 		case 1:
 			complete(w, []obj{
 				scriptCall("bytes", obj{"source": `for (let i=0;i<14;i++) tools.read({path:"sample.txt"}); return "\u003c\n\u0000é".repeat(10000);`}),
-				scriptCall("calls", obj{"source": `for (let i=0;i<26;i++) tools.read({path:"sample.txt"}); return "never";`}),
+				scriptCall("calls", obj{"source": `for (let i=0;i<25;i++) tools.read({path:"sample.txt"}); tools.edit({path:"sample.txt", content:"must not apply"}); return "never";`}),
 			}, nil)
 		case 2:
 			assertPairedCalls(t, body, "bytes", "calls")
@@ -112,9 +113,11 @@ func TestCodeModeLimitsAtProviderBoundary(t *testing.T) {
 		t.Fatalf("trace did not retain the larger per-call results: %d bytes", len(byteTrace))
 	}
 	trace := inspectCodeTrace(t, c, receipts[1])
-	if calls := trace["calls"].([]any); trace["status"] != "failed" || len(calls) != 25 {
-		t.Fatalf("limit trace recorded %d calls with status %v", len(calls), trace["status"])
+	steps := trace["calls"].([]any)
+	if trace["status"] != "failed" || len(steps) != 26 || steps[24].(obj)["outcome"] != "completed" || steps[25].(obj)["outcome"] != "denied" || steps[25].(obj)["approval"] != nil {
+		t.Fatalf("limit trace recorded %d calls with status %v", len(steps), trace["status"])
 	}
+	c.content("sample.txt", strings.Repeat("data", 2000))
 }
 
 func TestCodeModePartialFailureAndExplicitReuse(t *testing.T) {
@@ -227,13 +230,24 @@ throw "partial failure";`
 	for i, line := range snapshot {
 		if strings.Contains(line, `"type":"code.tool.started"`) && strings.Contains(line, `"name":"edit_file"`) {
 			path := filepath.Join(c.home, "state", "thras", "sessions", id, "session.jsonl")
-			if err := os.WriteFile(path, []byte(strings.Join(snapshot[:i+1], "")+`{"schema_version"`), 0600); err != nil {
+			prefix := strings.Join(snapshot[:i+1], "")
+			if err := os.WriteFile(path, []byte(prefix+`{"schema_version"`), 0600); err != nil {
 				t.Fatal(err)
 			}
 			trace := inspectCodeTrace(t, c, firstReceipt)
 			steps := trace["calls"].([]any)
 			if trace["status"] != "unknown" || len(steps) != 2 || steps[1].(obj)["outcome"] != "unknown" {
 				t.Fatalf("interrupted approved edit was not classified unknown: %v", trace)
+			}
+			if err := os.WriteFile(path, []byte(prefix), 0600); err != nil {
+				t.Fatal(err)
+			}
+			idle := c.cmd(srv.URL, "resume", "--output", "jsonl", "--non-interactive", id)
+			var stderr strings.Builder
+			idle.Stderr = &stderr
+			expectExit(t, idle, 0)
+			if !strings.Contains(stderr.String(), `Unknown tool outcome: "edit_file"`) || requests.Load() != 7 {
+				t.Fatalf("resume lost or replayed the interrupted nested edit: %s", stderr.String())
 			}
 			return
 		}
@@ -242,7 +256,7 @@ throw "partial failure";`
 }
 
 func TestCodeModeStopsWhileAwaitingApproval(t *testing.T) {
-	for _, mode := range []string{"cancelled", "timed_out"} {
+	for _, mode := range []string{"cancelled", "timed_out", "failed", "approval_required"} {
 		t.Run(mode, func(t *testing.T) {
 			if mode == "timed_out" && os.Getenv("THRAS_TEST_M2_DEADLINE") != "1" {
 				t.Skip("set THRAS_TEST_M2_DEADLINE=1 to run the real 60-second approval deadline")
@@ -254,39 +268,56 @@ func TestCodeModeStopsWhileAwaitingApproval(t *testing.T) {
 				body := readRequest(t, r)
 				switch requests.Add(1) {
 				case 1:
-					complete(w, []obj{scriptCall("wait", obj{"source": `return tools.edit({path:"file.txt",content:"must not apply"});`})}, nil)
+					complete(w, []obj{scriptCall("wait", obj{"source": `tools.read({path:"file.txt"}); return tools.edit({path:"file.txt",content:"must not apply"});`})}, nil)
 				case 2:
-					if mode != "timed_out" || toolResults(t, body)["wait"].(obj)["code"].(obj)["status"] != mode {
-						t.Error("provider received an unexpected timeout result")
+					if (mode != "timed_out" && mode != "failed") || toolResults(t, body)["wait"].(obj)["code"].(obj)["status"] != mode {
+						t.Error("provider received an unexpected stopped-worker result")
 					}
-					answer(w, "deadline passed", nil)
+					answer(w, "worker stopped", nil)
 				default:
 					w.WriteHeader(400)
 				}
 			}))
 			defer srv.Close()
-			base := c.cmd(srv.URL, "run", "--output", "jsonl", "try editing this file")
+			args := []string{"run", "--output", "jsonl"}
+			if mode == "approval_required" {
+				args = append(args, "--non-interactive")
+			}
+			base := c.cmd(srv.URL, append(args, "try editing this file")...)
 			ctx, cancel := context.WithTimeout(context.Background(), 70*time.Second)
 			defer cancel()
 			cmd := exec.CommandContext(ctx, base.Path, base.Args[1:]...)
 			cmd.Dir, cmd.Env = base.Dir, base.Env
 			started := time.Now()
-			terminal, review, wait := startTTYCommand(t, cmd)
-			review()
-			exit := 0
-			if mode == "cancelled" {
-				exit = 130
-				if err := cmd.Process.Signal(os.Interrupt); err != nil {
-					t.Fatal(err)
+			var out string
+			decision := "cancelled"
+			if mode == "approval_required" {
+				out = string(expectExit(t, cmd, 3))
+				decision = "unavailable"
+			} else {
+				terminal, review, wait := startTTYCommand(t, cmd)
+				review()
+				exit := 0
+				switch mode {
+				case "cancelled":
+					exit = 130
+					if err := cmd.Process.Signal(os.Interrupt); err != nil {
+						t.Fatal(err)
+					}
+				case "failed":
+					killCodeWorker(t, cmd.Process.Pid)
 				}
+				out = wait(exit)
+				_, _ = terminal.WriteString("yes\n") // Too late to authorize the proposal.
 			}
-			out := wait(exit)
-			_, _ = terminal.WriteString("yes\n") // Too late to authorize the proposal.
 			c.content("file.txt", "original")
 			trace := inspectCodeTrace(t, c, scriptReceipts(t, out)[0])
 			steps := trace["calls"].([]any)
-			if trace["status"] != mode || len(steps) != 1 || steps[0].(obj)["outcome"] != "cancelled" {
+			if trace["status"] != mode || len(steps) != 2 || steps[0].(obj)["outcome"] != "completed" || steps[1].(obj)["outcome"] != decision {
 				t.Fatalf("bad stopped approval trace: %v", trace)
+			}
+			if mode == "failed" && time.Since(started) >= 5*time.Second {
+				t.Fatal("worker exit did not cancel the pending approval promptly")
 			}
 			if elapsed := time.Since(started); mode == "timed_out" {
 				if elapsed < 60*time.Second || elapsed > 68*time.Second {
@@ -295,6 +326,22 @@ func TestCodeModeStopsWhileAwaitingApproval(t *testing.T) {
 				t.Logf("real approval deadline: %s, no edit applied", elapsed.Round(time.Millisecond))
 			}
 		})
+	}
+}
+
+func killCodeWorker(t *testing.T, parent int) {
+	t.Helper()
+	out, err := exec.Command("/usr/bin/pgrep", "-P", strconv.Itoa(parent), "-f", "codemode-worker").Output()
+	pid, parseErr := strconv.Atoi(strings.TrimSpace(string(out)))
+	if err != nil || parseErr != nil {
+		t.Fatalf("expected one confined worker child: %q (%v)", out, err)
+	}
+	process, err := os.FindProcess(pid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := process.Kill(); err != nil {
+		t.Fatal(err)
 	}
 }
 

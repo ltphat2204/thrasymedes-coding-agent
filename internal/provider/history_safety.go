@@ -2,7 +2,6 @@ package provider
 
 import (
 	"encoding/json"
-	"io"
 	"strings"
 
 	"thrasymedes/internal/agent"
@@ -30,28 +29,6 @@ func (r *streamRedactor) push(chunk string, flush bool) string {
 	}
 	r.pending = clean[len(clean)-hold:]
 	return clean[:len(clean)-hold]
-}
-
-// Inspect decoded keys and values, including overwritten duplicates. If no
-// escapes occur, the caller's raw credential check is sufficient.
-func inspectEscapedArguments(args string, hasSecret func(string) bool) (secret, malformed bool) {
-	if !strings.Contains(args, `\`) {
-		return false, false
-	}
-	if !json.Valid([]byte(args)) {
-		return false, true
-	}
-	decoder := json.NewDecoder(strings.NewReader(args))
-	decoder.UseNumber()
-	for {
-		token, err := decoder.Token()
-		if err != nil {
-			return false, err != io.EOF
-		}
-		if text, ok := token.(string); ok && hasSecret(text) {
-			return true, false
-		}
-	}
 }
 
 // Redact decoded fields before JSON encoding. Keep the original result and

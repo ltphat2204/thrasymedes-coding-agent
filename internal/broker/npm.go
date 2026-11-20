@@ -26,20 +26,26 @@ var (
 // DiscoverNPMChecks reads a bounded root manifest without running npm or
 // inspecting child packages. An absent package-manager declaration defaults to
 // npm unless the root has evidence of another package manager.
-func (b *Workspace) DiscoverNPMChecks() []session.NPMCheck {
+func (b *Workspace) DiscoverNPMChecks() (checks []session.NPMCheck, skipped []string) {
 	scripts := b.npmScripts()
-	var checks []session.NPMCheck
 	for _, name := range npmCheckNames {
+		entry, exists := scripts[name]
+		if !exists {
+			continue
+		}
 		var definition *string
-		if json.Unmarshal(scripts[name], &definition) != nil || definition == nil {
+		if json.Unmarshal(entry, &definition) != nil || definition == nil {
+			skipped = append(skipped, name)
 			continue
 		}
 		check := session.NPMCheck{Name: name, Argv: npmArgv(*definition), Definition: *definition}
-		if _, err := b.npmReview(check); err == nil {
-			checks = append(checks, check)
+		if _, err := b.npmReview(check); err != nil {
+			skipped = append(skipped, name)
+			continue
 		}
+		checks = append(checks, check)
 	}
-	return checks
+	return checks, skipped
 }
 
 // SetNPMChecks installs the saved identities without reading the manifest.

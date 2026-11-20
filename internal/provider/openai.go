@@ -294,7 +294,7 @@ func (p *OpenAI) items(output []responses.ResponseOutputItemUnion, encryptedByID
 
 // Leave unescaped malformed arguments to the M0 broker after the raw check.
 func (p *OpenAI) checkEscapedArguments(args string) error {
-	secret, malformed := inspectEscapedArguments(args, p.hasSecret)
+	secret, malformed := textsafe.InspectEscapedJSON(args, p.hasSecret)
 	if malformed {
 		return errors.New("OpenAI returned malformed escaped tool arguments; no pending tools were run")
 	}

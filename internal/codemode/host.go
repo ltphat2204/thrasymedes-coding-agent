@@ -23,6 +23,16 @@ const (
 
 var ErrCallLimit = errors.New("Code Mode nested call limit exceeded")
 
+// RejectedCall describes an otherwise valid IPC request rejected by the host
+// before it reached the broker. It is returned only for local audit.
+type RejectedCall struct {
+	Name string
+	Args json.RawMessage
+}
+
+func (*RejectedCall) Error() string { return ErrCallLimit.Error() }
+func (*RejectedCall) Unwrap() error { return ErrCallLimit }
+
 // Result contains the worker's bounded summary (possibly partial on script
 // errors). The caller must account for its own receipt in the model byte cap.
 type Result struct {
@@ -58,6 +68,15 @@ func Execute(ctx context.Context, executable, source, traceID string, invoke fun
 		return Result{}, err
 	}
 	defer worker.close()
+	brokerCtx, stopBroker := context.WithCancel(ctx)
+	defer stopBroker()
+	go func() {
+		select {
+		case <-worker.done:
+			stopBroker() // a dead worker can no longer request an edit
+		case <-brokerCtx.Done():
+		}
+	}()
 	if err := worker.send(launchMessage{Type: runMessage, Source: source, TraceID: traceID}); err != nil {
 		return Result{}, workerError(ctx, "send source", err)
 	}
@@ -76,15 +95,18 @@ func Execute(ctx context.Context, executable, source, traceID string, invoke fun
 				return Result{}, errors.New("invalid Code Mode tool call")
 			}
 			if calls == MaxCalls {
-				return Result{}, ErrCallLimit
+				return Result{}, &RejectedCall{Name: msg.Tool, Args: msg.Args}
 			}
 			calls++
 			if invoke == nil {
 				return Result{}, errors.New("Code Mode has no Tool Broker")
 			}
-			reply, err := invoke(ctx, msg.Tool, msg.Args)
+			reply, err := invoke(brokerCtx, msg.Tool, msg.Args)
 			if ctx.Err() != nil {
 				return Result{}, ctx.Err()
+			}
+			if brokerCtx.Err() != nil {
+				return Result{}, errors.New("Code Mode worker exited during a nested call")
 			}
 			if err != nil {
 				return Result{}, err
@@ -117,7 +139,8 @@ type child struct {
 	transport
 	cmd      *exec.Cmd
 	from, to *os.File
-	waited   bool
+	done     chan struct{}
+	waitErr  error
 }
 
 func startChild(ctx context.Context, executable string) (*child, error) {
@@ -148,15 +171,20 @@ func startChild(ctx context.Context, executable string) (*child, error) {
 		parentWrite.Close()
 		return nil, err
 	}
-	return &child{transport: transport{in: parentRead, out: parentWrite}, cmd: cmd, from: parentRead, to: parentWrite}, nil
+	w := &child{transport: transport{in: parentRead, out: parentWrite}, cmd: cmd, from: parentRead, to: parentWrite, done: make(chan struct{})}
+	go func() {
+		w.waitErr = cmd.Wait()
+		close(w.done)
+	}()
+	return w, nil
 }
 
 func (w *child) finish(ctx context.Context) error {
 	w.to.Close()
 	w.from.Close()
-	w.waited = true
-	if err := w.cmd.Wait(); err != nil {
-		return workerError(ctx, "wait", err)
+	<-w.done
+	if w.waitErr != nil {
+		return workerError(ctx, "wait", w.waitErr)
 	}
 	return ctx.Err()
 }
@@ -164,10 +192,8 @@ func (w *child) finish(ctx context.Context) error {
 func (w *child) close() {
 	w.to.Close()
 	w.from.Close()
-	if !w.waited {
-		_ = w.cmd.Process.Kill()
-		_ = w.cmd.Wait()
-	}
+	_ = w.cmd.Process.Kill()
+	<-w.done
 }
 
 func workerError(ctx context.Context, stage string, err error) error {

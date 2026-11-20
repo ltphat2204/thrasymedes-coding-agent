@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"strings"
 
 	"thrasymedes/internal/agent"
 	"thrasymedes/internal/codemode"
@@ -17,6 +16,8 @@ const (
 	codeTool     = "code"
 	checkLogTool = "read_check_log"
 )
+
+var errNestedApproval = errors.New(approvalUnavailable)
 
 func (b *Workspace) SetSessionLog(log *session.Log) { b.log = log }
 
@@ -97,7 +98,8 @@ func (b *Workspace) invokeCode(ctx context.Context, call agent.Call, parent stri
 	if err != nil {
 		return agent.Message{}, false, err
 	}
-	return finish(result)
+	message, _, err := finish(result)
+	return message, result.Code.Status == "approval_required", err
 }
 
 func (b *Workspace) runCode(ctx context.Context, source, traceID, scriptID string, approve agent.Approve, emit agent.Emit) (agent.ToolResult, error) {
@@ -108,15 +110,23 @@ func (b *Workspace) runCode(ctx context.Context, source, traceID, scriptID strin
 			return nil, err
 		}
 		calls++
-		result, err := b.nestedCall(ctx, traceID, calls, name, args, approve, emit)
+		result, err := b.nestedCall(ctx, traceID, calls, name, args, approve, emit, "")
 		if err != nil {
-			traceErr = err
+			if !errors.Is(err, errNestedApproval) {
+				traceErr = err
+			}
 			return nil, err
 		}
 		return json.Marshal(result)
 	})
 	if traceErr != nil {
 		return agent.ToolResult{}, traceErr
+	}
+	var rejected *codemode.RejectedCall
+	if errors.As(runErr, &rejected) {
+		if _, err := b.nestedCall(ctx, traceID, calls+1, rejected.Name, rejected.Args, nil, emit, runErr.Error()); err != nil {
+			return agent.ToolResult{}, err
+		}
 	}
 	trace, err := b.log.CodeTrace(traceID)
 	if err != nil {
@@ -131,6 +141,9 @@ func (b *Workspace) runCode(ctx context.Context, source, traceID, scriptID strin
 	case errors.Is(runErr, context.Canceled):
 		receipt.Status = "cancelled"
 		result.Error = "Code Mode cancelled; edits were not rolled back"
+	case errors.Is(runErr, errNestedApproval):
+		receipt.Status = "approval_required"
+		result.Error = errNestedApproval.Error()
 	case runErr != nil:
 		receipt.Status = "failed"
 		result.Error = textsafe.Redact(runErr.Error(), b.secrets...)
@@ -148,7 +161,7 @@ func (b *Workspace) runCode(ctx context.Context, source, traceID, scriptID strin
 	return result, err
 }
 
-func (b *Workspace) nestedCall(ctx context.Context, traceID string, number int, name string, args json.RawMessage, approve agent.Approve, emit agent.Emit) (agent.ToolResult, error) {
+func (b *Workspace) nestedCall(ctx context.Context, traceID string, number int, name string, args json.RawMessage, approve agent.Approve, emit agent.Emit, refusal string) (agent.ToolResult, error) {
 	call := agent.Call{ID: fmt.Sprintf("nested-%d", number), Name: name, Arguments: string(args)}
 	var result agent.ToolResult
 	var action action
@@ -156,6 +169,8 @@ func (b *Workspace) nestedCall(ctx context.Context, traceID string, number int, 
 	case textsafe.ContainsSecret(name, b.secrets...) || b.privateArguments(call.Arguments):
 		call.Name, call.Arguments = "[redacted]", "{}"
 		result.Error = "nested request contains private credential data"
+	case refusal != "":
+		result.Error = refusal
 	case name == readTool || name == editTool:
 		action, result = b.prepare(ctx, call)
 	case name == checkLogTool:
@@ -183,11 +198,14 @@ func (b *Workspace) nestedCall(ctx context.Context, traceID string, number int, 
 	if err != nil {
 		return agent.ToolResult{}, err
 	}
-	message, _, err := execute(ctx, call, parent, approve, func(kind, parent string, data any) (string, error) {
+	message, blocked, err := execute(ctx, call, parent, approve, func(kind, parent string, data any) (string, error) {
 		return emit("code."+kind, parent, data)
 	}, action, result)
 	if err != nil {
 		return agent.ToolResult{}, err
+	}
+	if blocked {
+		return *message.Result, errNestedApproval
 	}
 	return *message.Result, nil
 }
@@ -199,18 +217,6 @@ func (b *Workspace) privateArguments(args string) bool {
 	if textsafe.ContainsSecret(args, b.secrets...) {
 		return true
 	}
-	if !strings.ContainsRune(args, '\\') {
-		return false
-	}
-	d := json.NewDecoder(strings.NewReader(args))
-	d.UseNumber()
-	for {
-		token, err := d.Token()
-		if err != nil {
-			return false
-		}
-		if s, ok := token.(string); ok && textsafe.ContainsSecret(s, b.secrets...) {
-			return true
-		}
-	}
+	secret, malformed := textsafe.InspectEscapedJSON(args, func(s string) bool { return textsafe.ContainsSecret(s, b.secrets...) })
+	return secret || malformed
 }

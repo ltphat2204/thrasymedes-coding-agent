@@ -48,16 +48,14 @@ func terminalApproval(input *os.File, prompt io.Writer) agent.Approve {
 		case <-ctx.Done():
 			return agent.Cancelled
 		}
-		return readDecision(ctx, input)
+		return readDecision(ctx, in)
 	}
 }
 
-func readDecision(ctx context.Context, input *os.File) agent.Decision {
-	fds := []unix.PollFd{{Fd: int32(input.Fd()), Events: unix.POLLIN}}
-	for {
-		if ctx.Err() != nil {
-			return agent.Cancelled
-		}
+func readDecision(ctx context.Context, fd int) agent.Decision {
+	fds := []unix.PollFd{{Fd: int32(fd), Events: unix.POLLIN}}
+	var line [256]byte
+	for ctx.Err() == nil {
 		ready, err := unix.Poll(fds, 25)
 		if err == unix.EINTR || err == nil && ready == 0 {
 			continue
@@ -65,18 +63,40 @@ func readDecision(ctx context.Context, input *os.File) agent.Decision {
 		if err != nil || fds[0].Revents&unix.POLLIN == 0 {
 			return agent.Unavailable
 		}
-		break
+		if ctx.Err() != nil {
+			break
+		}
+		n, err := readReadyTTY(fd, line[:])
+		if err == unix.EAGAIN || err == unix.EINTR {
+			continue
+		}
+		if err != nil || n == 0 || line[n-1] != '\n' {
+			return agent.Unavailable
+		}
+		if string(line[:n]) == "yes\n" {
+			return agent.Approved
+		}
+		return agent.Denied
 	}
-	if ctx.Err() != nil {
-		return agent.Cancelled
+	return agent.Cancelled
+}
+
+func readReadyTTY(fd int, line []byte) (int, error) {
+	// A terminal flush can consume a ready line before read. Use nonblocking
+	// mode only for the syscall so the shell does not inherit changed flags.
+	flags, err := unix.FcntlInt(uintptr(fd), unix.F_GETFL, 0)
+	if err != nil {
+		return 0, err
 	}
-	var line [256]byte
-	n, err := input.Read(line[:])
-	if err != nil || n == 0 || line[n-1] != '\n' {
-		return agent.Unavailable
+	if flags&unix.O_NONBLOCK != 0 {
+		return unix.Read(fd, line)
 	}
-	if string(line[:n]) == "yes\n" {
-		return agent.Approved
+	if _, err := unix.FcntlInt(uintptr(fd), unix.F_SETFL, flags|unix.O_NONBLOCK); err != nil {
+		return 0, err
 	}
-	return agent.Denied
+	n, err := unix.Read(fd, line)
+	if _, restoreErr := unix.FcntlInt(uintptr(fd), unix.F_SETFL, flags); restoreErr != nil {
+		return 0, restoreErr
+	}
+	return n, err
 }

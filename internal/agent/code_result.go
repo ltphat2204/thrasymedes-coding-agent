@@ -16,7 +16,9 @@ func (r *ToolResult) BoundCodeResult() {
 	}
 	// Receipt IDs and counters are broker-generated and bounded. Reserve room
 	// for them by bounding both untrusted text fields.
-	r.Error, _ = textsafe.CapUTF8(r.Error, 512)
+	var errorClipped bool
+	r.Error, errorClipped = textsafe.CapUTF8(r.Error, 512)
+	r.Truncated = r.Truncated || errorClipped
 	encoded, _ := json.Marshal(r)
 	if len(encoded) <= codeResultBytes {
 		return

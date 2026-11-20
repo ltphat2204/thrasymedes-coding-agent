@@ -120,6 +120,13 @@ return tools.edit({path:"pagination.cjs",content:fixed});`
 		t.Fatalf("missing independent verifier result: %q", verification)
 	}
 	_, prior := c.session(id)
+	var retainedBytes int
+	for _, line := range strings.SplitAfter(prior, "\n") {
+		var event struct{ Type string }
+		if json.Unmarshal([]byte(line), &event) == nil && strings.HasPrefix(event.Type, "code.") {
+			retainedBytes += len(line)
+		}
+	}
 	resume := configuredCheck(c.cmd(server.URL, "resume", "--output", "jsonl", "--non-interactive", id), node, "--test")
 	resume.Stdin = strings.NewReader("Report the recorded result without running tools.\n")
 	finishedSession(t, expectExit(t, resume, 0), "the direct check passed")
@@ -127,8 +134,8 @@ return tools.edit({path:"pagination.cjs",content:fixed});`
 	if appended, ok := strings.CutPrefix(after, prior); !ok || strings.Contains(appended, "tool.started") || strings.Contains(appended, "code.run") {
 		t.Fatalf("resume replayed an action or rewrote history: %s", appended)
 	}
-	t.Logf("fixture %s; %d provider requests including resume; %d model result bytes vs %d retained trace JSON bytes; outcomes %v; verifier PASS; %s elapsed",
-		attempt.StartingRevision, requests.Load(), modelBytes, len(traceJSON), want, time.Since(started).Round(time.Millisecond))
+	t.Logf("fixture %s; %d provider requests including resume; %d model result bytes vs %d retained journal bytes (%d inspectable JSON bytes); outcomes %v; verifier PASS; %s elapsed",
+		attempt.StartingRevision, requests.Load(), modelBytes, retainedBytes, len(traceJSON), want, time.Since(started).Round(time.Millisecond))
 }
 
 func scriptReceipts(t *testing.T, output string) []obj {

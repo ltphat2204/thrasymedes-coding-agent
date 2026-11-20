@@ -374,7 +374,7 @@ source_events: ['event-0007', 'event-0011', 'event-0022']
 - Source runs as a function body in a JS interpreter embedded in a **separate worker process written in Go**, invoked as `thras codemode-worker`.
 - The worker has **no Node.js, require/import, direct filesystem, shell, network, environment or host process API**.
 - M2 scripts can read and request edits to existing workspace files through the existing Tool Broker, or read a bounded completed project-check log from their own session. They can access `trace.id` and emit `text(...)` or `return` a result. File creation, search, shell and check execution are not available to scripts in M2.
-- Every nested call is validated and authorized independently. Each edit requires its own approval. The per-script limits are 25 nested calls, 8 KiB of model-facing result, and 60 seconds including any approval wait. If the deadline expires while awaiting approval, do not apply that edit.
+- Every nested call is validated and authorized independently. Each edit requires its own approval. The per-script limits are 25 dispatched nested calls, 8 KiB of model-facing result, and 60 seconds including any approval wait. The first over-budget request is recorded as denied without dispatch. If the deadline expires or the worker exits while awaiting approval, do not apply that edit. Uninterruptible host storage I/O can delay the final receipt.
 - Only the bounded summary and receipt go to the model. The CLI reports the trace ID and provides one local command to inspect the source, each call, and its recorded outcome. Model-driven lookup of historical traces is deferred to M3.
 - M2 leaves completed edits in place on script failure. The trace records each completed outcome and marks any start without a result as unknown. Resume does not automatically replay the script or its nested calls. M4 adds workspace checkpoints and conflict-aware restoration; neither milestone promises all-or-nothing rollback.
 
@@ -406,7 +406,7 @@ After the startup challenge, use size-bounded length-prefixed JSON frames over t
 {"type":"script.done","summary":"…"}
 ```
 
-The worker must never be able to call an unrestricted host function. The broker maps each invocation to current task identity, permissions, scope, and trace span.
+`tools.invoke(name, args)` submits a request to the same allowlist as the named helpers; unsupported tools are denied and traced. The worker cannot call unrestricted host functions. The broker maps each invocation to the current task identity, permissions, scope, and trace span.
 
 ### Trace layout
 

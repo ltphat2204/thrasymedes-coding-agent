@@ -2,6 +2,8 @@
 package textsafe
 
 import (
+	"encoding/json"
+	"io"
 	"strings"
 	"unicode/utf8"
 )
@@ -22,6 +24,28 @@ func ContainsSecret(text string, secrets ...string) bool {
 		}
 	}
 	return false
+}
+
+// InspectEscapedJSON checks decoded keys and values, including overwritten
+// duplicates. The caller separately checks raw input for literal credentials.
+func InspectEscapedJSON(args string, hasSecret func(string) bool) (secret, malformed bool) {
+	if !strings.ContainsRune(args, '\\') {
+		return false, false
+	}
+	if !json.Valid([]byte(args)) {
+		return false, true
+	}
+	d := json.NewDecoder(strings.NewReader(args))
+	d.UseNumber()
+	for {
+		token, err := d.Token()
+		if err != nil {
+			return false, err != io.EOF
+		}
+		if text, ok := token.(string); ok && hasSecret(text) {
+			return true, false
+		}
+	}
 }
 
 // CapUTF8 bounds already valid UTF-8 without cutting a rune in half.

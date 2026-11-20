@@ -104,6 +104,6 @@ func (p *CustomChat) unsafeChatCall(id, name, args string) bool {
 	if textsafe.ContainsSecret(id, key) || textsafe.ContainsSecret(name, key) || textsafe.ContainsSecret(args, key) {
 		return true
 	}
-	secret, malformed := inspectEscapedArguments(args, func(text string) bool { return textsafe.ContainsSecret(text, key) })
+	secret, malformed := textsafe.InspectEscapedJSON(args, func(text string) bool { return textsafe.ContainsSecret(text, key) })
 	return secret || malformed
 }

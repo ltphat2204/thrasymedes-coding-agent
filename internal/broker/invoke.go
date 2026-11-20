@@ -6,6 +6,8 @@ import (
 	"thrasymedes/internal/agent"
 )
 
+const approvalUnavailable = "approval requires interactive input and a prompt on the same terminal"
+
 // Prepared actions never leave the broker. run must record start before any
 // effect, and may refuse without recording a start.
 type action struct {
@@ -58,7 +60,7 @@ func execute(ctx context.Context, call agent.Call, parent string, approve agent.
 			result.Error = "action cancelled before approval"
 		default:
 			action.run = nil
-			result.Error = "approval requires interactive input and a prompt on the same terminal"
+			result.Error = approvalUnavailable
 			blocked = true
 		}
 	}

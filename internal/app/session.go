@@ -34,6 +34,7 @@ type Session struct {
 	model        agent.Provider
 	prepareModel func(context.Context, *Session) (agent.Provider, error)
 	secrets      []string
+	skippedNPM   []string
 }
 
 func Open(cfg Config) (*Session, error) {
@@ -111,7 +112,7 @@ func (s *Session) openRoute(cfg Config, workspace string, route resolvedRoute) e
 	if cfg.Resume {
 		npmChecks = cfg.saved.NPMChecks
 	} else {
-		npmChecks = tools.DiscoverNPMChecks()
+		npmChecks, s.skippedNPM = tools.DiscoverNPMChecks()
 	}
 	if err := tools.SetNPMChecks(npmChecks); err != nil {
 		return err
@@ -174,6 +175,8 @@ func (s *Session) Close() {
 }
 
 func (s *Session) ID() string { return s.log.ID }
+
+func (s *Session) SkippedNPMChecks() []string { return s.skippedNPM }
 
 func (s *Session) VerifyCodeMode(ctx context.Context, executable string) error {
 	return s.tools.VerifyCodeMode(ctx, executable)

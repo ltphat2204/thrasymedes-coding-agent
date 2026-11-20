@@ -230,6 +230,9 @@ func run(ctx context.Context, command string, args []string, stdout, stderr io.W
 		return output.fail("setup", "", err.Error())
 	}
 	defer s.Close()
+	for _, name := range s.SkippedNPMChecks() {
+		fmt.Fprintf(stderr, "npm check %q was skipped: its definition cannot be safely previewed.\n", name)
+	}
 	executable, codeErr := os.Executable()
 	if codeErr == nil {
 		codeErr = s.VerifyCodeMode(ctx, executable)

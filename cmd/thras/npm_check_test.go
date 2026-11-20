@@ -62,7 +62,7 @@ func offeredNPMNames(t *testing.T, body string) []string {
 
 func TestNPMCheckDiscoveryPinsRootDefinitionsWithoutRunning(t *testing.T) {
 	c := newCLI(t)
-	manifest := npmManifest(t, obj{"test": "touch check-should-not-run", "lint": "exit 0", "start": "touch start-should-not-run", "build": false})
+	manifest := npmManifest(t, obj{"test": "touch check-should-not-run", "lint": "exit 0", "start": "touch start-should-not-run", "build": strings.Repeat("long-build-script", 2000)})
 	c.file("package.json", manifest)
 	c.file("sub/package.json", npmManifest(t, obj{"build": "touch check-should-not-run"}))
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -72,7 +72,13 @@ func TestNPMCheckDiscoveryPinsRootDefinitionsWithoutRunning(t *testing.T) {
 		answer(w, "Discovered only.", nil)
 	}))
 	defer server.Close()
-	stdout := expectExit(t, c.cmd(server.URL, "run", "--output", "jsonl", "List available checks"), 0)
+	cmd := c.cmd(server.URL, "run", "--output", "jsonl", "List available checks")
+	var stderr strings.Builder
+	cmd.Stderr = &stderr
+	stdout := expectExit(t, cmd, 0)
+	if !strings.Contains(stderr.String(), `npm check "build" was skipped`) || strings.Contains(stderr.String(), "long-build-script") {
+		t.Fatalf("unsafe preview was not reported without leaking the definition: %s", stderr.String())
+	}
 	id := finishedSession(t, stdout, "Discovered only.")
 	history, raw := c.session(id)
 	checks, _ := history[0]["data"].(obj)["npm_checks"].([]any)
