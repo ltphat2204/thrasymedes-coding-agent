@@ -1,3 +1,7 @@
+## Code navigation
+
+- Use Graphify first to find code files and trace implementations or callers. Query `graphify-out/graph.json` when it exists; otherwise build a graph for cross-file questions and use targeted source inspection for localized tasks. Verify graph findings against source.
+
 ## Agent skills
 
 ### Issue tracker
