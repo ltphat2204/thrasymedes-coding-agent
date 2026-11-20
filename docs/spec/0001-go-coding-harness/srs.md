@@ -1,11 +1,13 @@
 # SRS-0001 — Thrasymedes system requirements
 
+**Status:** Draft · **Revision:** 0.12
+
 Derived from [PRD-0001](prd.md) and the [RFC proposal](rfc.md). Consult the [SAD](sad.md) for architecture, the [FSD](fsd.md) for behavior and the [ATS](ats.md) for evidence. The initial requirements apply to local macOS coding tasks.
 
 | ID | Product requirement | System requirement | Design | Acceptance |
 |---|---|---|---|---|
-| SR-01 | PR-01 | Support interactive and one-shot coding with streamed events, cancellation, basic approvals, machine-readable output and a persisted session. | FSD §§7–8, 12 | ATS M0 |
-| SR-02 | PR-02 | Isolate accounts and custom endpoints, support provider-specific tool continuations, expose model capabilities and usage, and represent unknown quota as unknown. | FSD §6 | ATS M1 |
+| <a id="sr-01"></a>SR-01 | PR-01 | Support interactive and one-shot coding with streamed events, cancellation, basic approvals, machine-readable output and a persisted session. | FSD §§7–8, 12 | ATS M0 |
+| <a id="sr-02"></a>SR-02 | PR-02 | Keep multiple verified ChatGPT registrations with isolated credentials and at most one explicitly selected active account, separate from custom endpoint credentials. Fetch live catalogs per selected connection or endpoint. Select the route and model for new sessions from CLI flags or a user-configured direct default. Pin the endpoint, account, and model through resume, and support protocol-specific tool continuations. Report capability evidence and usage, preserve unknown quota, reject legacy round-robin routes before network or cursor writes, and never rotate accounts or fall back to a different route after failure. | [FSD §6.7](fsd.md#67-provider-management-dedicated-early-milestone-m1) | [ATS M1](ats.md#m1--dedicated-provider-management) |
 | SR-03 | PR-03 | Broker all tool calls under a common policy. Persist Code Mode scripts and trace nested calls, enforce bounded results and restrict execution when host isolation is limited. | FSD §§10–12 | ATS M2 |
 | SR-04 | PR-04 | Budget context per model, bound compaction retries, preserve access to historical evidence and resume without replaying completed side effects. | FSD §§9, 12 | ATS M3 |
 | SR-05 | PR-05 | Support direct and worktree execution, protect pre-existing edits, refuse unsafe restoration and expose TypeScript/JavaScript definitions, references, symbols, and diagnostics. | FSD §14 | ATS M4 |
@@ -13,7 +15,7 @@ Derived from [PRD-0001](prd.md) and the [RFC proposal](rfc.md). Consult the [SAD
 | SR-07 | PR-07 | Explain scoped preferences and selected workflow, persist human gates, and require separate approvals for commit, push and PR bound to reviewed content. | FSD §§13–15 | ATS M6 |
 | SR-08 | PR-08 | Bound child privileges and budgets to parent delegation, record lineage and cost, propagate cancellation and enforce one writer per workspace. | FSD §14 | ATS M7 |
 | SR-09 | PR-09 | Provide a full-screen TUI on shared application services with CLI parity for sessions, permissions and approvals. | FSD §7 | ATS M9 |
-| SR-10 | Core evaluation | Produce deterministic milestone evidence and reproducible results for the internal benchmark, then gather opt-in pilot feedback. | ATS §21 | ATS M0–M8.5 |
+| <a id="sr-10"></a>SR-10 | Core evaluation | Produce deterministic milestone evidence and reproducible results for the internal benchmark, then gather opt-in pilot feedback. | ATS §21 | ATS M0–M8.5 |
 
 ## System constraints
 
@@ -25,7 +27,7 @@ Derived from [PRD-0001](prd.md) and the [RFC proposal](rfc.md). Consult the [SAD
 6. Start with deterministic routing and explicitly approved preferences. Learning and more sophisticated routing are incremental improvements, not prerequisites for a usable daily driver.
 7. Model provider access is **P0**, owned by Go adapters: the harness performs the actual model API request, streaming, tool-call round trip, provider-specific continuation, and usage accounting. It never invokes another coding-agent CLI as a model provider.
 8. Ship a fully usable **command-oriented CLI** before any full-screen TUI. The TUI is **required after the coding harness core and CLI stabilize** and uses the same application services, policy and event stream; the TUI must never contain agent-loop logic.
-9. **Provider Management is an independent milestone** after M0 basic API vertical slice, including many accounts per provider, many custom endpoints, model discovery, quota scopes and routing.
+9. **Provider Management is a separate milestone** after the M0 basic API implementation. Its subscription route may be delivered first to unblock M0 live acceptance. The live gate still requires actual evidence.
 10. **Adaptive workflow is task-phase selection, not just a risk profile**: align/code-investigation/prototype/spec/ticket/implement/review/QA stages are optional and chosen by scope; keep `focused|standard|controlled` as the separate safety/effort axis.
 11. Work units should fit in a fresh context when feasible. Use **fresh sessions at ticket and review boundaries**, compaction within a unit, durable handoff pointers between units. Skills provide methods; Go workflow engine owns state and evidence.
 12. The target platform is **macOS** and primary repository ecosystem is **Node.js / TypeScript / JavaScript**; the harness and Code Mode worker remain Go-native (no Node.js needed to start Thrasymedes itself).
@@ -43,7 +45,7 @@ Derived from [PRD-0001](prd.md) and the [RFC proposal](rfc.md). Consult the [SAD
 | Agent loop | Yes | — | Own Go loop, streaming, tool cycles, cancellation |
 | **CLI / JSONL interface** | **Yes, P0** | — | Headless and line-oriented commands, machine-readable events, approvals |
 | **Full-screen TUI** | **Required post-core** | — | Add after stable CLI + core, shared app API and event model |
-| **Provider Management** | **Yes, M1** | Gemini optional later | **OpenAI Responses, Anthropic Messages, multiple custom OpenAI-compatible endpoints; multiple accounts, credentials, catalogs, quotas, routing, tool-call continuation and usage** |
+| **Provider Management** | **Yes, M1** | Other native providers out of scope | Multiple explicitly activated ChatGPT registrations with isolated credentials; explicit endpoint/model selection; live model listing, pinned routes, quotas, tool continuations, and usage; legacy pools rejected without fallback |
 | Registry & dispatch | Yes | — | Strict schemas, common result types |
 | Repo discovery | Yes | AST navigation | Git, glob, grep, read, AGENTS.md; Node.js workspace detection |
 | Just-in-time retrieval | Yes | Optional custom index | grep/glob plus LSP definition/references/symbols/diagnostics before daily driver |

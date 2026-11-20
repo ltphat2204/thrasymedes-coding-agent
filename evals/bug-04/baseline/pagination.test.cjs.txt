@@ -1,0 +1,13 @@
+const assert = require('node:assert/strict');
+const { test } = require('node:test');
+const { paginate } = require('./pagination.cjs');
+
+const items = ['amber', 'blue', 'coral', 'denim', 'emerald'];
+
+test('the first page contains the requested number of items', () => {
+  assert.deepEqual(paginate(items, 1, 2), ['amber', 'blue']);
+});
+
+test('the next page does not repeat the last item of the previous page', () => {
+  assert.deepEqual(paginate(items, 2, 2), ['coral', 'denim']);
+});

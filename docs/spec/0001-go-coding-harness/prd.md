@@ -1,6 +1,7 @@
 # PRD-0001 — Thrasymedes
 
 - **Status**: Draft
+- **Revision**: 0.11
 - **Source**: [RFC-0001 v0.9](rfc.md)
 - **Evaluation input**: [Evaluation case catalog](../../../evals/case-catalog.yaml)
 
@@ -23,7 +24,7 @@ Thrasymedes targets the author and a small group of opt-in developers working on
 | ID | Requirement | Delivery |
 |---|---|---|
 | PR-01 | Run interactive and one-shot coding tasks with streaming, cancellation, machine-readable output, and basic approvals. An agent can inspect and edit files and run project checks. | M0 |
-| PR-02 | Configure multiple provider accounts and custom endpoints independently. Support OpenAI Responses, Anthropic Messages, and OpenAI-compatible endpoints. Surface model capabilities, quota uncertainty, and usage. | M1 |
+| PR-02 | Support multiple locally saved ChatGPT registrations with explicit active-account selection and isolated credentials; never rotate accounts. Let each new session explicitly select the active ChatGPT connection or a named custom endpoint and a model scoped to that route. Fetch live catalogs independently; accept an explicit model ID when a custom catalog is unavailable. Pin routes through resume, report capability evidence and quota uncertainty, and never switch routes or billing paths automatically. Reject legacy round-robin routes with migration guidance. | [M1](../../milestones/0002-provider-management.md); [ADR-0008](../../adr/0008-use-chatgpt-plan-for-openai-inference.md) |
 | PR-03 | Execute multi-step tool work through Code Mode with the same authorization rules as direct calls. Preserve inspectable traces and bound the output returned to the model. Enforce protections appropriate to the available macOS isolation. | M2 |
 | PR-04 | Manage context on long tasks and resume sessions after interruption or crash without replaying completed side effects. Explain when the context budget prevents further work. | M3 |
 | PR-05 | Support direct edits, isolated worktrees, agent-only diffs, and conflict-aware restore. Provide TypeScript and JavaScript navigation and diagnostics across packages. | M4 |

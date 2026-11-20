@@ -1,7 +1,244 @@
 package main
 
-import "fmt"
+import (
+	"context"
+	"flag"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"os/signal"
+	"strings"
+	"syscall"
+
+	"thrasymedes/internal/agent"
+	"thrasymedes/internal/app"
+)
 
 func main() {
-	fmt.Println("Thrasymedes CLI scaffold. Coding commands are planned for M0.")
+	os.Exit(entrypoint(os.Args[1:], os.Stdout, os.Stderr, nil))
+}
+
+func entrypoint(args []string, stdout, stderr io.Writer, transport http.RoundTripper) int {
+	return entrypointWithBrowser(args, stdout, stderr, transport, openBrowser)
+}
+
+func entrypointWithBrowser(args []string, stdout, stderr io.Writer, transport http.RoundTripper, browser app.Browser) int {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	if len(args) == 0 || args[0] == "--help" || args[0] == "-h" {
+		fmt.Fprintln(stdout, usage)
+		return 0
+	}
+	switch args[0] {
+	case "accounts":
+		if len(args) < 3 || args[2] != "openai" {
+			fmt.Fprintln(stderr, usage)
+			return 2
+		}
+		if args[1] == "list" && len(args) == 3 {
+			ids, active, err := app.ListChatGPTRegistrations()
+			if err != nil {
+				fmt.Fprintln(stderr, err)
+				return 1
+			}
+			for _, id := range ids {
+				if id == active {
+					fmt.Fprintln(stdout, id, "(active)")
+				} else {
+					fmt.Fprintln(stdout, id)
+				}
+			}
+			return 0
+		}
+		if args[1] == "use" && len(args) == 5 && args[3] == "--account" && app.ValidChatGPTAccountID(args[4]) {
+			if err := app.SelectChatGPTRegistration(args[4]); err != nil {
+				fmt.Fprintln(stderr, err)
+				return 1
+			}
+			fmt.Fprintln(stdout, "Active ChatGPT account:", args[4])
+			return 0
+		}
+		if args[1] != "login" && args[1] != "logout" {
+			fmt.Fprintln(stderr, usage)
+			return 2
+		}
+		if args[1] == "logout" {
+			if len(args) != 3 {
+				fmt.Fprintln(stderr, usage)
+				return 2
+			}
+			result, err := app.LogoutChatGPT(ctx, transport)
+			if err != nil {
+				fmt.Fprintln(stderr, err)
+				return 1
+			}
+			switch {
+			case !result.HadConnection:
+				fmt.Fprintln(stdout, "No active ChatGPT connection.")
+			case result.RevocationConfirmed:
+				fmt.Fprintln(stdout, "Signed out of ChatGPT locally; remote revocation confirmed.")
+			default:
+				fmt.Fprintln(stderr, "Signed out of ChatGPT locally; remote revocation was not confirmed. To disconnect the app, open ChatGPT Settings.")
+			}
+			return 0
+		}
+		var options app.ChatGPTLoginOptions
+		switch {
+		case len(args) == 3:
+		case len(args) == 4 && args[3] == "--new":
+			options.NewRegistration = true
+		case len(args) == 5 && args[3] == "--account" && app.ValidChatGPTAccountID(args[4]):
+			options.AccountID = args[4]
+		default:
+			fmt.Fprintln(stderr, usage)
+			return 2
+		}
+		fmt.Fprintln(stderr, chatGPTNotice)
+		account, err := app.LoginChatGPT(ctx, transport, browser, options)
+		if account != "" {
+			fmt.Fprintln(stdout, "ChatGPT account ID:", account)
+		}
+		if err != nil {
+			fmt.Fprintln(stderr, err)
+			return 1
+		}
+		if options.NewRegistration {
+			fmt.Fprintln(stdout, "ChatGPT registration saved. Activate it explicitly with: thras accounts use openai --account", account)
+		} else {
+			fmt.Fprintln(stdout, "ChatGPT connection authorized. Using ChatGPT plan. Manage usage:", app.ChatGPTUsageURL)
+		}
+		return 0
+	case "models":
+		if len(args) > 1 && args[1] == "probe" {
+			return probeModel(ctx, args[2:], stdout, stderr, transport)
+		}
+		return listModels(ctx, args[1:], stdout, stderr, transport)
+	case "run", "chat", "resume":
+		return run(ctx, args[0], args[1:], stdout, stderr, transport)
+	default:
+		fmt.Fprintln(stderr, usage)
+		return 2
+	}
+}
+
+const usage = `Usage: thras run [OPTIONS] 'question'
+       thras chat [OPTIONS]
+       thras resume [OPTIONS] [SESSION_ID]
+       thras accounts login openai [--new | --account ACCOUNT_ID]
+       thras accounts list openai
+       thras accounts use openai --account ACCOUNT_ID
+       thras accounts logout openai
+       thras models list --provider chatgpt | --endpoint ENDPOINT
+       thras models probe (--provider chatgpt | --endpoint ENDPOINT) --model MODEL
+Options: --provider openai|chatgpt, --endpoint ENDPOINT, --model MODEL_OR_ROUTE, --output text|json|jsonl, --non-interactive`
+
+const maxPrompt = 32768
+
+func run(ctx context.Context, command string, args []string, stdout, stderr io.Writer, transport http.RoundTripper) (exit int) {
+	flags := flag.NewFlagSet(command, flag.ContinueOnError)
+	// flag errors may contain supplied values. Print only the fixed usage.
+	flags.SetOutput(io.Discard)
+	format := flags.String("output", "text", "output format")
+	model := flags.String("model", "gpt-4.1-mini", "OpenAI Responses model ID")
+	providerName := flags.String("provider", "", "model provider")
+	endpoint := flags.String("endpoint", "", "named custom endpoint")
+	nonInteractive := flags.Bool("non-interactive", false, "refuse tools that require approval")
+	if err := flags.Parse(args); err != nil {
+		if err == flag.ErrHelp {
+			fmt.Fprintln(stdout, usage)
+			return 0
+		}
+		fmt.Fprintln(stderr, usage)
+		return 2
+	}
+	if *format != "text" && *format != "json" && *format != "jsonl" {
+		fmt.Fprintln(stderr, "--output must be text, json, or jsonl")
+		return 2
+	}
+	var prompt, sessionID string
+	switch command {
+	case "run":
+		prompt = strings.Join(flags.Args(), " ")
+		if strings.TrimSpace(prompt) == "" || len(prompt) > maxPrompt {
+			fmt.Fprintln(stderr, "provide a non-empty question of at most 32768 bytes")
+			return 2
+		}
+	case "chat", "resume":
+		if flags.NArg() > 1 || (command == "chat" && flags.NArg() != 0) {
+			fmt.Fprintln(stderr, usage)
+			return 2
+		}
+		sessionID = flags.Arg(0)
+	}
+
+	if *endpoint != "" && *providerName != "" {
+		fmt.Fprintln(stderr, "choose either --provider or --endpoint")
+		return 2
+	}
+	output := presentation{format: *format, stdout: stdout, stderr: stderr}
+	if command != "run" && *format == "json" {
+		if _, err := io.WriteString(stdout, "[\n"); err != nil {
+			return 1
+		}
+		defer func() {
+			if _, err := io.WriteString(stdout, "]\n"); err != nil {
+				fmt.Fprintln(stderr, "could not write CLI output")
+				exit = 1
+			}
+		}()
+		output.stdout = &jsonTurns{Writer: stdout}
+	}
+	explicitModel := false
+	flags.Visit(func(f *flag.Flag) { explicitModel = explicitModel || f.Name == "model" })
+	var apiKey string
+	if *providerName == "" || *providerName == "openai" {
+		apiKey = os.Getenv("OPENAI_API_KEY")
+	}
+	s, err := app.Open(app.Config{
+		Provider: *providerName, Endpoint: *endpoint, Model: *model, ExplicitModel: explicitModel, OpenAIKey: apiKey,
+		ProjectCheck: os.Getenv("THRAS_PROJECT_CHECK"), Resume: command == "resume", SessionID: sessionID, Transport: transport,
+	})
+	if err != nil {
+		return output.fail("setup", "", err.Error())
+	}
+	defer s.Close()
+	if endpoint, account, model, ok := s.CustomModelRoute(); ok {
+		fmt.Fprintln(stderr, "Using custom endpoint:", endpoint, "· account:", account, "· model:", model, "· quota: unknown")
+	}
+	if name, endpoint, model := s.Route(); name == "chatgpt" {
+		output.chatGPTPlan = true
+		fmt.Fprintln(stderr, "Using ChatGPT plan.", endpoint, "model:", model, "· Manage usage:", app.ChatGPTUsageURL)
+	}
+	var approve agent.Approve
+	if !*nonInteractive {
+		approve = terminalApproval(os.Stdin, stderr)
+	}
+	turn := func(prompt string) int { return runTurn(ctx, s, output, approve, prompt) }
+	if command == "run" {
+		return turn(prompt)
+	}
+	return conversation(ctx, s, os.Stdin, output, turn)
+}
+
+func runTurn(ctx context.Context, s *app.Session, output presentation, approve agent.Approve, prompt string) int {
+	finished, outcome, err := s.Turn(ctx, prompt, approve, output.emit)
+	if err != nil {
+		return output.fail("persistence", s.ID(), err.Error())
+	}
+	if err := output.finish(finished, outcome); err != nil {
+		fmt.Fprintln(output.stderr, "could not write CLI output")
+		return 1
+	}
+	switch outcome.Status {
+	case "completed":
+		return 0
+	case "stopped":
+		return 130
+	case "approval_required":
+		return 3
+	default:
+		return 1
+	}
 }
