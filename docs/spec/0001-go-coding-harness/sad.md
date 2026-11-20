@@ -1,6 +1,6 @@
 # SAD-0001 - Thrasymedes software architecture description
 
-**Status:** Draft · **Revision:** 0.11
+**Status:** Draft · **Revision:** 0.12
 
 This document describes the system structure, component boundaries, and shared interfaces that support the [SRS](srs.md). The [FSD](fsd.md) describes functional behavior, and the [ATS](ats.md) defines acceptance evidence. See the [RFC decision index](rfc.md#accepted-decisions) for the underlying ADRs.
 
@@ -64,7 +64,7 @@ flowchart TB
 
 **Go toolchain:** use Go 1.25+ for the current harness and pin any provider SDK versions.
 
-**Core boundaries:** only the agent loop owns the turn state machine; only provider adapters speak provider wire protocols; only the broker executes agent-requested tools; only context manager builds model-visible context; only the application service exposes commands/events to CLI/TUI. No provider adapter can invoke shell/edit tools or silently run its own agent loop. The provider module owns sign-in, credential resolution, live model discovery, and route selection; the application exposes those operations to the CLI. ChatGPT registrations have isolated local credentials and explicit active selection. New-session route selection is explicit; the session stores its resolved endpoint, account, and model rather than a mutable alias. Legacy round-robin routes fail before inference and cursor access. The ChatGPT connection is never a pool member. See [ADR-0008](../../adr/0008-use-chatgpt-plan-for-openai-inference.md).
+**Core boundaries:** only the agent loop owns the turn state machine; only provider adapters speak provider wire protocols; only the broker executes agent-requested tools; only context manager builds model-visible context; only the application service exposes commands/events to CLI/TUI. No provider adapter can invoke shell/edit tools or silently run its own agent loop. The provider module owns sign-in, credential resolution, live model discovery, and route selection; the application exposes those operations to the CLI. ChatGPT registrations have isolated local credentials and explicit active selection. New-session route selection uses CLI flags or a user-configured direct default; the session stores its resolved endpoint, account, and model rather than a mutable alias. Legacy round-robin routes fail before inference and cursor access. The ChatGPT connection is never a pool member. See [ADR-0008](../../adr/0008-use-chatgpt-plan-for-openai-inference.md).
 
 **Dependency rule:** all tool calls — direct LLM, nested Code Mode, MCP or authorized hook calls — pass through the same broker, policy checks and tracing. A script VM has no ambient host filesystem/network/process access. The future TUI is a consumer of events, not another harness implementation.
 ## 5. Go package and module boundaries

@@ -1,13 +1,13 @@
 # SRS-0001 — Thrasymedes system requirements
 
-**Status:** Draft · **Revision:** 0.11
+**Status:** Draft · **Revision:** 0.12
 
 Derived from [PRD-0001](prd.md) and the [RFC proposal](rfc.md). Consult the [SAD](sad.md) for architecture, the [FSD](fsd.md) for behavior and the [ATS](ats.md) for evidence. The initial requirements apply to local macOS coding tasks.
 
 | ID | Product requirement | System requirement | Design | Acceptance |
 |---|---|---|---|---|
 | <a id="sr-01"></a>SR-01 | PR-01 | Support interactive and one-shot coding with streamed events, cancellation, basic approvals, machine-readable output and a persisted session. | FSD §§7–8, 12 | ATS M0 |
-| <a id="sr-02"></a>SR-02 | PR-02 | Keep multiple verified ChatGPT registrations with isolated credentials and one explicitly selected active account, separate from custom endpoint credentials. Fetch live catalogs per selected connection or endpoint. Require explicit route and model selection for new sessions, pin the endpoint, account, and model through resume, and support protocol-specific tool continuations. Report capability evidence and usage, preserve unknown quota, reject legacy round-robin routes before network or cursor writes, and never rotate accounts or fall back to a different route after failure. | [FSD §6.7](fsd.md#67-provider-management-dedicated-early-milestone-m1) | [ATS M1](ats.md#m1--dedicated-provider-management) |
+| <a id="sr-02"></a>SR-02 | PR-02 | Keep multiple verified ChatGPT registrations with isolated credentials and at most one explicitly selected active account, separate from custom endpoint credentials. Fetch live catalogs per selected connection or endpoint. Select the route and model for new sessions from CLI flags or a user-configured direct default. Pin the endpoint, account, and model through resume, and support protocol-specific tool continuations. Report capability evidence and usage, preserve unknown quota, reject legacy round-robin routes before network or cursor writes, and never rotate accounts or fall back to a different route after failure. | [FSD §6.7](fsd.md#67-provider-management-dedicated-early-milestone-m1) | [ATS M1](ats.md#m1--dedicated-provider-management) |
 | SR-03 | PR-03 | Broker all tool calls under a common policy. Persist Code Mode scripts and trace nested calls, enforce bounded results and restrict execution when host isolation is limited. | FSD §§10–12 | ATS M2 |
 | SR-04 | PR-04 | Budget context per model, bound compaction retries, preserve access to historical evidence and resume without replaying completed side effects. | FSD §§9, 12 | ATS M3 |
 | SR-05 | PR-05 | Support direct and worktree execution, protect pre-existing edits, refuse unsafe restoration and expose TypeScript/JavaScript definitions, references, symbols, and diagnostics. | FSD §14 | ATS M4 |

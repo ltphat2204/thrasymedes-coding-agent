@@ -6,6 +6,8 @@
 
 **Status:** resolved
 
+[Issue 09](09-verify-live-selected-chatgpt-account.md) tracks live verification of the explicit account-selection follow-up.
+
 - [x] Obtain explicit authorization for the live attempt. Use one eligible ChatGPT account, disable purchased-credit use for the app, and leave the API key unset. List live models and choose one before the trial.
 - [x] Capture the failing baseline. Review and approve the exact edit and project check. Verify the resulting patch scope and pass the independent verifier outside the agent workspace.
 - [x] Reopen the session and complete a follow-up using the pinned route without replaying the edit or check.

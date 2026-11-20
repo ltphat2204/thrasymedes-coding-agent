@@ -1,6 +1,6 @@
 # BUG-04 — M0 and M1 live acceptance runbook
 
-Status: [live trial passed on `gpt-6-luna`](live-chatgpt-luna-evidence.md). This runbook serves [M0 ticket 06](../../.scratch/m0-cli-and-agent-loop/issues/06-verify-live-bug-04.md), [M0-AC-01 through M0-AC-03](../../docs/spec/0001-go-coding-harness/ats.md#m0--minimal-end-to-end-go-coding-agent-and-cli), and [M1 ticket 04 / M1-AC-04](../../.scratch/m1-provider-management/issues/04-verify-live-bug-04-on-chatgpt-plan.md). Neither the deterministic CLI test nor the reference fix counts as a live attempt. A passing plan-backed run counts for M0 only if it also meets M0's separate criteria.
+Status: The [live `gpt-6-luna` trial](live-chatgpt-luna-evidence.md) passed for [M0](../../docs/spec/0001-go-coding-harness/ats.md#m0--minimal-end-to-end-go-coding-agent-and-cli) ([ticket 06](../../.scratch/m0-cli-and-agent-loop/issues/06-verify-live-bug-04.md)) and the prior M1 revision ([ticket 04](../../.scratch/m1-provider-management/issues/04-verify-live-bug-04-on-chatgpt-plan.md)). A separate [live `gpt-6-luna` trial](live-chatgpt-luna-account-selection-evidence.md) passed the [M1 account-selection follow-up](../../.scratch/m1-provider-management/issues/09-verify-live-selected-chatgpt-account.md). The commands below are the reproduction procedure, not a trial transcript. Neither the deterministic CLI test nor the reference fix counts as a live attempt.
 
 ## Offline readiness
 
@@ -48,16 +48,24 @@ prompt='Fix the overlapping pagination boundary. Inspect pagination.cjs, change 
 
 ```sh
 unset OPENAI_API_KEY
-"$trial/thras" accounts login openai
+"$trial/thras" accounts login openai --new
 ```
 
-Complete browser consent with the authorized account. Before making any catalog or inference request, confirm plan use is enabled and purchased-credit use for the app is off. Then fetch the current catalog:
+Complete browser consent with the authorized account. Save the non-secret account ID printed by the CLI as `ACCOUNT_ID` below. This sign-in saves the registration without activating it. Select it and verify that `accounts list` marks that ID as `(active)`. Before making any catalog or inference request, confirm plan use is enabled and purchased-credit use for the app is off.
+
+```sh
+account='ACCOUNT_ID'
+"$trial/thras" accounts use openai --account "$account"
+"$trial/thras" accounts list openai
+```
+
+Stop if sign-in, selection, or verification of the active ID fails. Then fetch the current catalog:
 
 ```sh
 "$trial/thras" models list --provider chatgpt > "$trial/models.txt"
 ```
 
-Stop if sign-in or listing fails or the catalog is empty. Choose a slug from the first column of `models.txt`; listing is not proof of tool compatibility. A separate `models probe` would be live inference and is not part of this runbook. Replace `MODEL_ID` below with the selected slug:
+Stop if listing fails or the catalog is empty. Choose a slug from the first column of `models.txt`; listing is not proof of tool compatibility. A separate `models probe` would be live inference and is not part of this runbook. Replace `MODEL_ID` below with the selected slug:
 
 ```sh
 model='MODEL_ID'
@@ -101,6 +109,6 @@ Check that the reply uses the recorded result and the session ID is unchanged. V
 Store the raw session, trace files, baseline output and attempt record privately. Keep the isolated sign-in config private and out of the evidence bundle. Publish only a redacted Markdown summary, following the [ATS evaluation protocol](../../docs/spec/0001-go-coding-harness/ats.md#212-eval-runner-and-data-contracts):
 
 - **Identity:** run/session ID (redact in public summary if needed), BUG-04, suite revision, harness SHA, fixture version and starting commit, OS/Go/Node/Git/package-manager versions (no package manager for this case).
-- **Configuration:** hash of non-secret configuration, endpoint/account aliases, provider protocol (`openai-responses`), billing path (ChatGPT plan or API key), exact model/variant and declared capabilities, context/output limits, sampling settings where controllable, tool/profile flags and configured check. Do not include or hash any credentials into the attempt record.
+- **Configuration:** hash of non-secret configuration, endpoint/account aliases (including confirmation of the selected active account for M1), provider protocol (`openai-responses`), billing path (ChatGPT plan or API key), exact model/variant and declared capabilities, context/output limits, sampling settings where controllable, tool/profile flags and configured check. Do not include or hash any credentials into the attempt record.
 - **Timing and activity:** start/end times, elapsed time by phase (including human approval wait when measurable), model/tool/compaction counts, approvals and interventions, changed paths and private trace hashes.
 - **Usage and outcomes:** provider-reported input/output/cache usage and cost source, baseline, project-check and verifier outcomes, scope review, resume result, and human review if applicable. Mark missing measurements `unknown`, never as zero. Classify failures and note the next action. If the trial did not run, say why and leave live acceptance open.

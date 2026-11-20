@@ -1,6 +1,6 @@
 # M1 — Provider Management
 
-Status: version 0.3 follow-up implemented and offline CLI tests pass. The [prior live BUG-04 trial](../../evals/bug-04/live-chatgpt-luna-evidence.md) remains evidence only for the revision it tested; it does not verify manual account selection. [Issue 08](issues/08-select-provider-account-and-model-manually.md) defines the current acceptance criteria.
+Status: version 0.3 follow-up passed on `7d1087c`. [Issue 08](issues/08-select-provider-account-and-model-manually.md) records offline evidence; [issue 09](issues/09-verify-live-selected-chatgpt-account.md) records the [passing live BUG-04 account-selection trial](../../evals/bug-04/live-chatgpt-luna-account-selection-evidence.md). The [prior live trial](../../evals/bug-04/live-chatgpt-luna-evidence.md) remains evidence for its tested revision and M0.
 
 Version: 0.3 · [Milestone](../../docs/milestones/0002-provider-management.md) · [Acceptance criteria](../../docs/spec/0001-go-coding-harness/ats.md#m1--dedicated-provider-management) · [ADR-0008](../../docs/adr/0008-use-chatgpt-plan-for-openai-inference.md)
 
@@ -10,7 +10,7 @@ The CLI supports ChatGPT plan usage and named custom endpoints, but automatic ro
 
 ## Solution
 
-Keep multiple verified ChatGPT registrations locally under stable non-secret account IDs and isolated credentials; only explicit selection changes the active registration. For every new `run` or `chat`, select the active ChatGPT route or a named custom endpoint and model. Fetch catalogs independently of inference and allow explicit custom model IDs when listing is unavailable. Pin the concrete route for resume. Reject legacy round-robin routes before network or cursor access, with no fallback. Keep the Tool Broker, M0 approvals, and no-switching rules unchanged.
+Keep multiple verified ChatGPT registrations locally under stable non-secret account IDs and isolated credentials; only explicit selection changes the active registration. For new `run` and `chat` sessions, choose the active ChatGPT route or a named custom endpoint and model via flags or a user-configured direct default. Fetch catalogs independently of inference and allow explicit custom model IDs when listing is unavailable. Pin the concrete route for resume. Reject legacy round-robin routes before network or cursor access, with no fallback. Keep the Tool Broker, M0 approvals, and no-switching rules unchanged.
 
 ## User Stories
 
@@ -53,9 +53,9 @@ Keep multiple verified ChatGPT registrations locally under stable non-secret acc
 
 - Use the public `thras` CLI as the primary seam, following the existing M0 subprocess tests with scripted HTTP and isolated workspace, home, and session state. Simulate browser consent and OAuth responses with test-only wiring. Don't add a production override for OpenAI origins to support tests. Assert on observable CLI output, exit status, destination and request contract, saved route identity, and file or process effects—not provider internals.
 - **M1-AC-01:** Script two registrations with different catalogs and credentials. Verify explicit selection, active-only catalog/refresh/inference/logout, no automatic activation, and refusal to resume with the wrong account before inference. Cover bad state, missing permission, revoked credentials, and plan limits.
-- **M1-AC-02:** Verify fresh catalog fetches, explicit ChatGPT or endpoint/model selection, custom model IDs without listing support, correct inference destination, and pinned resume. Listing makes no inference request; unsupported tool calling remains separate evidence.
+- **M1-AC-02:** Verify fresh catalog fetches, explicit ChatGPT or endpoint/model selection, custom model IDs without listing support, correct inference destination, and pinned resume after a user-configured direct default changes. Listing makes no inference request; unsupported tool calling remains separate evidence.
 - **M1-AC-03:** Verify explicit and default legacy pools fail before network/cursor access, preserve existing cursor bytes, and never select a member or fall back. Resume an old session on its concrete custom route after removing its former pool alias. Exercise brokered streaming on both protocols, interruption/no replay, and `unknown` quota.
-- **M1-AC-04:** With explicit live trial authorization and an eligible ChatGPT account, disable purchased-credit use for the app and leave the API key unset. Run pinned BUG-04, obtain the approved project-check result, run the independent verifier outside the workspace, and resume for a follow-up without replay. Record deterministic results, elapsed time, model/tool calls, approvals, changed files, available usage/cost evidence, and a failure review. If the account or preview route is unavailable, record the blocker and leave the gate open. The same qualifying run can close M0's open live gate.
+- **M1-AC-04:** With explicit live trial authorization and an eligible ChatGPT account, disable purchased-credit use for the app and leave the API key unset. Explicitly activate the authorized registration, confirm its active ID, and select a model from its live catalog. Run pinned BUG-04, obtain the approved project-check result, run the independent verifier outside the workspace, and resume for a follow-up without replay. Record deterministic results, elapsed time, model/tool calls, approvals, changed files, available usage/cost evidence, and a failure review. If the account or preview route is unavailable, record the blocker and leave the gate open. M0 remains passed on its existing evidence.
 
 ## Out of Scope
 
