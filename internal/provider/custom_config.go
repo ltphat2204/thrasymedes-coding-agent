@@ -241,13 +241,10 @@ func customBaseURL(raw string) (string, error) {
 	return u.String(), nil
 }
 
-// CustomSelection contains either one direct route or an ordered pool.
-// Resolving configuration does not allocate an assignment.
+// CustomSelection contains one explicitly selected route.
 type CustomSelection struct {
 	Route     CustomRoute
-	PoolAlias string
 	PlanModel string
-	poolSlots []CustomRoute
 }
 
 // ResolveRoute returns found even on an invalid configured selection, so an
@@ -270,8 +267,7 @@ func (c *CustomConfig) ResolveRoute(alias string, explicit bool) (selection Cust
 		return CustomSelection{}, true, errors.New("configured model route is invalid or disabled")
 	}
 	if r.RoundRobin != nil || r.Authorized {
-		slots, err := c.poolRoutes(r)
-		return CustomSelection{PoolAlias: alias, poolSlots: slots}, true, err
+		return CustomSelection{}, true, errors.New("round_robin routes are no longer supported; select a direct provider or endpoint and model instead")
 	}
 	account := c.Accounts[r.Account]
 	if strings.HasPrefix(account.Credential, "chatgpt-plan:") {
@@ -311,6 +307,14 @@ func (r CustomRoute) withModel(model string) (CustomRoute, error) {
 	}
 	r.Model = model
 	return r, nil
+}
+
+func (c *CustomConfig) ResolveEndpointRoute(endpoint, model string) (CustomRoute, error) {
+	route, err := c.catalogRoute(endpoint)
+	if err != nil {
+		return CustomRoute{}, err
+	}
+	return route.withModel(model)
 }
 
 func (c *CustomConfig) catalogRoute(endpoint string) (CustomRoute, error) {

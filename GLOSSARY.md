@@ -25,11 +25,14 @@ A tool action recorded as started but without a recorded result. It is not evide
 **Provider account**:
 The identity Thrasymedes uses to access a model service. It is distinct from the limit or budget that pays for its requests.
 
+**Active ChatGPT account**:
+The ChatGPT account the developer has explicitly selected for plan-backed requests. It is distinct from the account pinned to an existing session.
+
 **Model route**:
 The combination of a service endpoint, provider account, and model selected for a session. The same model name on another account or endpoint is a different route.
 
 **Custom route pool**:
-A set of compatible custom model routes authorized to share new session workload. A pool does not combine subscription allowances or change an existing session's route.
+A legacy configuration of compatible custom routes for automatic assignment. `round_robin` pools are unsupported; select a provider or endpoint and model directly. Existing sessions retain their pinned concrete route.
 
 **Live model catalog**:
 The models a service lists for the selected provider account and endpoint. A listing does not confirm that a model supports Thrasymedes' tools.

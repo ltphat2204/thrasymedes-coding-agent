@@ -277,7 +277,7 @@ func TestCustomSelectedModelRunsWithoutCatalog(t *testing.T) {
 		t.Fatalf("listing should fail explicitly without inference or secret disclosure: %v\n%s", err, listing)
 	}
 	var stderr strings.Builder
-	cmd := customCommand(c, server.URL, "run", "--model", "custom-a", "--output", "jsonl", "reply to "+customKey)
+	cmd := customCommand(c, server.URL, "run", "--endpoint", "lab-a", "--model", "vendor/coding-model", "--output", "jsonl", "reply to "+customKey)
 	cmd.Stderr = &stderr
 	out, err := cmd.Output()
 	if err != nil || inference.Load() != 1 || strings.Contains(string(out)+stderr.String(), customKey) {
@@ -303,6 +303,28 @@ func TestCustomSelectedModelRunsWithoutCatalog(t *testing.T) {
 	if pinned["provider"] != "openai-chat-completions" || pinned["account"] != "gateway-a" || pinned["model"] != "vendor/coding-model" ||
 		!strings.Contains(fmt.Sprint(pinned["endpoint"]), server.URL+"/custom/v1") || strings.Contains(raw, customKey) {
 		t.Fatalf("session did not pin the actual custom route or exposed credential material: %v", pinned)
+	}
+}
+
+func TestChatSelectsExplicitCustomEndpointAndModel(t *testing.T) {
+	var requests atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var request struct{ Model string }
+		if r.URL.Path != "/custom/v1/chat/completions" || r.Header.Get("Authorization") != "Bearer "+customKey || json.NewDecoder(r.Body).Decode(&request) != nil || request.Model != "vendor/chat-model" {
+			t.Error("chat did not use the explicitly selected custom route and model")
+		}
+		requests.Add(1)
+		customChoice(w, obj{"content": "custom chat reply"}, nil)
+		customChoice(w, obj{}, "stop")
+		fmt.Fprint(w, "data: [DONE]\n\n")
+	}))
+	defer server.Close()
+	c := customCLI(t, server.URL)
+	cmd := customCommand(c, server.URL, "chat", "--endpoint", "lab-a", "--model", "vendor/chat-model", "--output", "jsonl")
+	cmd.Stdin = strings.NewReader("hello\n")
+	out, err := cmd.CombinedOutput()
+	if err != nil || requests.Load() != 1 || !strings.Contains(string(out), "custom chat reply") || !strings.Contains(string(out), "vendor/chat-model") {
+		t.Fatalf("chat did not stay on its explicit endpoint/model: %v\n%s", err, out)
 	}
 }
 

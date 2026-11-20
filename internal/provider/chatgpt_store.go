@@ -11,6 +11,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -235,23 +236,110 @@ func readChatGPTRegistration(dir, name string) (*ChatGPTConnection, error) {
 }
 
 func archiveChatGPTRegistration(dir string, conn *ChatGPTConnection) error {
-	if !conn.SignedOut {
+	if conn == nil || !ValidChatGPTAccountID(conn.AccountID()) {
 		return errChatGPTStore
 	}
-	archived := *conn
-	archived.chatGPTTokens = chatGPTTokens{}
-	return writeChatGPTRegistration(dir, "chatgpt-account-"+conn.AccountID()+".json", &archived)
+	return writeChatGPTRegistration(dir, "chatgpt-account-"+conn.AccountID()+".json", conn)
 }
 
 func loadChatGPTRegistration(dir, account string) (*ChatGPTConnection, error) {
+	if !ValidChatGPTAccountID(account) {
+		return nil, errors.New("invalid ChatGPT account ID")
+	}
 	conn, err := readChatGPTRegistration(dir, "chatgpt-account-"+account+".json")
 	if os.IsNotExist(err) {
-		return nil, errors.New("saved ChatGPT account not found; use the account ID shown at sign-in")
+		return nil, errors.New("saved ChatGPT account not found; use an ID shown by thras accounts list openai")
 	}
-	if err != nil || !conn.SignedOut || conn.AccountID() != account || conn.AccessToken != "" || conn.RefreshToken != "" || conn.IDToken != "" {
+	if err != nil || conn.AccountID() != account {
 		return nil, errChatGPTStore
 	}
 	return conn, nil
+}
+
+func ListChatGPTRegistrations() ([]string, string, error) {
+	workspace, err := os.Getwd()
+	if err != nil {
+		return nil, "", errChatGPTStore
+	}
+	dir, err := chatGPTDir(false, workspace)
+	if os.IsNotExist(err) {
+		return nil, "", nil
+	}
+	if err != nil {
+		return nil, "", err
+	}
+	active, err := readChatGPTConnection(dir)
+	if err != nil && !os.IsNotExist(err) {
+		return nil, "", err
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return nil, "", errChatGPTStore
+	}
+	ids := make(map[string]bool)
+	if active != nil {
+		ids[active.AccountID()] = true
+	}
+	for _, entry := range entries {
+		name := entry.Name()
+		if !strings.HasPrefix(name, "chatgpt-account-") || !strings.HasSuffix(name, ".json") {
+			continue
+		}
+		id := strings.TrimSuffix(strings.TrimPrefix(name, "chatgpt-account-"), ".json")
+		conn, err := loadChatGPTRegistration(dir, id)
+		if err != nil {
+			return nil, "", err
+		}
+		ids[conn.AccountID()] = true
+	}
+	result := make([]string, 0, len(ids))
+	for id := range ids {
+		result = append(result, id)
+	}
+	slices.Sort(result)
+	if active == nil || active.SignedOut {
+		return result, "", nil
+	}
+	return result, active.AccountID(), nil
+}
+
+func SelectChatGPTRegistration(account string) error {
+	if !ValidChatGPTAccountID(account) {
+		return errors.New("invalid ChatGPT account ID")
+	}
+	workspace, err := os.Getwd()
+	if err != nil {
+		return errChatGPTStore
+	}
+	dir, err := chatGPTDir(false, workspace)
+	if err != nil {
+		return err
+	}
+	unlock, err := lockChatGPT(dir)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	current, err := readChatGPTConnection(dir)
+	if err != nil && !os.IsNotExist(err) {
+		return err
+	}
+	if current != nil && current.AccountID() == account && !current.SignedOut {
+		return nil
+	}
+	target, err := loadChatGPTRegistration(dir, account)
+	if err != nil {
+		return err
+	}
+	if target.SignedOut || target.AccessToken == "" && target.RefreshToken == "" {
+		return errors.New("saved ChatGPT account is signed out; run thras accounts login openai --account ACCOUNT_ID")
+	}
+	if current != nil && !current.SignedOut {
+		if err := archiveChatGPTRegistration(dir, current); err != nil {
+			return err
+		}
+	}
+	return saveChatGPTConnection(dir, target)
 }
 
 func saveChatGPTConnection(dir string, conn *ChatGPTConnection) error {

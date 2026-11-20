@@ -20,7 +20,6 @@ type resolvedRoute struct {
 	credentialFingerprint       string
 	newModel                    func(model string) agent.Provider
 	prepareModel                func(context.Context, *Session) (agent.Provider, error)
-	pool                        provider.CustomSelection
 }
 
 func resolveRoute(cfg Config, workspace string) (resolvedRoute, error) {

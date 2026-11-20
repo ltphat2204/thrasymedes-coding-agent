@@ -22,6 +22,14 @@ func LogoutChatGPT(ctx context.Context, transport http.RoundTripper) (provider.C
 	return provider.LogoutChatGPT(ctx, transport)
 }
 
+func ListChatGPTRegistrations() ([]string, string, error) {
+	return provider.ListChatGPTRegistrations()
+}
+
+func SelectChatGPTRegistration(account string) error {
+	return provider.SelectChatGPTRegistration(account)
+}
+
 // ListModels fetches a fresh catalog, without selecting an inference route.
 func ListModels(ctx context.Context, endpoint string, transport http.RoundTripper) ([]provider.ListedModel, error) {
 	if endpoint != "" {

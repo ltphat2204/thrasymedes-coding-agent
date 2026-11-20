@@ -29,12 +29,12 @@ M1 delivers [PR-02](prd.md#product-requirements) through [SR-02](srs.md#sr-02). 
 
 | ID | Scenario and expected evidence | Requirements and behavior |
 |---|---|---|
-| M1-AC-01 | Script one active ChatGPT connection's sign-in, refresh, and sign-out. Invalid callback state, missing permission, revoked credentials, and plan-limit errors fail safely without token exposure. Refresh preserves the route; a different identity cannot resume the old session. A plan failure cannot rotate accounts, use an API key, or try a custom endpoint. | [SR-02](srs.md#sr-02); [FSD §6.7](fsd.md#67-provider-management-dedicated-early-milestone-m1) |
-| M1-AC-02 | Query the plan and custom catalogs independently over HTTP. A changed catalog appears on a fresh list without making an inference request. Inference uses the chosen model; failed listing is explicit. Unsupported tool calling fails a separate probe or coding preflight. | [SR-02](srs.md#sr-02); [FSD §6.5](fsd.md#65-authentication-model-selection-and-configuration), [§6.7](fsd.md#67-provider-management-dedicated-early-milestone-m1) |
-| M1-AC-03 | Separate new CLI sessions against a configured custom route pool go A, B, A, using distinct endpoint credentials and the chosen model. An empty or ineligible pool fails clearly; reject ChatGPT registrations as members. Resume and retries after failures never switch routes or consume another assignment. Exercise brokered streaming continuations on both protocols and a scripted custom coding fixture; check no tool replay and report unprovided quota as `unknown`. | [SR-02](srs.md#sr-02); [FSD §§6.6–6.7](fsd.md#66-provider-request-lifecycle-and-error-policy) |
+| M1-AC-01 | Script two saved ChatGPT registrations with distinct IDs, credentials, and catalogs. `accounts list` identifies only the active ID; explicit `accounts use` changes it. Catalog, refresh, and inference use only the selected account. Sign-out revokes and clears only that account and activates no other. Invalid consent, revoked credentials, and limits fail safely. Resume with the wrong active account stops before inference and identifies manual switching to the original. | [SR-02](srs.md#sr-02); [FSD §6.7](fsd.md#67-provider-management-dedicated-early-milestone-m1) |
+| M1-AC-02 | Fetch the active ChatGPT and explicitly selected custom endpoint catalogs independently of inference. `run` and `chat` use the chosen account/endpoint and model. A custom endpoint without model listing accepts an explicit model ID; a DeepSeek endpoint never substitutes for an OpenAI route. Probes remain opt-in capability evidence. | [SR-02](srs.md#sr-02); [FSD §6.5](fsd.md#65-authentication-model-selection-and-configuration), [§6.7](fsd.md#67-provider-management-dedicated-early-milestone-m1) |
+| M1-AC-03 | Selecting a legacy `round_robin` route explicitly or as the configured default fails before network access and cursor writes, with migration guidance; pre-existing cursor files remain byte-for-byte unchanged. Never choose a member or fall back. Resume a former-pool session fixture using its persisted concrete member route after the pool alias is removed. Exercise brokered streaming continuations on both protocols, no replay, and `unknown` quota. | [SR-02](srs.md#sr-02); [FSD §§6.6–6.7](fsd.md#66-provider-request-lifecycle-and-error-policy) |
 | M1-AC-04 | With explicit trial authorization, enable plan use and disable purchased-credit use in ChatGPT settings. With no OpenAI API key configured, list live models, select one, complete pinned [BUG-04](../../../evals/bug-04/live-m0.md), and resume for a follow-up. Record the approved check, independent verifier, deterministic results, metrics, and failure review. An unavailable preview or plan limit leaves this gate open; the run may also count toward M0 if all its exit criteria are met. | [SR-02](srs.md#sr-02), [SR-10](srs.md#sr-10); [FSD §6.7](fsd.md#67-provider-management-dedicated-early-milestone-m1); [ATS §21.5](#215-experimental-protocol-repeatability-baseline-and-ablation), [§21.9](#219-human-review-rubric-and-failure-taxonomy) |
 
-[M1 offline evidence](../../milestones/0002-provider-management.md#acceptance-criteria): scripted provider checks cover M1-AC-01 through M1-AC-03. The independently verified custom coding fixture uses scripted Chat Completions and does not count as the authorized live BUG-04 trial. The [live `gpt-6-luna` trial](../../../evals/bug-04/live-chatgpt-luna-evidence.md) passed M1-AC-04.
+[M1 offline evidence](../../milestones/0002-provider-management.md#acceptance-criteria) is revision-specific. The scripted checks and independently verified custom coding fixture recorded for the prior round-robin revision are historical and do not establish the new account-selection and legacy-resume criteria. The [live `gpt-6-luna` trial](../../../evals/bug-04/live-chatgpt-luna-evidence.md) remains valid evidence for the revision it tested only; it is not verification of this follow-up's account-selection behavior.
 
 ### M2 — Code Mode + macOS safety vertical slice
 
@@ -114,16 +114,17 @@ M1 delivers [PR-02](prd.md#product-requirements) through [SR-02](srs.md#sr-02). 
 22. After core release, TUI is proven to call the exact same application services as CLI; session events, policies, tool traces and provider selection are identical.
 23. Direct provider SDK helpers never bypass Thrasymedes Tool Broker for function calling.
 24. The ChatGPT connection and custom endpoints do not share secrets or act as fallbacks for one another; quota source and scope are explicit.
-25. Two authorized custom endpoints with identical model IDs are distinct route targets. A configured pool alternates new sessions, not requests within an existing session.
-26. Live model listing uses the intended connection or endpoint; the resolved model route is pinned on resume. Listing and live capability probes are separate; unsupported endpoints do not silently claim tool support.
-27. A trivial one-line fix doesn't require an interview, issue tracker, PRD or new file.
-28. A multi-ticket workflow enforces blockers and saves immutable handoff pointers at every completed ticket.
-29. Fresh review uses a pinned diff + spec/standards and omits implementation reasoning.
-30. TDD feedback/reporting is grounded in actual test commands rather than model statements.
-31. Workflow state survives a crash at an approval gate; no operation is silently re-executed.
-32. Review rejects fabricated success even if a Code Mode script returns a favorable aggregate object.
-33. Workflow phase selection, profile selection and model route are independently inspectable.
-34. A user may override phase selection without weakening tool policies or deleting prior decisions.
+25. Two saved ChatGPT registrations have isolated credentials and independently fetched catalogs. Only an explicit selection changes the active account; listing, refresh, inference and logout affect only that registration.
+26. A new session explicitly selects a ChatGPT route or named custom endpoint and a model scoped to it; a custom route never changes to a protocol-compatible but unselected endpoint. Listing is separate from inference; explicit custom model IDs work without listing support.
+27. Legacy `round_robin` selection fails before network or cursor access and leaves old cursor data unchanged. A former-pool session fixture resumes on its saved concrete route after the pool alias is removed; a different active ChatGPT account is refused before inference.
+28. A trivial one-line fix doesn't require an interview, issue tracker, PRD or new file.
+29. A multi-ticket workflow enforces blockers and saves immutable handoff pointers at every completed ticket.
+30. Fresh review uses a pinned diff + spec/standards and omits implementation reasoning.
+31. TDD feedback/reporting is grounded in actual test commands rather than model statements.
+32. Workflow state survives a crash at an approval gate; no operation is silently re-executed.
+33. Review rejects fabricated success even if a Code Mode script returns a favorable aggregate object.
+34. Workflow phase selection, profile selection and model route are independently inspectable.
+35. A user may override phase selection without weakening tool policies or deleting prior decisions.
 
 ### Additional must-pass tests for platform, workspace, Git, delegation and risk feedback
 

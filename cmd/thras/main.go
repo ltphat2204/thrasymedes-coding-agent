@@ -33,7 +33,34 @@ func entrypointWithBrowser(args []string, stdout, stderr io.Writer, transport ht
 	}
 	switch args[0] {
 	case "accounts":
-		if len(args) < 3 || args[2] != "openai" || (args[1] != "login" && args[1] != "logout") {
+		if len(args) < 3 || args[2] != "openai" {
+			fmt.Fprintln(stderr, usage)
+			return 2
+		}
+		if args[1] == "list" && len(args) == 3 {
+			ids, active, err := app.ListChatGPTRegistrations()
+			if err != nil {
+				fmt.Fprintln(stderr, err)
+				return 1
+			}
+			for _, id := range ids {
+				if id == active {
+					fmt.Fprintln(stdout, id, "(active)")
+				} else {
+					fmt.Fprintln(stdout, id)
+				}
+			}
+			return 0
+		}
+		if args[1] == "use" && len(args) == 5 && args[3] == "--account" && app.ValidChatGPTAccountID(args[4]) {
+			if err := app.SelectChatGPTRegistration(args[4]); err != nil {
+				fmt.Fprintln(stderr, err)
+				return 1
+			}
+			fmt.Fprintln(stdout, "Active ChatGPT account:", args[4])
+			return 0
+		}
+		if args[1] != "login" && args[1] != "logout" {
 			fmt.Fprintln(stderr, usage)
 			return 2
 		}
@@ -77,7 +104,11 @@ func entrypointWithBrowser(args []string, stdout, stderr io.Writer, transport ht
 			fmt.Fprintln(stderr, err)
 			return 1
 		}
-		fmt.Fprintln(stdout, "ChatGPT connection authorized. Using ChatGPT plan. Manage usage:", app.ChatGPTUsageURL)
+		if options.NewRegistration {
+			fmt.Fprintln(stdout, "ChatGPT registration saved. Activate it explicitly with: thras accounts use openai --account", account)
+		} else {
+			fmt.Fprintln(stdout, "ChatGPT connection authorized. Using ChatGPT plan. Manage usage:", app.ChatGPTUsageURL)
+		}
 		return 0
 	case "models":
 		if len(args) > 1 && args[1] == "probe" {
@@ -96,10 +127,12 @@ const usage = `Usage: thras run [OPTIONS] 'question'
        thras chat [OPTIONS]
        thras resume [OPTIONS] [SESSION_ID]
        thras accounts login openai [--new | --account ACCOUNT_ID]
+       thras accounts list openai
+       thras accounts use openai --account ACCOUNT_ID
        thras accounts logout openai
        thras models list --provider chatgpt | --endpoint ENDPOINT
        thras models probe (--provider chatgpt | --endpoint ENDPOINT) --model MODEL
-Options: --provider openai|chatgpt, --model MODEL_OR_ROUTE, --output text|json|jsonl, --non-interactive`
+Options: --provider openai|chatgpt, --endpoint ENDPOINT, --model MODEL_OR_ROUTE, --output text|json|jsonl, --non-interactive`
 
 const maxPrompt = 32768
 
@@ -110,6 +143,7 @@ func run(ctx context.Context, command string, args []string, stdout, stderr io.W
 	format := flags.String("output", "text", "output format")
 	model := flags.String("model", "gpt-4.1-mini", "OpenAI Responses model ID")
 	providerName := flags.String("provider", "", "model provider")
+	endpoint := flags.String("endpoint", "", "named custom endpoint")
 	nonInteractive := flags.Bool("non-interactive", false, "refuse tools that require approval")
 	if err := flags.Parse(args); err != nil {
 		if err == flag.ErrHelp {
@@ -139,6 +173,10 @@ func run(ctx context.Context, command string, args []string, stdout, stderr io.W
 		sessionID = flags.Arg(0)
 	}
 
+	if *endpoint != "" && *providerName != "" {
+		fmt.Fprintln(stderr, "choose either --provider or --endpoint")
+		return 2
+	}
 	output := presentation{format: *format, stdout: stdout, stderr: stderr}
 	if command != "run" && *format == "json" {
 		if _, err := io.WriteString(stdout, "[\n"); err != nil {
@@ -159,7 +197,7 @@ func run(ctx context.Context, command string, args []string, stdout, stderr io.W
 		apiKey = os.Getenv("OPENAI_API_KEY")
 	}
 	s, err := app.Open(app.Config{
-		Provider: *providerName, Model: *model, ExplicitModel: explicitModel, OpenAIKey: apiKey,
+		Provider: *providerName, Endpoint: *endpoint, Model: *model, ExplicitModel: explicitModel, OpenAIKey: apiKey,
 		ProjectCheck: os.Getenv("THRAS_PROJECT_CHECK"), Resume: command == "resume", SessionID: sessionID, Transport: transport,
 	})
 	if err != nil {

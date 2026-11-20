@@ -10,6 +10,20 @@ import (
 )
 
 func resolveCustomRoute(cfg Config, workspace string) (resolvedRoute, bool, error) {
+	if cfg.Endpoint != "" {
+		if cfg.Provider != "" || !cfg.ExplicitModel {
+			return resolvedRoute{}, true, errors.New("select a custom endpoint and its model together with --endpoint and --model")
+		}
+		config, err := provider.LoadCustomConfig(workspace)
+		if err != nil {
+			return resolvedRoute{}, true, err
+		}
+		route, err := config.ResolveEndpointRoute(cfg.Endpoint, cfg.Model)
+		if err != nil {
+			return resolvedRoute{}, true, err
+		}
+		return bindCustomRoute(route, workspace, cfg.Transport), true, nil
+	}
 	config, err := provider.LoadCustomConfig(workspace)
 	if err != nil {
 		// An unreadable or untrusted file is not the same as malformed
@@ -28,9 +42,6 @@ func resolveCustomRoute(cfg Config, workspace string) (resolvedRoute, bool, erro
 		cfg.Model, cfg.ExplicitModel = selection.PlanModel, true
 		route, err := resolveChatGPT(cfg, workspace)
 		return route, true, err
-	}
-	if selection.PoolAlias != "" {
-		return resolvedRoute{pool: selection}, true, nil
 	}
 	return bindCustomRoute(selection.Route, workspace, cfg.Transport), true, nil
 }

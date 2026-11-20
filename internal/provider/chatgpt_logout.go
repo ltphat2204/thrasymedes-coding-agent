@@ -51,6 +51,9 @@ func LogoutChatGPT(ctx context.Context, transport http.RoundTripper) (ChatGPTLog
 	if err := saveChatGPTConnection(dir, conn); err != nil {
 		return ChatGPTLogout{}, err
 	}
+	if err := archiveChatGPTRegistration(dir, conn); err != nil {
+		return ChatGPTLogout{}, err
+	}
 	return ChatGPTLogout{HadConnection: true, RevocationConfirmed: confirmed}, nil
 }
 

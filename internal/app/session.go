@@ -20,7 +20,7 @@ var validModel = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}$`)
 
 type Config struct {
 	Workspace, Model, OpenAIKey, ProjectCheck string
-	Provider                                  string
+	Provider, Endpoint                        string
 	ExplicitModel, Resume                     bool
 	SessionID                                 string
 	Transport                                 http.RoundTripper
@@ -71,7 +71,7 @@ func Open(cfg Config) (*Session, error) {
 		if err := checkWorkspace(*saved, workspace, workspaceInfo); err != nil {
 			return nil, err
 		}
-		if (cfg.Provider != "" && cfg.Provider != saved.Provider) ||
+		if (cfg.Provider != "" && cfg.Provider != saved.Provider) || cfg.Endpoint != "" ||
 			(cfg.ExplicitModel && cfg.Model != saved.Model) {
 			return nil, errModelRoute
 		}
@@ -81,22 +81,7 @@ func Open(cfg Config) (*Session, error) {
 	if err != nil {
 		return nil, err
 	}
-	if pool := route.pool; pool.PoolAlias != "" {
-		workspaceInfo, err = os.Stat(workspace)
-		if err != nil {
-			return nil, errors.New("could not identify the workspace directory")
-		}
-		err = session.AssignPool(workspaceInfo, pool.PoolAlias, func(cursor uint64) (*session.Log, uint64, error) {
-			selected, next := pool.NextPoolRoute(cursor)
-			if err := selected.CheckCooldown(workspace); err != nil {
-				return nil, cursor, err
-			}
-			err := s.openRoute(cfg, workspace, bindCustomRoute(selected, workspace, cfg.Transport))
-			return s.log, next, err
-		})
-	} else {
-		err = s.openRoute(cfg, workspace, route)
-	}
+	err = s.openRoute(cfg, workspace, route)
 	if err != nil {
 		return nil, err
 	}

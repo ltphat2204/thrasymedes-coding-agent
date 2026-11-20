@@ -84,13 +84,19 @@ func LoginChatGPT(ctx context.Context, transport http.RoundTripper, browser Brow
 	if selected != nil && account != selected.AccountID() {
 		return "", errors.New("authorization returned a different ChatGPT identity; original connection unchanged")
 	}
-	if existing != nil && account != existing.AccountID() {
-		if err := archiveChatGPTRegistration(dir, existing); err != nil {
+	if options.NewRegistration {
+		if err := archiveChatGPTRegistration(dir, conn); err != nil {
 			return "", err
 		}
-	}
-	if err := saveChatGPTConnection(dir, conn); err != nil {
-		return "", err
+	} else {
+		if existing != nil && account != existing.AccountID() {
+			if err := archiveChatGPTRegistration(dir, existing); err != nil {
+				return "", err
+			}
+		}
+		if err := saveChatGPTConnection(dir, conn); err != nil {
+			return "", err
+		}
 	}
 	if !conn.HasPlanPermission() {
 		return account, errChatGPTPermission
@@ -103,10 +109,10 @@ func selectChatGPTRegistration(dir string, existing *ChatGPTConnection, options 
 		return nil, errors.New("select a saved ChatGPT account by its account ID or use --new")
 	}
 	switching := options.NewRegistration || (options.AccountID != "" && (existing == nil || existing.AccountID() != options.AccountID))
-	if existing != nil && !existing.SignedOut {
+	if existing != nil && !existing.SignedOut && !options.NewRegistration {
 		_, accessErr := existing.InferenceCredential()
 		if switching || (accessErr == nil && time.Now().Add(chatGPTRefreshSkew).Before(existing.expiresAt())) {
-			return nil, errors.New("a ChatGPT connection already exists; sign out before replacing it")
+			return nil, errors.New("a ChatGPT connection already exists; sign out before replacing it, or use --new to save another account")
 		}
 	}
 	if options.NewRegistration {

@@ -34,6 +34,100 @@ func planReply(w http.ResponseWriter) {
 	complete(w, []obj{{"type": "message", "role": "assistant", "content": []obj{{"type": "output_text", "text": "Pinned plan reply"}}}}, nil)
 }
 
+func TestChatGPTRegistrationsRequireExplicitSelectionAndIsolateCredentials(t *testing.T) {
+	c := newCLI(t)
+	var catalogCredential string
+	server := planServer(t, "", func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/v1/models" {
+			catalogCredential = r.Header.Get("Authorization")
+			fmt.Fprint(w, `{"models":[{"visibility":"list","slug":"first-account-model"}]}`)
+			return
+		}
+		planReply(w)
+	})
+	loginPlan(t, c, server.URL)
+	firstOut, err := c.chatGPT(server.URL, "", "", "accounts", "list", "openai").CombinedOutput()
+	if err != nil {
+		t.Fatal(err)
+	}
+	firstID := strings.Fields(strings.TrimSpace(string(firstOut)))[0]
+	other := planServer(t, "different-subject", func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/v1/models":
+			if r.Header.Get("Authorization") != "Bearer other-"+planAccess {
+				t.Error("second catalog used the wrong account")
+			}
+			fmt.Fprint(w, `{"models":[{"visibility":"list","slug":"second-account-model"}]}`)
+		case "/v1/responses":
+			var body obj
+			if r.Header.Get("Authorization") != "Bearer other-"+planAccess || json.NewDecoder(r.Body).Decode(&body) != nil || body["model"] != "second-account-model" {
+				t.Error("inference did not use the explicitly selected account and model")
+			}
+			planReply(w)
+		default:
+			t.Errorf("unexpected second-account request: %s", r.URL.Path)
+		}
+	})
+	secondOut, err := c.chatGPT(other.URL, "", "", "accounts", "login", "openai", "--new").CombinedOutput()
+	if err != nil {
+		t.Fatalf("save second registration: %s (%v)", secondOut, err)
+	}
+	var secondID string
+	for _, field := range strings.Fields(string(secondOut)) {
+		if len(field) == 64 {
+			secondID = field
+			break
+		}
+	}
+	if firstID == secondID {
+		t.Fatal("distinct ChatGPT identities received the same account ID")
+	}
+	listed, err := c.chatGPT(server.URL, "", "", "accounts", "list", "openai").CombinedOutput()
+	if err != nil || !strings.Contains(string(listed), firstID+" (active)") || !strings.Contains(string(listed), secondID) {
+		t.Fatalf("saving a registration changed the active account: %s (%v)", listed, err)
+	}
+	if out, err := c.chatGPT(server.URL, "", "", "accounts", "use", "openai", "--account", secondID).CombinedOutput(); err != nil {
+		t.Fatalf("explicit account selection failed: %s (%v)", out, err)
+	}
+	catalog, err := c.chatGPT(other.URL, "", "", "models", "list", "--provider", "chatgpt").CombinedOutput()
+	if err != nil || !strings.Contains(string(catalog), "second-account-model") || strings.Contains(string(catalog), "first-account-model") {
+		t.Fatalf("active account catalog was not isolated: %s (%v)", catalog, err)
+	}
+	if out, err := c.chatGPT(other.URL, "", "", "run", "--provider", "chatgpt", "--model", "second-account-model", "question").CombinedOutput(); err != nil || !strings.Contains(string(out), "Pinned plan reply") {
+		t.Fatalf("selected second account could not serve inference: %s (%v)", out, err)
+	}
+	listed, err = c.chatGPT(server.URL, "", "", "accounts", "list", "openai").CombinedOutput()
+	if err != nil || !strings.Contains(string(listed), secondID+" (active)") {
+		t.Fatalf("explicit selection did not activate the requested account: %s (%v)", listed, err)
+	}
+	if out, err := c.chatGPT(server.URL, "", "", "accounts", "use", "openai", "--account", firstID).CombinedOutput(); err != nil {
+		t.Fatalf("switching back to first account failed: %s (%v)", out, err)
+	}
+	if out, err := c.chatGPT(server.URL, "", "", "models", "list", "--provider", "chatgpt").CombinedOutput(); err != nil || !strings.Contains(string(out), "first-account-model") || catalogCredential != "Bearer "+planAccess {
+		t.Fatalf("catalog did not use the selected account: %s (%v), credential=%q", out, err, catalogCredential)
+	}
+	if out, err := c.chatGPT(server.URL, "", "", "accounts", "logout", "openai").CombinedOutput(); err != nil {
+		t.Fatalf("selected account sign-out failed: %s (%v)", out, err)
+	}
+	listed, err = c.chatGPT(server.URL, "", "", "accounts", "list", "openai").CombinedOutput()
+	if err != nil || strings.Contains(string(listed), "(active)") || !strings.Contains(string(listed), firstID) || !strings.Contains(string(listed), secondID) {
+		t.Fatalf("sign-out affected another registration or activated it automatically: %s (%v)", listed, err)
+	}
+	archived, err := os.ReadFile(filepath.Join(c.home, "config", "thras", "chatgpt-account-"+firstID+".json"))
+	if err != nil || bytes.Contains(archived, []byte(planAccess)) || bytes.Contains(archived, []byte(planRefresh)) {
+		t.Fatalf("signed-out account archive retained credentials: %v", err)
+	}
+	if out, err := c.chatGPT(server.URL, "", "", "accounts", "use", "openai", "--account", firstID).CombinedOutput(); err == nil || !strings.Contains(string(out), "signed out") {
+		t.Fatalf("signed-out credentials remained available in an archive: %s (%v)", out, err)
+	}
+	if out, err := c.chatGPT(other.URL, "", "", "accounts", "use", "openai", "--account", secondID).CombinedOutput(); err != nil {
+		t.Fatalf("other registration was damaged by selected-account sign-out: %s (%v)", out, err)
+	}
+	if out, err := c.chatGPT(other.URL, "", "", "models", "list", "--provider", "chatgpt").CombinedOutput(); err != nil || !strings.Contains(string(out), "second-account-model") {
+		t.Fatalf("other account could not be selected after sign-out: %s (%v)", out, err)
+	}
+}
+
 func TestNamedChatGPTDefaultRouteUsesTheFixedPlanEndpointAndPinsModel(t *testing.T) {
 	c := newCLI(t)
 	var requests atomic.Int32
@@ -263,13 +357,26 @@ func TestChatGPTResumeRejectsAnotherActiveIdentityBeforeRefreshOrInference(t *te
 		w.WriteHeader(http.StatusBadRequest)
 	})
 	out, err := c.chatGPT(other.URL, "", "", "accounts", "login", "openai", "--new").CombinedOutput()
-	if err != nil || !strings.Contains(string(out), "Using ChatGPT plan") {
-		t.Fatalf("could not explicitly sign in as a different account: %s (%v)", out, err)
+	if err != nil || !strings.Contains(string(out), "registration saved") {
+		t.Fatalf("could not save another registration without switching accounts: %s (%v)", out, err)
+	}
+	var otherAccount string
+	for _, field := range strings.Fields(string(out)) {
+		if len(field) == 64 {
+			otherAccount = field
+			break
+		}
+	}
+	if otherAccount == "" {
+		t.Fatalf("missing saved account ID: %s", out)
+	}
+	if out, err := c.chatGPT(other.URL, "", "", "accounts", "use", "openai", "--account", otherAccount).CombinedOutput(); err != nil {
+		t.Fatalf("explicit switch to the other account failed: %s (%v)", out, err)
 	}
 	cmd := c.chatGPT(other.URL, "", testKey, "resume", id)
 	cmd.Stdin = strings.NewReader("do not send this\n")
 	out, err = cmd.CombinedOutput()
-	if err == nil || !strings.Contains(string(out), "different ChatGPT account") || !strings.Contains(string(out), "original account") {
+	if err == nil || !strings.Contains(string(out), "different ChatGPT account") || !strings.Contains(string(out), "original account") || !strings.Contains(string(out), "accounts use openai --account") {
 		t.Fatalf("different account refusal was not actionable: %s (%v)", out, err)
 	}
 	_, after := c.session(id)

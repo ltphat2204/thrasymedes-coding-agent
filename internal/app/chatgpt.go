@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 
 	"thrasymedes/internal/agent"
@@ -22,7 +23,7 @@ func resolveChatGPT(cfg Config, workspace string) (resolvedRoute, error) {
 		return resolvedRoute{}, err
 	}
 	if cfg.saved != nil && cfg.saved.Account != conn.AccountID() {
-		return resolvedRoute{}, errors.New("session belongs to a different ChatGPT account; sign out and reconnect the original account with thras accounts login openai --account ACCOUNT_ID, or start a new session")
+		return resolvedRoute{}, fmt.Errorf("session belongs to a different ChatGPT account; switch manually to the original account with thras accounts use openai --account %s, then resume again (reauthorize with thras accounts login openai --account %s if needed)", cfg.saved.Account, cfg.saved.Account)
 	}
 	if err := conn.RequirePlan(); err != nil {
 		return resolvedRoute{}, err
