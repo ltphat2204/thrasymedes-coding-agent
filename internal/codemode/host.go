@@ -23,6 +23,11 @@ const (
 
 var ErrCallLimit = errors.New("Code Mode nested call limit exceeded")
 
+// IsolationError means a worker could not be verified before it received source.
+type IsolationError struct{ error }
+
+func (e *IsolationError) Unwrap() error { return e.error }
+
 // RejectedCall describes an otherwise valid IPC request rejected by the host
 // before it reached the broker. It is returned only for local audit.
 type RejectedCall struct {
@@ -65,7 +70,10 @@ func Execute(ctx context.Context, executable, source, traceID string, invoke fun
 	defer cancel()
 	worker, err := startVerified(ctx, executable)
 	if err != nil {
-		return Result{}, err
+		if ctx.Err() != nil {
+			return Result{}, ctx.Err()
+		}
+		return Result{}, &IsolationError{err}
 	}
 	defer worker.close()
 	brokerCtx, stopBroker := context.WithCancel(ctx)
@@ -137,7 +145,7 @@ func Execute(ctx context.Context, executable, source, traceID string, invoke fun
 
 type child struct {
 	transport
-	cmd      *exec.Cmd
+	process  *os.Process
 	from, to *os.File
 	done     chan struct{}
 	waitErr  error
@@ -147,6 +155,9 @@ func startChild(ctx context.Context, executable string) (*child, error) {
 	path, err := filepath.Abs(executable)
 	if err != nil || executable == "" {
 		return nil, errors.New("Code Mode requires a trusted executable path")
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
 	}
 	workerRead, parentWrite, err := os.Pipe()
 	if err != nil {
@@ -159,21 +170,21 @@ func startChild(ctx context.Context, executable string) (*child, error) {
 		return nil, err
 	}
 	defer workerWrite.Close()
-	cmd := exec.CommandContext(ctx, path, "codemode-worker")
-	cmd.Dir = "/"
-	cmd.Env = []string{}
-	cmd.ExtraFiles = []*os.File{workerRead, workerWrite}
-	detachWorker(cmd)
-	// nil stdio goes directly to /dev/null: no copying goroutines or captured
-	// buffers, and no terminal or ambient stdin inherited by the worker.
-	if err := cmd.Start(); err != nil {
+	process, err := startWorker(path, workerRead, workerWrite)
+	if err != nil {
 		parentRead.Close()
 		parentWrite.Close()
 		return nil, err
 	}
-	w := &child{transport: transport{in: parentRead, out: parentWrite}, cmd: cmd, from: parentRead, to: parentWrite, done: make(chan struct{})}
+	w := &child{transport: transport{in: parentRead, out: parentWrite}, process: process, from: parentRead, to: parentWrite, done: make(chan struct{})}
+	stop := context.AfterFunc(ctx, func() { _ = process.Kill() })
 	go func() {
-		w.waitErr = cmd.Wait()
+		state, err := process.Wait()
+		stop()
+		if err == nil && !state.Success() {
+			err = &exec.ExitError{ProcessState: state}
+		}
+		w.waitErr = err
 		close(w.done)
 	}()
 	return w, nil
@@ -192,7 +203,7 @@ func (w *child) finish(ctx context.Context) error {
 func (w *child) close() {
 	w.to.Close()
 	w.from.Close()
-	_ = w.cmd.Process.Kill()
+	_ = w.process.Kill()
 	<-w.done
 }
 

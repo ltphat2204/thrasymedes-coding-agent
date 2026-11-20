@@ -19,15 +19,22 @@ type presentation struct {
 }
 
 func (p presentation) emit(event session.Event, data any) error {
-	if message, ok := data.(agent.Message); ok && message.Result != nil && message.Result.Code != nil && p.format != "jsonl" {
+	if message, ok := data.(agent.Message); ok && message.Result != nil && message.Result.Code != nil {
 		result := message.Result
-		w := p.stdout
-		if p.format == "json" {
-			w = p.stderr
+		if result.Code.Status == "unavailable" {
+			if _, err := fmt.Fprintln(p.stderr, "Code Mode unavailable; direct tools remain available:", terminalText(result.Error)); err != nil {
+				return err
+			}
 		}
-		_, err := fmt.Fprintf(w, "[Code Mode %s; trace_id: %s; completed edits: %v; unknown calls: %v]\n",
-			result.Code.Status, result.Code.TraceID, result.Code.CompletedEdits, result.Code.UnknownCalls)
-		return err
+		if p.format != "jsonl" {
+			w := p.stdout
+			if p.format == "json" {
+				w = p.stderr
+			}
+			_, err := fmt.Fprintf(w, "[Code Mode %s; trace_id: %s; completed edits: %v; unknown calls: %v]\n",
+				result.Code.Status, result.Code.TraceID, result.Code.CompletedEdits, result.Code.UnknownCalls)
+			return err
+		}
 	}
 	if response, ok := data.(*agent.ModelResponse); ok && p.chatGPTPlan && response.Quota != nil && p.format != "jsonl" {
 		if err := reportPlanUsage(p.stderr, response); err != nil {

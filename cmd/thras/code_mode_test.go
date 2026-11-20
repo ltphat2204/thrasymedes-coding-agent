@@ -136,6 +136,9 @@ throw "partial failure";`
 		case 1:
 			complete(w, []obj{scriptCall("initial", obj{"source": source})}, nil)
 		case 2:
+			if !offeredCode(t, body) {
+				t.Error("an ordinary script failure withdrew Code Mode")
+			}
 			result := toolResults(t, body)["initial"].(obj)
 			receipt := result["code"].(obj)
 			if edits, _ := receipt["completed_edits"].([]any); len(edits) != 1 || edits[0] != float64(2) || receipt["status"] != "failed" {

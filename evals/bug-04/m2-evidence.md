@@ -2,7 +2,7 @@
 
 **Harness revision:** `67858aa` · **Platform:** macOS 26.6.2 (25G83, Darwin 25.6.0), arm64, cgo enabled · **Toolchain:** Go 1.25.5, Node v22.20.0, Apple Git 2.50.1.
 
-[Milestone](../../docs/milestones/0003-code-mode.md) · [ATS M2](../../docs/spec/0001-go-coding-harness/ats.md#m2--code-mode--macos-safety-vertical-slice) · [Fixture](README.md) · [Worker boundary](../../docs/adr/0009-require-verified-isolation-for-code-mode.md)
+[Milestone](../../docs/milestones/0003-code-mode.md) · [ATS M2](../../docs/spec/0001-go-coding-harness/ats.md#m2--code-mode--macos-safety-vertical-slice) · [Fixture](README.md) · [Worker boundary](../../docs/adr/0009-require-verified-isolation-for-code-mode.md) · [Follow-up live review](m2-live-chatgpt-evidence.md)
 
 ## Reproduce
 

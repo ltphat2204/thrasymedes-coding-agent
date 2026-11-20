@@ -134,7 +134,12 @@ func (b *Workspace) runCode(ctx context.Context, source, traceID, scriptID strin
 	}
 	receipt := &agent.CodeResult{TraceID: traceID, ScriptID: scriptID, Status: "completed"}
 	result := agent.ToolResult{Code: receipt, Content: textsafe.Redact(summary.Summary, b.secrets...), Truncated: summary.Truncated}
+	var isolationErr *codemode.IsolationError
 	switch {
+	case errors.As(runErr, &isolationErr):
+		b.codeExecutable = ""
+		receipt.Status = "unavailable"
+		result.Error = textsafe.Redact(isolationErr.Error(), b.secrets...)
 	case errors.Is(runErr, context.DeadlineExceeded):
 		receipt.Status = "timed_out"
 		result.Error = "Code Mode time limit reached; edits were not rolled back"

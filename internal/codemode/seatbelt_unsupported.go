@@ -4,12 +4,12 @@ package codemode
 
 import (
 	"errors"
-	"os/exec"
+	"os"
 )
 
 const seatbeltAvailable = false
 
-func detachWorker(*exec.Cmd) {}
+func startWorker(string, *os.File, *os.File) (*os.Process, error) { return nil, confine() }
 
 func confine() error { return errors.New("Seatbelt support unavailable") }
 

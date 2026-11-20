@@ -246,7 +246,7 @@ func TestWorkerAbruptExitClosesIPC(t *testing.T) {
 	if err := worker.receive(&msg); err != nil || msg.Type != callMessage {
 		t.Fatalf("got %+v, %v", msg, err)
 	}
-	if err := worker.cmd.Process.Kill(); err != nil {
+	if err := worker.process.Kill(); err != nil {
 		t.Fatal(err)
 	}
 	if err := worker.receive(&msg); err == nil {

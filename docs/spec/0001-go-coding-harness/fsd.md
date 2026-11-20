@@ -391,7 +391,7 @@ Use **`github.com/dop251/goja` as a candidate** because it is pure Go, supports 
 
 ### macOS security rule for Code Mode
 
-**Goja interprets JavaScript; it is not a sandbox.** The macOS cgo worker installs a deny-default Seatbelt profile before opening the guest protocol. It verifies filesystem, network, and process denials and completes a challenge over private inherited pipes before receiving source. It runs without credentials or a hard heap quota; wall time and IPC are bounded. If isolation is unavailable or fails verification, explain why and keep Code Mode disabled without override; direct tools retain their current trust rules. The broker still checks workspace paths and edit preconditions.
+**Goja interprets JavaScript; it is not a sandbox.** The macOS cgo worker installs a deny-default Seatbelt profile before opening the guest protocol. It verifies filesystem, network, and process denials and completes a challenge over private inherited pipes before receiving source. It runs without credentials or a hard heap quota; wall time and IPC are bounded. If isolation is unavailable or fails verification, explain why and keep Code Mode disabled for the rest of the invocation without override, even if it was previously offered. Direct tools retain their current trust rules; a new invocation can verify again. The broker still checks workspace paths and edit preconditions.
 
 M2 does not provide shell or privileged Git execution; the broker rejects those requests and excludes Git metadata from workspace tools. Future shell support requires separate process isolation and the existing Git approval gates. Command-string matching alone cannot enforce that boundary. See [ADR-0009](../../adr/0009-require-verified-isolation-for-code-mode.md).
 

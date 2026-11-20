@@ -44,7 +44,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strconv"
 	"syscall"
@@ -53,10 +52,6 @@ import (
 )
 
 const seatbeltAvailable = true
-
-func detachWorker(cmd *exec.Cmd) {
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
-}
 
 func verifyDescriptors() error {
 	// Go-created files are close-on-exec, but native code or the app's parent
