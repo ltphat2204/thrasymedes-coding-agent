@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strings"
 	"sync/atomic"
 	"testing"
 )
@@ -21,6 +22,9 @@ func TestCodeModeWorkerAfterNativeProviderDNS(t *testing.T) {
 		case 1:
 			if !offeredCode(t, body) {
 				t.Error("initial isolation probe did not offer Code Mode")
+			}
+			if !strings.Contains(body, "Do not use await") {
+				t.Error("Code Mode declaration did not explain synchronous execution")
 			}
 			complete(w, []obj{scriptCall("batch", obj{"source": `return tools.read({path:"sample.txt"}).content;`})}, nil)
 		case 2:

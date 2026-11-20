@@ -34,7 +34,7 @@ func (b *Workspace) VerifyCodeMode(ctx context.Context, executable string) error
 func codeDefinition() agent.Tool {
 	return agent.Tool{
 		Name:        codeTool,
-		Description: "Run a saved JavaScript function body. Supply source (max 32 KiB) or a same-session script_id and set the other field to an empty string. Use tools.read({path}), tools.edit({path,content}), tools.readCheckLog({run_id}), text(value), and return a summary. Each edit requires separate approval. No shell, Git operations or nested checks. Limits: 25 nested calls, 60 seconds, 8 KiB result.",
+		Description: "Run a synchronous JavaScript function body. Do not use await, async, or promises. Supply source (max 32 KiB) or a same-session script_id and set the other field to an empty string. Use tools.read({path}), tools.edit({path,content}), tools.readCheckLog({run_id}), text(value), and return a summary. Each edit requires separate approval. No shell, Git operations or nested checks. Limits: 25 nested calls, 60 seconds, 8 KiB result.",
 		Schema: map[string]any{
 			"type": "object", "additionalProperties": false, "required": []string{"source", "script_id"},
 			"properties": map[string]any{"source": map[string]any{"type": "string"}, "script_id": map[string]any{"type": "string"}},
