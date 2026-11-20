@@ -2,7 +2,7 @@
 
 [ATS milestone](../spec/0001-go-coding-harness/ats.md#m2--code-mode--macos-safety-vertical-slice) · [ADR-0009: verified isolation](../adr/0009-require-verified-isolation-for-code-mode.md)
 
-**Status:** Implemented; acceptance evidence review pending.
+**Status:** Passed on `67858aa` on macOS 26.6.2 arm64. See the [deterministic gate and isolation evidence](../../evals/bug-04/m2-evidence.md).
 
 ## Scope
 

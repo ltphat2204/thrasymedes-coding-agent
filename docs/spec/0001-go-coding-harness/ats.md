@@ -38,7 +38,7 @@ M1 delivers [PR-02](prd.md#product-requirements) through [SR-02](srs.md#sr-02). 
 
 ### M2 — Code Mode + macOS safety vertical slice
 
-M2 delivers [PR-03](prd.md#product-requirements) through [SR-03](srs.md#sr-03). See the [milestone scope](../../milestones/0003-code-mode.md) and [ADR-0009](../../adr/0009-require-verified-isolation-for-code-mode.md).
+M2 delivers [PR-03](prd.md#product-requirements) through [SR-03](srs.md#sr-03). See the [milestone scope](../../milestones/0003-code-mode.md), [ADR-0009](../../adr/0009-require-verified-isolation-for-code-mode.md), and [captured M2 evidence](../../../evals/bug-04/m2-evidence.md).
 
 | ID | Scenario and expected evidence | Requirements and behavior |
 |---|---|---|

@@ -2,7 +2,7 @@
 
 Fixture version **1** · Starting revision `7fe4d463191f3d68f929ec4194f36838888a152a`
 
-See the [case catalog](../case-catalog.yaml), [fixture ticket](../../.scratch/m0-cli-and-agent-loop/issues/01-pin-bug-04-fixture.md), and [M0 acceptance scenarios](../../docs/spec/0001-go-coding-harness/ats.md#m0--minimal-end-to-end-go-coding-agent-and-cli). This case needs Node.js 20+ and Git 2.29+; no package installation, provider, or `thras` invocation is needed for fixture verification. See the [M0 integration evidence](m0-evidence.md) and the separate [live acceptance runbook](live-m0.md).
+See the [case catalog](../case-catalog.yaml), [fixture ticket](../../.scratch/m0-cli-and-agent-loop/issues/01-pin-bug-04-fixture.md), and [M0 acceptance scenarios](../../docs/spec/0001-go-coding-harness/ats.md#m0--minimal-end-to-end-go-coding-agent-and-cli). This case needs Node.js 20+ and Git 2.29+; no package installation, provider, or `thras` invocation is needed for fixture verification. See the [M0 integration evidence](m0-evidence.md), the separate [live acceptance runbook](live-m0.md), and [M2 Code Mode evidence](m2-evidence.md).
 
 ## Reproduce the baseline
 

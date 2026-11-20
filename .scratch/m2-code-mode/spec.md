@@ -1,6 +1,6 @@
 # M2 — Code Mode + macOS safety vertical slice
 
-Status: ready-for-agent
+Status: passed on `67858aa`; see [M2 acceptance evidence](../../evals/bug-04/m2-evidence.md).
 
 Version: 0.1 · [Milestone](../../docs/milestones/0003-code-mode.md) · [Acceptance criteria](../../docs/spec/0001-go-coding-harness/ats.md#m2--code-mode--macos-safety-vertical-slice) · [ADR-0009](../../docs/adr/0009-require-verified-isolation-for-code-mode.md)
 
@@ -80,4 +80,4 @@ Discover the root npm `test`, `build`, and `lint` checks that exist, and save th
 
 - The [glossary](../../GLOSSARY.md), [PR-03](../../docs/spec/0001-go-coding-harness/prd.md#product-requirements), [SR-03](../../docs/spec/0001-go-coding-harness/srs.md#sr-03), and [FSD §10](../../docs/spec/0001-go-coding-harness/fsd.md#10-code-mode-required-detailed-design) are the maintained sources for terminology and behavior. Follow the [Tool Broker decision](../../docs/adr/0002-broker-all-tool-execution.md) and the [existing direct-check trust decision](../../docs/adr/0007-limit-m0-execution-to-configured-project-checks.md).
 - The [BUG-04 fixture](../../evals/bug-04/README.md) and prior [M0 evidence](../../evals/bug-04/m0-evidence.md) provide test assets and prior art; they do not establish M2 acceptance. The exact supported macOS backend remains to be verified.
-- `ready-for-agent` records spec readiness. This document is not implementation, acceptance evidence, or authorization to begin coding in the current session.
+- This is the working specification; the linked evidence records the tested implementation and platform limitations.
