@@ -1,6 +1,6 @@
 # M1 — Dedicated Provider Management
 
-**Status:** Implemented and verified with scripted providers. Live acceptance (M1-AC-04) remains open.
+**Status:** Passed. Scripted checks cover M1-AC-01–03; the authorized [live `gpt-6-luna` trial](../../evals/bug-04/live-chatgpt-luna-evidence.md) passed M1-AC-04.
 
 [PRD](../spec/0001-go-coding-harness/prd.md#product-requirements) · [ATS milestone](../spec/0001-go-coding-harness/ats.md#m1--dedicated-provider-management) · [Provider decision](../adr/0008-use-chatgpt-plan-for-openai-inference.md) · [Working spec](../../.scratch/m1-provider-management/spec.md)
 
@@ -18,6 +18,6 @@
 - **M1-AC-03:** With two authorized custom endpoints configured for the same model, successive new sessions go A, B, A without manual endpoint selection or shared credentials. Existing sessions stay pinned even after failures or pool changes. Streaming and brokered tool continuations work on both protocols; unavailable quota remains `unknown`.
 - **M1-AC-04:** With explicit authorization, run [BUG-04](../../evals/bug-04/live-m0.md) using included ChatGPT plan usage and no API key. Record the approved check, independent verifier, follow-up on resume, metrics, and failure review. The same run can close the outstanding M0 live gate if it satisfies M0's criteria.
 
-Offline evidence: [implementation tickets](../../.scratch/m1-provider-management/issues/), [custom coding fixture](../../evals/custom-chat-coding/evidence.md), and the [scripted BUG-04 checks](../../evals/bug-04/m0-evidence.md). The [human live-trial ticket](../../.scratch/m1-provider-management/issues/04-verify-live-bug-04-on-chatgpt-plan.md) remains open; no ChatGPT plan usage was attempted.
+Offline evidence: [implementation tickets](../../.scratch/m1-provider-management/issues/), [custom coding fixture](../../evals/custom-chat-coding/evidence.md), and the [scripted BUG-04 checks](../../evals/bug-04/m0-evidence.md). The [live-trial ticket](../../.scratch/m1-provider-management/issues/04-verify-live-bug-04-on-chatgpt-plan.md) is resolved.
 
 See the [shared M0–M7 requirements](README.md).

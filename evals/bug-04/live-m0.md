@@ -1,6 +1,6 @@
 # BUG-04 — M0 and M1 live acceptance runbook
 
-Status: live trial not run. This runbook serves [M0 ticket 06](../../.scratch/m0-cli-and-agent-loop/issues/06-verify-live-bug-04.md), [M0-AC-01 through M0-AC-03](../../docs/spec/0001-go-coding-harness/ats.md#m0--minimal-end-to-end-go-coding-agent-and-cli), and [M1 ticket 04 / M1-AC-04](../../.scratch/m1-provider-management/issues/04-verify-live-bug-04-on-chatgpt-plan.md). Neither the deterministic CLI test nor the reference fix counts as a live attempt. A passing plan-backed run counts for M0 only if it also meets M0's separate criteria.
+Status: [live trial passed on `gpt-6-luna`](live-chatgpt-luna-evidence.md). This runbook serves [M0 ticket 06](../../.scratch/m0-cli-and-agent-loop/issues/06-verify-live-bug-04.md), [M0-AC-01 through M0-AC-03](../../docs/spec/0001-go-coding-harness/ats.md#m0--minimal-end-to-end-go-coding-agent-and-cli), and [M1 ticket 04 / M1-AC-04](../../.scratch/m1-provider-management/issues/04-verify-live-bug-04-on-chatgpt-plan.md). Neither the deterministic CLI test nor the reference fix counts as a live attempt. A passing plan-backed run counts for M0 only if it also meets M0's separate criteria.
 
 ## Offline readiness
 

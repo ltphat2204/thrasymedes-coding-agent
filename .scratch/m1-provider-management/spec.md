@@ -1,6 +1,6 @@
 # M1 — Provider Management
 
-Status: implemented and verified offline; [live BUG-04 trial pending](issues/04-verify-live-bug-04-on-chatgpt-plan.md).
+Status: implemented; deterministic verification and the [live BUG-04 trial](../../evals/bug-04/live-chatgpt-luna-evidence.md) passed.
 
 Version: 0.2 · [Milestone](../../docs/milestones/0002-provider-management.md) · [Acceptance criteria](../../docs/spec/0001-go-coding-harness/ats.md#m1--dedicated-provider-management) · [ADR-0008](../../docs/adr/0008-use-chatgpt-plan-for-openai-inference.md)
 

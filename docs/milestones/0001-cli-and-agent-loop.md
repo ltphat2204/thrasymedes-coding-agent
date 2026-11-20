@@ -13,6 +13,6 @@
 - **M0-AC-02:** Verify through the CLI that denied and non-interactive actions have no effects, cancellation stops the active operation, and resume restores context without replaying previous tool actions. An unfinished action reports an unknown outcome and requires fresh user input.
 - **M0-AC-03:** Record deterministic test results, fixture and live attempt evidence, metrics, and a failure review. Missing live evidence leaves the exit gate open.
 
-[Deterministic evidence](../../evals/bug-04/m0-evidence.md) passed. The exit gate remains open pending the [authorized live trial](../../evals/bug-04/live-m0.md).
+**Status:** Passed. See [deterministic evidence](../../evals/bug-04/m0-evidence.md) and the [authorized live `gpt-6-luna` trial](../../evals/bug-04/live-chatgpt-luna-evidence.md).
 
 See the [shared M0–M7 requirements](README.md).
