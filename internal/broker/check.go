@@ -22,10 +22,10 @@ import (
 )
 
 const (
-	checkTool        = "run_project_check"
-	checkTime        = 10 * time.Second
-	checkDrainTime   = time.Second
-	checkOutputLimit = session.CheckOutputLimit
+	checkTool           = "run_project_check"
+	ProjectCheckTimeout = 10 * time.Second
+	checkDrainTime      = time.Second
+	checkOutputLimit    = session.CheckOutputLimit
 )
 
 type projectCheck struct {
@@ -192,7 +192,7 @@ func (b *Workspace) runCheck(turn context.Context, start func() (string, error),
 		}
 	}
 
-	ctx, cancel := context.WithTimeout(turn, checkTime)
+	ctx, cancel := context.WithTimeout(turn, ProjectCheckTimeout)
 	defer cancel()
 	cmd := exec.Command(argv[0], argv[1:]...)
 	cmd.Dir = b.workspace.Name()

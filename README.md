@@ -105,6 +105,16 @@ Run session-scoped commands from the original checkout. `git status` shows stage
 
 Pass `--enable-lsp` again on each `run`, `chat`, `resume`, or standalone `lsp` invocation that needs it. Use a trusted installed `typescript-language-server` on `PATH` outside the checkout; the CLI installs nothing. The server can load the project's TypeScript toolchain and is not sandboxed. Positions are zero-based UTF-16. Standalone operations are `definition`, `references`, `hover`, `document-symbols`, `workspace-symbols`, and `diagnostics`. LSP is not available inside Code Mode. See [TS-01 and its gate evidence](evals/ts-01/README.md).
 
+### Skills, tools and project context
+
+- `thras resources explain` shows the user config and workspace-root `AGENTS.md` sources, recognized conflicts, and discovered workspace skill metadata. `thras resources skill NAME [REFERENCE]` reads a selected skill or bundled reference. Pass `--skill NAME` on `run`, `chat`, or `resume` to include that skill in the session's guidance. Reading one grants no tool authority.
+- `thras mcp load NAME --stdio /absolute/server [ARGS...]` or `thras mcp load NAME --http URL` explicitly starts discovery. Review and approve the displayed configuration and tool inventory on the terminal. Use `thras mcp list` to inspect grants or `thras mcp revoke NAME` to remove one. Grants are for the selected workspace; new or changed tools require another review. Only install trusted servers: stdio servers run as your user outside the workspace sandbox, and reviewed tools can receive model-supplied arguments without another prompt.
+- Documentation fetching is off by default. Pass `--docs-host docs.example.com` (repeatable) for an invocation that needs it. The broker allows only those HTTPS hostnames, blocks local destinations and redirects, and does not send credentials. Fetched text is untrusted evidence.
+- `thras memory add --id ID --kind fact --source PATH --text TEXT` explicitly saves a local fact tied to a workspace file. Use `memory inspect`, `memory update`, `memory review`, `memory recall`, or `memory forget` to manage it. A changed source makes the record stale until reviewed; stale records do not go to the model.
+- `thras prefs edit user|project FILE` installs a validated preference document. `thras prefs explain` reports what applies and why, including conflicts and hard policy limits. For scoped preferences, pass `--pref-task`, `--pref-language`, or `--pref-path` when starting a session. Use `--pref-task-file` for an explicit temporary preference document. Preferences never change approvals.
+
+See the [M5 coding fixture](evals/m5/README.md) for the deterministic acceptance gate.
+
 ### Context budgets
 
 `thras context --explain SESSION_ID` reads the session from its original workspace without contacting the provider. It shows the current budget, the estimated input by contributor, and any compaction checkpoints. Provider-reported token usage is recorded separately; the estimate is one token per byte of the projected input. When the exact route has no configured limits, the CLI applies a 64 KiB local input ceiling, not an inferred provider window.

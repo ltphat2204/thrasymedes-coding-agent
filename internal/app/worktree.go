@@ -13,17 +13,15 @@ import (
 	"time"
 
 	"thrasymedes/internal/broker"
+	"thrasymedes/internal/guidance"
 	"thrasymedes/internal/session"
 )
 
 func canonicalWorkspace(workspace string) (string, error) {
-	var err error
 	if workspace == "" {
-		workspace, err = os.Getwd()
+		return guidance.Workspace("")
 	}
-	if err == nil {
-		workspace, err = filepath.Abs(workspace)
-	}
+	workspace, err := filepath.Abs(workspace)
 	if err == nil {
 		workspace, err = filepath.EvalSymlinks(workspace)
 	}

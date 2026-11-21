@@ -24,6 +24,7 @@ type Call struct {
 type Tool struct {
 	Name, Description string
 	Schema            map[string]any
+	NonStrict         bool // Broker validates tools whose schemas cannot use provider strict mode.
 }
 
 type ToolResult struct {
@@ -158,6 +159,8 @@ type Outcome struct {
 type TurnContext struct {
 	Budget     ContextBudget
 	PriorCalls map[string]bool
+	Guidance   string
+	Evidence   string
 	Compact    func(context.Context, ModelRequest) (history []Message, attempts int, err error)
 }
 
@@ -190,7 +193,7 @@ func Turn(ctx context.Context, provider Provider, broker Broker, approve Approve
 		return end(err)
 	}
 	history = append(append([]Message(nil), history...), user)
-	request := ModelRequest{Instructions: CodingInstructions, MaxOutputTokens: budget.OutputReserve}
+	request := ModelRequest{Instructions: CodingInstructions + window.Guidance, MaxOutputTokens: budget.OutputReserve}
 	usedCalls := make(map[string]bool)
 	for id := range window.PriorCalls {
 		usedCalls[id] = true
@@ -217,6 +220,12 @@ func Turn(ctx context.Context, provider Provider, broker Broker, approve Approve
 				return end(err)
 			}
 			request.History = history
+		}
+		if window.Evidence != "" {
+			// Do not journal or compact recalled memory into future turns.
+			withEvidence := make([]Message, 0, len(history)+1)
+			withEvidence = append(withEvidence, Message{Role: "user", Text: window.Evidence})
+			request.History = append(withEvidence, history...)
 		}
 		estimatedInput := EstimateInput(request)
 		if estimatedInput > budget.HardLimit() {

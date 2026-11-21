@@ -41,6 +41,12 @@ func entrypointWithBrowser(args []string, stdout, stderr io.Writer, transport ht
 		return 0
 	}
 	switch args[0] {
+	case "resources", "prefs":
+		return m5GuidanceCommand(args[0], args[1:], stdout, stderr)
+	case "memory":
+		return m5Memory(args[1:], stdout, stderr)
+	case "mcp":
+		return runMCP(ctx, args[1:], stdout, stderr)
 	case "handoff":
 		return handoffCommand(args[1:], stdout, stderr)
 	case "compact":
@@ -159,6 +165,10 @@ func entrypointWithBrowser(args []string, stdout, stderr io.Writer, transport ht
 const usage = `Usage: thras run [OPTIONS] 'question'
        thras chat [OPTIONS]
        thras resume [OPTIONS] [SESSION_ID]
+       thras resources explain | resources skill NAME [REFERENCE]
+       thras prefs explain | prefs edit user|project FILE
+       thras memory add|update|inspect|review|forget|recall ...
+       thras mcp list | mcp load NAME (--stdio COMMAND [ARGS...] | --http URL) | mcp revoke NAME
        thras context --explain SESSION_ID
        thras compact SESSION_ID
        thras trace show TRACE_ID
@@ -177,7 +187,7 @@ const usage = `Usage: thras run [OPTIONS] 'question'
        thras accounts logout openai
        thras models list --provider chatgpt | --endpoint ENDPOINT
        thras models probe (--provider chatgpt | --endpoint ENDPOINT) --model MODEL
-Options: --provider openai|chatgpt, --endpoint ENDPOINT, --model MODEL_OR_ROUTE, --output text|json|jsonl, --non-interactive, --workspace direct|worktree (run/chat), --enable-lsp`
+Options: --provider openai|chatgpt, --endpoint ENDPOINT, --model MODEL_OR_ROUTE, --output text|json|jsonl, --non-interactive, --workspace direct|worktree (run/chat), --enable-lsp, --skill NAME, --docs-host HOST (repeatable), --pref-task KIND, --pref-language LANGUAGE, --pref-path PATH, --pref-task-file FILE`
 
 const maxPrompt = 32768
 
@@ -193,6 +203,16 @@ func run(ctx context.Context, command string, args []string, stdout, stderr io.W
 	if command != "resume" {
 		flags.StringVar(&workspaceMode, "workspace", "", "direct (default) or worktree workspace")
 	}
+	var docsHosts []string
+	flags.Func("docs-host", "allow fetching documentation from an exact HTTPS hostname", func(host string) error {
+		docsHosts = append(docsHosts, host)
+		return nil
+	})
+	skill := flags.String("skill", "", "select one workspace skill by name")
+	prefTask := flags.String("pref-task", "", "task kind for preference resolution")
+	prefLanguage := flags.String("pref-language", "", "language for preference resolution")
+	prefPath := flags.String("pref-path", "", "workspace-relative path for preference resolution")
+	prefTaskFile := flags.String("pref-task-file", "", "explicit task preference file")
 	enableLSP := flags.Bool("enable-lsp", false, "trust and use the installed TypeScript language server")
 	var handoffID string
 	if command == "run" {
@@ -263,7 +283,8 @@ func run(ctx context.Context, command string, args []string, stdout, stderr io.W
 		apiKey = os.Getenv("OPENAI_API_KEY")
 	}
 	s, err := app.Open(app.Config{
-		HandoffID: handoffID, WorkspaceMode: workspaceMode,
+		HandoffID: handoffID, WorkspaceMode: workspaceMode, DocsHosts: docsHosts, Skill: *skill,
+		PreferenceTask: *prefTask, PreferenceLanguage: *prefLanguage, PreferencePath: *prefPath, TaskPreferenceFile: *prefTaskFile,
 		Provider: *providerName, Endpoint: *endpoint, Model: *model, ExplicitModel: explicitModel, OpenAIKey: apiKey,
 		ProjectCheck: os.Getenv("THRAS_PROJECT_CHECK"), Resume: command == "resume", SessionID: sessionID, Transport: transport,
 	})

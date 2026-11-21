@@ -166,10 +166,14 @@ func (b *Workspace) runCode(ctx context.Context, source, traceID, scriptID strin
 	return result, err
 }
 
-func (b *Workspace) nestedCall(ctx context.Context, traceID string, number int, name string, args json.RawMessage, approve agent.Approve, emit agent.Emit, refusal string) (agent.ToolResult, error) {
+func (b *Workspace) nestedCall(ctx context.Context, traceID string, number int, name string, args json.RawMessage, approve agent.Approve, emit agent.Emit, refusal string) (result agent.ToolResult, err error) {
 	call := agent.Call{ID: fmt.Sprintf("nested-%d", number), Name: name, Arguments: string(args)}
-	var result agent.ToolResult
 	var action action
+	toolEmit, done := b.observeTool(call, true, func(kind, parent string, data any) (string, error) {
+		return emit("code."+kind, parent, data)
+	})
+	var observed agent.Message
+	defer func() { done(ctx, observed, err) }()
 	switch {
 	case textsafe.ContainsSecret(name, b.secrets...) || b.privateArguments(call.Arguments):
 		call.Name, call.Arguments = "[redacted]", "{}"
@@ -203,9 +207,8 @@ func (b *Workspace) nestedCall(ctx context.Context, traceID string, number int, 
 	if err != nil {
 		return agent.ToolResult{}, err
 	}
-	message, blocked, err := execute(ctx, call, parent, approve, func(kind, parent string, data any) (string, error) {
-		return emit("code."+kind, parent, data)
-	}, action, result)
+	message, blocked, err := execute(ctx, call, parent, approve, toolEmit, action, result)
+	observed = message
 	if err != nil {
 		return agent.ToolResult{}, err
 	}

@@ -1,0 +1,1 @@
+Update greeting.sh to print the canonical release greeting from the selected skill.

@@ -12,6 +12,8 @@ import (
 
 	"thrasymedes/internal/agent"
 	"thrasymedes/internal/broker"
+	"thrasymedes/internal/guidance"
+	"thrasymedes/internal/projectmemory"
 	"thrasymedes/internal/session"
 	"thrasymedes/internal/textsafe"
 )
@@ -26,17 +28,26 @@ type Config struct {
 	SessionID                                 string
 	HandoffID                                 string
 	Transport                                 http.RoundTripper
+	DocsHosts                                 []string
+	Skill                                     string
+	PreferenceTask, PreferenceLanguage        string
+	PreferencePath, TaskPreferenceFile        string
+	Hooks                                     agent.Hooks
 	saved                                     *session.Header
 }
 
 type Session struct {
-	log          *session.Log
-	tools        *broker.Workspace
-	model        agent.Provider
-	prepareModel func(context.Context, *Session) (agent.Provider, error)
-	secrets      []string
-	skippedNPM   []string
-	budget       agent.ContextBudget
+	log            *session.Log
+	tools          *broker.Workspace
+	model          agent.Provider
+	prepareModel   func(context.Context, *Session) (agent.Provider, error)
+	secrets        []string
+	skippedNPM     []string
+	budget         agent.ContextBudget
+	hooks          agent.Hooks
+	observation    agent.SessionObservation
+	guidance       string
+	preferencePins []guidance.PreferencePin
 }
 
 func Open(cfg Config) (*Session, error) {
@@ -111,6 +122,10 @@ func Open(cfg Config) (*Session, error) {
 		return nil, err
 	}
 	opened = true
+	s.hooks = cfg.Hooks
+	s.tools.SetHooks(s.hooks)
+	s.observation = agent.SessionObservation{ID: s.ID(), Resumed: cfg.Resume}
+	agent.Observe(s.hooks.OnSessionStart, s.observation)
 	return s, nil
 }
 
@@ -138,6 +153,15 @@ func (s *Session) openRoute(cfg Config, workspace string, selected *session.Head
 		return err
 	}
 	s.tools, s.secrets = tools, route.secrets
+	if err := tools.ConfigureDocs(cfg.DocsHosts); err != nil {
+		return err
+	}
+	if err := tools.EnableMCP(workspace); err != nil {
+		return err
+	}
+	if err := s.loadGuidance(workspace, cfg); err != nil {
+		return err
+	}
 	identity, err := tools.Identity()
 	if err != nil {
 		return errors.New("could not identify the workspace directory")
@@ -253,6 +277,11 @@ func (s *Session) Close() {
 	if s.tools != nil {
 		_ = s.tools.Close()
 	}
+	if s.observation.ID != "" {
+		observation := s.observation
+		s.observation = agent.SessionObservation{}
+		agent.Observe(s.hooks.OnSessionEnd, observation)
+	}
 }
 
 func (s *Session) ID() string { return s.log.ID }
@@ -298,10 +327,11 @@ func (s *Session) Turn(ctx context.Context, prompt string, approve agent.Approve
 	}
 	header := s.log.Header
 	_, err = emit("task.started", "", struct {
-		Workspace string `json:"workspace"`
-		Provider  string `json:"provider"`
-		Model     string `json:"model"`
-	}{header.Workspace, header.Provider, header.Model})
+		Workspace   string                   `json:"workspace"`
+		Provider    string                   `json:"provider"`
+		Model       string                   `json:"model"`
+		Preferences []guidance.PreferencePin `json:"preference_pins,omitempty"`
+	}{header.Workspace, header.Provider, header.Model, s.preferencePins})
 	var outcome agent.Outcome
 	if err != nil {
 		outcome = agent.Outcome{Status: "failed", Error: err.Error()}
@@ -313,10 +343,11 @@ func (s *Session) Turn(ctx context.Context, prompt string, approve agent.Approve
 		case err != nil:
 			outcome = agent.Outcome{Status: "failed", Error: err.Error()}
 		default:
+			evidence, _ := projectmemory.Evidence(s.WorkspacePath(), s.redact(prompt))
 			outcome = agent.Turn(ctx, model, s.tools, approve, history, s.redact(prompt), taskID, emit, agent.TurnContext{
-				Budget: s.budget, PriorCalls: priorCalls,
+				Budget: s.budget, PriorCalls: priorCalls, Guidance: s.guidance, Evidence: s.redact(evidence),
 				Compact: func(ctx context.Context, request agent.ModelRequest) ([]agent.Message, int, error) {
-					result, err := s.log.Compact(ctx, model, request, session.CompactionOptions{
+					result, err := s.compact(ctx, model, request, session.CompactionOptions{
 						Budget: s.budget, Emit: emit, Parent: taskID, Redact: s.redact,
 					})
 					return result.History, result.Attempts, err

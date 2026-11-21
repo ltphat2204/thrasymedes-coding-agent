@@ -148,6 +148,17 @@ func (l *Log) replay(state *compactionState) ([]agent.Message, []Unknown, error)
 			if e.Parent != task || !hasUser {
 				return nil, nil, invalidLog
 			}
+		case "mcp.connection.started":
+			// Connecting to compare inventories is authorized separately from invoking a tool.
+			var connection struct {
+				CallID string `json:"call_id"`
+			}
+			if parent.round == nil || json.Unmarshal(e.Data, &connection) != nil {
+				return nil, nil, invalidLog
+			}
+			if a := parent.round.calls[connection.CallID]; a == nil || a.call.Name != "mcp_call" {
+				return nil, nil, invalidLog
+			}
 		case "approval.requested", "approval.decided", "tool.started", "tool.completed":
 			// No event from another task can resolve a previous start.
 			if parent.round == nil && parent.attempt == nil || !recordAttempt(e, parent, refs) {

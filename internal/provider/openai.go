@@ -71,7 +71,7 @@ func (p *OpenAI) Stream(ctx context.Context, request agent.ModelRequest, emit fu
 			group := &responses.NamespaceToolParam{Name: chatGPTToolNamespace, Description: "Thrasymedes Tool Broker workspace operations"}
 			for _, tool := range request.Tools {
 				group.Tools = append(group.Tools, responses.NamespaceToolToolUnionParam{OfFunction: &responses.NamespaceToolToolFunctionParam{
-					Name: tool.Name, Description: openai.String(tool.Description), Parameters: tool.Schema, Strict: openai.Bool(true),
+					Name: tool.Name, Description: openai.String(tool.Description), Parameters: tool.Schema, Strict: openai.Bool(!tool.NonStrict),
 				}})
 			}
 			params.Tools = []responses.ToolUnionParam{{OfNamespace: group}}
@@ -84,7 +84,7 @@ func (p *OpenAI) Stream(ctx context.Context, request agent.ModelRequest, emit fu
 		params.MaxOutputTokens = openai.Int(int64(limit))
 		for _, tool := range request.Tools {
 			params.Tools = append(params.Tools, responses.ToolUnionParam{OfFunction: &responses.FunctionToolParam{
-				Name: tool.Name, Description: openai.String(tool.Description), Parameters: tool.Schema, Strict: openai.Bool(true),
+				Name: tool.Name, Description: openai.String(tool.Description), Parameters: tool.Schema, Strict: openai.Bool(!tool.NonStrict),
 			}})
 		}
 	}

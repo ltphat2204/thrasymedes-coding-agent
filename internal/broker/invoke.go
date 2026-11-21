@@ -8,6 +8,10 @@ import (
 
 const approvalUnavailable = "approval requires interactive input and a prompt on the same terminal"
 
+type approvalDecision struct {
+	Decision agent.Decision `json:"decision"`
+}
+
 // Prepared actions never leave the broker. run must record start before any
 // effect, and may refuse without recording a start.
 type action struct {
@@ -19,9 +23,14 @@ type action struct {
 }
 
 // Invoke owns the review, decision and durable tool trace around execution.
-func (b *Workspace) Invoke(ctx context.Context, call agent.Call, modelResponseEventID string, approve agent.Approve, emit agent.Emit) (agent.Message, bool, error) {
+func (b *Workspace) Invoke(ctx context.Context, call agent.Call, modelResponseEventID string, approve agent.Approve, emit agent.Emit) (message agent.Message, blocked bool, err error) {
+	emit, done := b.observeTool(call, false, emit)
+	defer func() { done(ctx, message, err) }()
 	if call.Name == codeTool {
 		return b.invokeCode(ctx, call, modelResponseEventID, approve, emit)
+	}
+	if b.mcp != nil && b.mcp.Handles(call.Name) {
+		return b.mcp.Invoke(ctx, call, modelResponseEventID, approve, emit)
 	}
 	action, result := b.prepare(ctx, call)
 	return execute(ctx, call, modelResponseEventID, approve, emit, action, result)
@@ -45,9 +54,7 @@ func execute(ctx context.Context, call agent.Call, parent string, approve agent.
 		if ctx.Err() != nil {
 			decision = agent.Cancelled
 		}
-		parent, err = emit("approval.decided", requestID, struct {
-			Decision agent.Decision `json:"decision"`
-		}{decision})
+		parent, err = emit("approval.decided", requestID, approvalDecision{decision})
 		if err != nil {
 			return agent.Message{}, false, err
 		}
@@ -122,6 +129,8 @@ func (b *Workspace) prepare(ctx context.Context, call agent.Call) (action, agent
 		return b.prepareEdit(call.Arguments)
 	case checkTool:
 		return b.prepareCheck(call.Arguments)
+	case docsTool, "docs.fetch":
+		return b.prepareDocs(call.Arguments)
 	case lspDefinition, lspReferences, lspHover, lspDocumentSymbols, lspWorkspaceSymbols, lspDiagnostics:
 		return b.prepareLSP(call)
 	default:

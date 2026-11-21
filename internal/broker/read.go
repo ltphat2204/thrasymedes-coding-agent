@@ -31,6 +31,9 @@ type Workspace struct {
 	codeExecutable string
 	lsp            *codeintel.Client
 	managed        *session.Header
+	hooks          agent.Hooks
+	docs           *docsFetcher
+	mcp            *MCP
 }
 
 func Open(workspace, checkConfig string, secrets ...string) (*Workspace, error) {
@@ -103,6 +106,12 @@ func (b *Workspace) Tools() []agent.Tool {
 	}
 	if b.lsp != nil {
 		tools = append(tools, lspTools()...)
+	}
+	if b.docs != nil {
+		tools = append(tools, docsDefinition())
+	}
+	if b.mcp != nil {
+		tools = append(tools, b.mcp.Tools()...)
 	}
 	return tools
 }

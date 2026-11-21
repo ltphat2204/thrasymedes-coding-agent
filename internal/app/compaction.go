@@ -9,10 +9,18 @@ import (
 )
 
 func (s *Session) provider(ctx context.Context) (agent.Provider, error) {
+	model := s.model
 	if s.prepareModel != nil {
-		return s.prepareModel(ctx, s)
+		var err error
+		model, err = s.prepareModel(ctx, s)
+		if err != nil {
+			return nil, err
+		}
 	}
-	return s.model, nil
+	if model != nil && s.hooks.BeforeModelRequest != nil {
+		model = observedModel{Provider: model, hook: s.hooks.BeforeModelRequest}
+	}
+	return model, nil
 }
 
 func (s *Session) redact(text string) string { return textsafe.Redact(text, s.secrets...) }
@@ -24,6 +32,6 @@ func (s *Session) Compact(ctx context.Context) (session.CompactionResult, error)
 	if err != nil {
 		return session.CompactionResult{}, err
 	}
-	request := agent.ModelRequest{Instructions: agent.CodingInstructions, History: history, Tools: s.tools.Tools(), MaxOutputTokens: s.budget.OutputReserve}
-	return s.log.Compact(ctx, nil, request, session.CompactionOptions{Manual: true, Budget: s.budget, Redact: s.redact, Prepare: s.provider})
+	request := agent.ModelRequest{Instructions: agent.CodingInstructions + s.guidance, History: history, Tools: s.tools.Tools(), MaxOutputTokens: s.budget.OutputReserve}
+	return s.compact(ctx, nil, request, session.CompactionOptions{Manual: true, Budget: s.budget, Redact: s.redact, Prepare: s.provider})
 }
