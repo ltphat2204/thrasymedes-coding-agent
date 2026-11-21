@@ -25,7 +25,26 @@ func InspectWorkflow(id, taskID string, workspace os.FileInfo) (Header, Workflow
 	report := WorkflowHistory{SessionID: log.ID, Status: "no_task"}
 	for i := len(log.events) - 1; i >= 0; i-- {
 		event := log.events[i]
-		if event.Type != "task.started" || (taskID != "" && taskID != event.TaskID) {
+		if taskID != "" && taskID != event.TaskID {
+			continue
+		}
+		if event.Type == "gate.requested" {
+			var gate Gate
+			if json.Unmarshal(event.Data, &gate) != nil {
+				return Header{}, WorkflowHistory{}, invalidLog
+			}
+			if gate.Kind == "sensitive_edit" {
+				var action struct {
+					Decision *workflow.Decision `json:"workflow_decision"`
+				}
+				if json.Unmarshal(gate.Action, &action) != nil || action.Decision == nil {
+					return Header{}, WorkflowHistory{}, invalidLog
+				}
+				report.TaskID, report.Decision, report.Status = event.TaskID, action.Decision, "recorded"
+				break
+			}
+		}
+		if event.Type != "task.started" {
 			continue
 		}
 		var saved struct {

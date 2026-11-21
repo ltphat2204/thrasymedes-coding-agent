@@ -362,7 +362,7 @@ func (s *Session) turn(ctx context.Context, prompt string, approve agent.Approve
 		session.TaskPreferences
 		WorkflowDecision workflow.Decision `json:"workflow_decision"`
 	}{header.Workspace, header.Provider, header.Model, s.preferences, decision})
-	if err == nil && aligned == nil {
+	if err == nil && aligned == nil && !header.PinnedReview {
 		for _, phase := range decision.Phases {
 			if phase.Phase != workflow.Align {
 				continue
@@ -375,10 +375,25 @@ func (s *Session) turn(ctx context.Context, prompt string, approve agent.Approve
 			if _, err := s.log.Record(taskID, "task.finished", taskID, out); err != nil {
 				return session.Event{}, agent.Outcome{}, err
 			}
-			return session.Event{}, out, &AlignmentWait{Gate: gate}
+			return session.Event{TaskID: taskID}, out, &AlignmentWait{Gate: gate}
 		}
 	}
 	var outcome agent.Outcome
+	var paused session.Gate
+	var pauseErr error
+	if err == nil && !header.PinnedReview && decision.Posture != "controlled" {
+		s.tools.SetEditBoundary(func(path string) bool {
+			reason := workflow.SensitiveEditReason(path)
+			if reason == "" {
+				return false
+			}
+			decision.Posture = "controlled"
+			decision.Reasons = append(decision.Reasons, reason+"; controlled posture requires a human decision before continuing")
+			paused, pauseErr = s.log.RequestGate(taskID, escalationGate, alignmentAction{s.redact(prompt), decision}, time.Now().Add(24*time.Hour))
+			return true
+		})
+		defer s.tools.SetEditBoundary(nil)
+	}
 	if err != nil {
 		outcome = agent.Outcome{Status: "failed", Error: err.Error()}
 	} else {
@@ -403,6 +418,15 @@ func (s *Session) turn(ctx context.Context, prompt string, approve agent.Approve
 			outcome = agent.Turn(ctx, model, s.tools, approve, history, s.redact(prompt), taskID, emit, window)
 		}
 	}
+	if pauseErr != nil {
+		return session.Event{}, agent.Outcome{}, pauseErr
+	}
+	if paused.ID != "" {
+		outcome.Status = string(session.GatePending)
+	}
 	finished, err := s.log.Record(taskID, "task.finished", taskID, outcome)
+	if err == nil && paused.ID != "" {
+		err = &AlignmentWait{Gate: paused}
+	}
 	return finished, outcome, err
 }

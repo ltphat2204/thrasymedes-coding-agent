@@ -32,6 +32,7 @@ type Workspace struct {
 	lsp            *codeintel.Client
 	managed        *session.Header
 	gitBacked      bool
+	editBoundary   func(path string) bool
 	pinnedReview   bool
 	hooks          agent.Hooks
 	docs           *docsFetcher
@@ -86,6 +87,9 @@ func (b *Workspace) Close() error {
 	}
 	return b.workspace.Close()
 }
+
+// SetEditBoundary installs the current task's pre-approval safety check.
+func (b *Workspace) SetEditBoundary(boundary func(path string) bool) { b.editBoundary = boundary }
 
 func (b *Workspace) Identity() (os.FileInfo, error) { return b.workspace.Stat(".") }
 

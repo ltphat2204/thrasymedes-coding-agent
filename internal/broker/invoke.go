@@ -19,6 +19,7 @@ type action struct {
 	review  string
 	warning string
 	lock    func(context.Context) (func(), error)
+	paused  bool
 	run     func(ctx context.Context, start func() (string, error)) (agent.ToolResult, error)
 }
 
@@ -52,7 +53,7 @@ func (b *Workspace) toolRefusal(name string, nested bool) string {
 }
 
 func execute(ctx context.Context, call agent.Call, parent string, approve agent.Approve, emit agent.Emit, action action, result agent.ToolResult) (agent.Message, bool, error) {
-	var blocked bool
+	blocked := action.paused
 	if action.review != "" {
 		requestID, err := emit("approval.requested", parent, agent.ApprovalRequest{Call: call, Title: action.title})
 		if err != nil {

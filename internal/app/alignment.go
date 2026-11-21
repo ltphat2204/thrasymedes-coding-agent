@@ -13,6 +13,7 @@ import (
 )
 
 const AlignmentGate = "alignment"
+const escalationGate = "sensitive_edit"
 
 type alignmentAction struct {
 	Prompt   string            `json:"prompt"`
@@ -29,7 +30,7 @@ func (s *Session) Alignment() (session.Gate, error) {
 		return session.Gate{}, err
 	}
 	for i := len(gates) - 1; i >= 0; i-- {
-		if gates[i].Kind == AlignmentGate {
+		if gates[i].Kind == AlignmentGate || gates[i].Kind == escalationGate {
 			return gates[i], nil
 		}
 	}
@@ -79,7 +80,7 @@ func (s *Session) ResumeAlignment(ctx context.Context, gate session.Gate, approv
 		return session.Event{}, agent.Outcome{}, err
 	}
 	var action alignmentAction
-	if gate.Kind != AlignmentGate || json.Unmarshal(gate.Action, &action) != nil || action.Prompt == "" {
+	if (gate.Kind != AlignmentGate && gate.Kind != escalationGate) || json.Unmarshal(gate.Action, &action) != nil || action.Prompt == "" {
 		return session.Event{}, agent.Outcome{}, errors.New("invalid alignment action")
 	}
 	// Use the action stored in the locked journal, not a caller-supplied copy.
@@ -90,16 +91,20 @@ func (s *Session) ResumeAlignment(ctx context.Context, gate session.Gate, approv
 	if err := ctx.Err(); err != nil {
 		return session.Event{}, agent.Outcome{}, err
 	}
-	finish, err := s.log.StartGate(gate.ID, AlignmentGate, gate.Fingerprint)
+	finish, err := s.log.StartGate(gate.ID, gate.Kind, gate.Fingerprint)
 	if err != nil {
 		return session.Event{}, agent.Outcome{}, err
 	}
 	event, outcome, err := s.turn(ctx, action.Prompt, approve, present, &action.Decision)
-	if err != nil {
+	var waiting *AlignmentWait
+	if err != nil && !errors.As(err, &waiting) {
 		return event, outcome, err
 	}
-	return event, outcome, finish(struct {
+	if finishErr := finish(struct {
 		TaskID string `json:"task_id"`
 		Status string `json:"status"`
-	}{event.TaskID, outcome.Status})
+	}{event.TaskID, outcome.Status}); finishErr != nil {
+		return event, outcome, finishErr
+	}
+	return event, outcome, err
 }

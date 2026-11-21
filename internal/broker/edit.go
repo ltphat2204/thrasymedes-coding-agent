@@ -74,6 +74,9 @@ func (b *Workspace) prepareEdit(args string) (action, agent.ToolResult) {
 	if len(review) > reviewLimit {
 		return fail("edit review exceeds the display limit; no change applied")
 	}
+	if b.editBoundary != nil && b.editBoundary(path) {
+		return action{paused: true}, agent.ToolResult{Error: "edit paused by the workflow safety boundary; no file was changed"}
+	}
 	return action{title: "Edit file", review: review, lock: b.lockMutations, run: func(ctx context.Context, start func() (string, error)) (agent.ToolResult, error) {
 		return b.applyEdit(ctx, proposal, start)
 	}}, agent.ToolResult{}
