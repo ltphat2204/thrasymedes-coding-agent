@@ -1,6 +1,6 @@
 # M6 — Workflow and Git approval evidence
 
-**Status:** The scripted acceptance run and independent Git verifier passed. M6 is not signed off: the explicit-manifest workflow and GitHub PR limitations below remain visible.
+**Status:** The scripted acceptance run and independent Git verifier passed. M6 is not signed off: adaptive planning remains pending. The approved PR scope is now a manual handoff; the CLI cannot create a PR.
 
 Sources: [milestone](../../docs/milestones/0007-workflow-and-git-approvals.md), [M6 acceptance criteria](../../docs/spec/0001-go-coding-harness/ats.md#m6--personalization-adaptive-engineering-workflow-and-git-approvals), [ADR-0013](../../docs/adr/0013-enforce-git-approvals-from-task-start.md).
 
@@ -12,7 +12,7 @@ On macOS with cgo, Go 1.25+, Git, and Node.js, run from the repository root:
 go vet ./...
 go test -count=1 ./...
 go test ./cmd/thras -run '^TestM6TwoTicketIndependentGate$' -count=1 -v
-go test ./internal/app ./cmd/thras -run 'TestPush|TestM6SeparateGitHubPRApproval|TestGHAdapter' -count=1 -v
+go test ./internal/app ./cmd/thras -run 'TestPush|TestM6PRPreparation|TestGHAdapter' -count=1 -v
 ```
 
 The CLI test creates two dependent tickets and a disposable dirty Git checkout. Its scripted provider makes no external model calls. [The verifier](verify.mjs) runs as a separate Node process outside the candidate checkout, without provider credentials. It checks Git history and the index directly, not the agent's output. Push uses a local Git HTTP fixture; PR tests use controlled GitHub API responses. These commands do not contact GitHub, publish a branch, or open a PR. An environment that skips the independent verifier or macOS nested Code Mode checks is not evidence for those paths.
@@ -35,11 +35,11 @@ The CLI test creates two dependent tickets and a disposable dirty Git checkout. 
 | M6-AC-03 | [Durable alignment and explicit decisions](../../cmd/thras/m6_alignment_test.go), [expiry and non-replay](../../internal/session/gate_test.go), [actual subprocess interruption after commit publication](../../cmd/thras/m6_commit_test.go). |
 | M6-AC-04 | [Commit attribution, stale state, helper refusal, and preserved user work](../../cmd/thras/m6_commit_test.go), [independent Git verifier](verify.mjs). |
 | M6-AC-05 | [Startup refusal and launch/connection markers](../../cmd/thras/m6_git_boundary_test.go), [direct and managed-worktree nested refusal](../../cmd/thras/lsp_codemode_test.go), [nested sensitive edit](../../cmd/thras/m6_escalation_codemode_test.go). |
-| M6-AC-06 | [Controlled Git HTTP push](../../internal/app/push_test.go), [separate PR approval and drift refusal](../../cmd/thras/pull_request_test.go), [pinned GitHub API request](../../internal/app/pull_request_gh_test.go). The non-atomic PR constraint below applies. |
+| M6-AC-06 | [Controlled Git HTTP push](../../internal/app/push_test.go), [manual PR handoff, including retired approvals](../../cmd/thras/pull_request_test.go), [read-only GitHub API query](../../internal/app/pull_request_gh_test.go). |
 | M6-AC-07 | [Scripted CLI fixture](../../cmd/thras/m6_gate_test.go), independent verifier and the captured run above. |
 
 ## Failure review and remaining limitations
 
 - An initial implementation let the child session resume outside its QA workflow and let a posture label substitute for an edit-specific approval. The child is now bound to its owning workflow; escalation pins the exact proposed edit fingerprint and never substitutes for the ordinary edit prompt. Regression tests cover both failures.
 - Alignment and escalation execute automatically. The multi-ticket engine requires an explicit manifest; if adaptive routing selects tickets on an ordinary request, it now stops rather than silently running a direct edit. Investigation and specification are selected and recorded but not independently orchestrated by ordinary `run`; a single-task review can be started explicitly. The scripted fixture verifies the explicit workflow, not automatic planning from a free-form feature request.
-- GitHub PR creation accepts branch names, not an atomic expected-head condition. The CLI revalidates the repository and both published refs immediately before sending the request and checks the mutation response. A concurrently moved branch can still change what GitHub creates before the CLI can detect it. An unconfirmed outcome is not retried. The controlled tests do not establish atomic pinning for real PR creation.
+- GitHub PR creation accepts branch names, not an atomic expected-head condition. The earlier implementation could detect a concurrent drift only after making a remote write. The approved scope now removes the mutation. `thras pr prepare` reads published refs and presents the observed head and draft for manual use. Legacy `pr create` refuses the remote write even with an old approval; operators must check GitHub before reusing details from an unknown prior outcome.

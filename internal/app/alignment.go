@@ -61,6 +61,9 @@ func WorkspaceGate(workspace, id, kind, fingerprint, decision string) (session.G
 		return session.Gate{}, err
 	}
 	if decision != "" {
+		if kind == PullRequestGate && decision == "approve" {
+			return session.Gate{}, errors.New("PR creation is manual; use thras pr prepare")
+		}
 		if decision != "approve" && decision != "reject" {
 			return session.Gate{}, errors.New("invalid gate decision")
 		}

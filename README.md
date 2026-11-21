@@ -198,7 +198,7 @@ Run `thras review run --spec TICKET_FILE [--standards AGENTS.md] SESSION_ID` to 
 
 - Local commit: `thras commit propose --session IMPLEMENTATION_ID --review REVIEW_ID --message MESSAGE`, then `thras commit approve --session IMPLEMENTATION_ID --fingerprint FINGERPRINT`. The proposal shows the candidate tree and distinguishes historical checks from a check of that exact tree.
 - Push: `thras push propose SESSION_ID BRANCH COMMIT_SESSION_ID...` pins the GitHub HTTPS origin and all outgoing commits. Use an explicit `THRAS_GITHUB_TOKEN` when authentication is required. `thras gate approve GATE_ID push FINGERPRINT` records consent; `thras push execute GATE_ID FINGERPRINT` executes only that update.
-- Pull request: `thras pr --help` shows the separate `github-pr` gate for already-published branches. GitHub does not expose an atomic expected-head condition for creation. The CLI revalidates before the write and checks the returned refs; if it cannot confirm the outcome, inspect GitHub and do not retry automatically.
+- Pull request: `thras pr prepare --help` describes the read-only handoff for already-published branches. It prints the repository, branches, observed commit IDs, title, and body. Verify the head in GitHub and open the PR manually. The CLI does not create PRs, even from older approvals: GitHub does not expose an atomic expected-head condition.
 
 Neither publishing action follows from a local commit or from approval of the other action. See the [M6 acceptance runbook and evidence](evals/m6/README.md).
 

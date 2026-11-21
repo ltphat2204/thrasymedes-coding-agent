@@ -7,9 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"strconv"
 	"strings"
-	"time"
 	"unicode/utf8"
 
 	"thrasymedes/internal/session"
@@ -36,11 +34,9 @@ type PinnedPullRequest struct {
 	PullRequestRefs
 }
 
-// PullRequestGitHub is a trusted, human-command-only adapter. Resolve must
-// read current server state (not tracking refs); Create must never publish refs.
+// PullRequestGitHub provides read-only observation of published refs.
 type PullRequestGitHub interface {
 	Resolve(context.Context, PullRequest) (PullRequestRefs, error)
-	Create(context.Context, PinnedPullRequest) (int, error)
 }
 
 var (
@@ -103,78 +99,46 @@ func openPullRequestLog(workspace, id string) (*session.Log, error) {
 	return log, nil
 }
 
-func ProposePullRequest(ctx context.Context, workspace, sessionID string, pr PullRequest, gh PullRequestGitHub) (session.Gate, error) {
+func PreparePullRequest(ctx context.Context, workspace, sessionID string, pr PullRequest, gh PullRequestGitHub) (PinnedPullRequest, error) {
 	if sessionID == "" || !pr.valid() {
-		return session.Gate{}, errors.New("provide a session, github.com/owner/repo, distinct branch names, and a valid title and body")
+		return PinnedPullRequest{}, errors.New("provide a session, github.com/owner/repo, distinct branch names, and a valid title and body")
 	}
 	log, err := openPullRequestLog(workspace, sessionID)
 	if err != nil {
-		return session.Gate{}, err
+		return PinnedPullRequest{}, err
 	}
 	defer log.Close()
 	refs, err := gh.Resolve(ctx, pr)
 	if err != nil || !refs.valid() {
-		return session.Gate{}, errors.New("could not confirm the GitHub repository and published branches; no PR was attempted")
+		return PinnedPullRequest{}, errors.New("could not confirm the GitHub repository and published branches")
 	}
-	return log.RequestGate(log.NextTaskID(), PullRequestGate, PinnedPullRequest{pr, refs}, time.Now().Add(time.Hour))
+	return PinnedPullRequest{pr, refs}, nil
 }
 
-func CreatePullRequest(ctx context.Context, workspace, gateID, fingerprint string, gh PullRequestGitHub) (session.Gate, error) {
+// LegacyPullRequest reads a retired proposal without consulting GitHub.
+func LegacyPullRequest(workspace, gateID, fingerprint string) (PinnedPullRequest, error) {
 	id, _, ok := strings.Cut(gateID, ":")
 	if !ok || id == "" {
-		return session.Gate{}, errors.New("provide a PR gate ID")
+		return PinnedPullRequest{}, errors.New("provide a legacy PR gate ID")
 	}
 	log, err := openPullRequestLog(workspace, id)
 	if err != nil {
-		return session.Gate{}, err
+		return PinnedPullRequest{}, err
 	}
 	defer log.Close()
 	gate, err := log.Gate(gateID)
 	if err != nil {
-		return session.Gate{}, err
+		return PinnedPullRequest{}, err
 	}
 	if gate.Kind != PullRequestGate || gate.Fingerprint != fingerprint {
-		return session.Gate{}, errors.New("PR approval action or fingerprint does not match")
+		return PinnedPullRequest{}, errors.New("legacy proposal fingerprint does not match")
 	}
-	if gate.Status == session.GatePending {
-		return gate, nil
+	if gate.Status == session.GateUnknown || gate.Status == session.GateFinished {
+		return PinnedPullRequest{}, errors.New("check GitHub for an existing PR before considering a new one")
 	}
-	if gate.Status == session.GateUnknown {
-		return session.Gate{}, errors.New("PR creation outcome UNKNOWN; inspect GitHub before taking further action; will not retry")
+	var draft PinnedPullRequest
+	if json.Unmarshal(gate.Action, &draft) != nil || !draft.PullRequest.valid() || !draft.PullRequestRefs.valid() {
+		return PinnedPullRequest{}, errors.New("invalid legacy proposal")
 	}
-	if gate.Status != session.GateApproved {
-		return session.Gate{}, errors.New("PR approval gate is " + string(gate.Status))
-	}
-	var pinned PinnedPullRequest
-	if json.Unmarshal(gate.Action, &pinned) != nil || !pinned.PullRequest.valid() || !pinned.PullRequestRefs.valid() {
-		return session.Gate{}, errors.New("invalid pinned PR action")
-	}
-	refs, err := gh.Resolve(ctx, pinned.PullRequest)
-	if err != nil {
-		return session.Gate{}, errors.New("could not revalidate the GitHub target; no PR was attempted")
-	}
-	if refs != pinned.PullRequestRefs {
-		const reason = "GitHub target drifted; no PR was attempted; create a new proposal"
-		if err := log.InvalidateGate(gateID, PullRequestGate, fingerprint, reason); err != nil {
-			return session.Gate{}, err
-		}
-		return session.Gate{}, errors.New(reason)
-	}
-	if err := ctx.Err(); err != nil {
-		return session.Gate{}, err
-	}
-	finish, err := log.StartGate(gateID, PullRequestGate, fingerprint)
-	if err != nil {
-		return session.Gate{}, err
-	}
-	number, err := gh.Create(ctx, pinned)
-	if err != nil || number <= 0 {
-		return session.Gate{}, errors.New("PR creation outcome UNKNOWN; inspect GitHub before taking further action; will not retry")
-	}
-	if err := finish(struct {
-		URL string `json:"url"`
-	}{URL: "https://" + pinned.Repository + "/pull/" + strconv.Itoa(number)}); err != nil {
-		return session.Gate{}, errors.New("PR created but could not record the outcome; inspect GitHub before taking further action; will not retry")
-	}
-	return log.Gate(gateID)
+	return draft, nil
 }

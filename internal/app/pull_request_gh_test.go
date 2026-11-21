@@ -49,20 +49,4 @@ printf '%s\n' "$PR_TEST_RESPONSE"
 	if vars := readRequest(resolvePRQuery); string(vars["head"]) != `"refs/heads/topic/ready"` || string(vars["base"]) != `"refs/heads/main"` {
 		t.Fatalf("query didn't resolve fully qualified branches: %s", vars)
 	}
-	response := `{"data":{"createPullRequest":{"pullRequest":{"number":42,"repository":{"id":"repo-id"},"baseRefName":"main","baseRefOid":"` + base + `","headRefName":"topic/ready","headRefOid":"` + head + `"}}}}`
-	t.Setenv("PR_TEST_RESPONSE", response)
-	pinned := PinnedPullRequest{pr, refs}
-	if n, err := gh.Create(context.Background(), pinned); n != 42 || err != nil {
-		t.Fatalf("fixture creation not confirmed: %d (%v)", n, err)
-	}
-	var input map[string]string
-	if err := json.Unmarshal(readRequest(createPRMutation)["input"], &input); err != nil || len(input) != 5 ||
-		input["repositoryId"] != refs.RepositoryID || input["title"] != pr.Title || input["body"] != pr.Body ||
-		input["baseRefName"] != pr.Base || input["headRefName"] != pr.Head {
-		t.Fatalf("wrong mutation input: %v (%v)", input, err)
-	}
-	t.Setenv("PR_TEST_RESPONSE", strings.Replace(response, head, base, 1))
-	if _, err := gh.Create(context.Background(), pinned); err == nil {
-		t.Fatal("mutation with mismatched returned head was reported as successful")
-	}
 }
