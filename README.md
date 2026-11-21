@@ -103,7 +103,9 @@ Run session-scoped commands from the original checkout. `git status` shows stage
 
 `thras run --workspace worktree 'Fix the bug'` and `thras chat --workspace worktree` create a separate branch and checkout at the current commit. The CLI reports the retained path on stderr. `cd` there to resume or review. Use `--session SESSION_ID` with `git status`, `project`, or `lsp` there. Local dependencies, ignored files, and uncommitted changes are not copied.
 
-Pass `--enable-lsp` again on each `run`, `chat`, `resume`, or standalone `lsp` invocation that needs it. Use a trusted installed `typescript-language-server` on `PATH` outside the checkout; the CLI installs nothing. The server can load the project's TypeScript toolchain and is not sandboxed. Positions are zero-based UTF-16. Standalone operations are `definition`, `references`, `hover`, `document-symbols`, `workspace-symbols`, and `diagnostics`. LSP is not available inside Code Mode. See [TS-01 and its gate evidence](evals/ts-01/README.md).
+In direct Git checkouts and managed worktrees, model-requested project checks, language servers, and MCP calls are unavailable from task start because their Git effects cannot be confined. Neither a check approval nor a reviewed MCP grant changes that. Brokered reads and approved edits still work. Run verification independently outside the managed task. Plain directories keep the usual tool rules.
+
+For plain-directory tasks, pass `--enable-lsp` again on each `run`, `chat`, or `resume` that needs it. The standalone developer command `thras lsp --enable-lsp` is also available in Git checkouts. Use a trusted installed `typescript-language-server` on `PATH` outside the checkout; the CLI installs nothing. The server can load the project's TypeScript toolchain and is not sandboxed. Positions are zero-based UTF-16. Standalone operations are `definition`, `references`, `hover`, `document-symbols`, `workspace-symbols`, and `diagnostics`. LSP is not available inside Code Mode. See [TS-01 and its gate evidence](evals/ts-01/README.md).
 
 ### Skills, tools and project context
 
@@ -152,7 +154,7 @@ Save after a completed turn. Use `--check RUN_ID` (repeatable) to attach selecte
 
 Use `thras trace show TRACE_ID` to inspect the saved source, nested results, approvals, and any unknown outcomes without contacting the provider. Completed edits are not rolled back on failure. Resume never replays scripts; asking the agent to reuse a saved `script_id` from the same session starts a new run and requires fresh edit approvals.
 
-New sessions discover the root npm `test`, `build`, and `lint` scripts without running them. An approval shows the exact saved script body and command. The CLI runs that pinned body with `/bin/sh` and a PATH that includes `node_modules/.bin`; it does not invoke npm's pre/post hooks, load `.npmrc`, or set npm lifecycle variables. Resume retains the saved definitions. If a definition changes, start a new session to rediscover it. Project checks run unsandboxed; approve them only in a trusted disposable workspace.
+Model-requested project checks are available only in plain directories. New sessions discover the root npm `test`, `build`, and `lint` scripts without running them. An approval shows the exact saved script body and command. The CLI runs that pinned body with `/bin/sh` and a PATH that includes `node_modules/.bin`; it does not invoke npm's pre/post hooks, load `.npmrc`, or set npm lifecycle variables. Resume retains the saved definitions. If a definition changes, start a new session to rediscover it. Project checks run unsandboxed; approve them only in a trusted disposable workspace.
 
 To configure a **manual project check**, set `THRAS_PROJECT_CHECK` from your shell to a JSON array containing an absolute executable path followed by its fixed arguments. For example, adjust the Node path for your installation:
 

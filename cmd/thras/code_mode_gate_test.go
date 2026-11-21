@@ -43,6 +43,10 @@ func TestM2BUG04IndependentGate(t *testing.T) {
 	if err := json.Unmarshal(meta, &attempt); err != nil || attempt.Workspace == "" || attempt.StartingRevision != "7fe4d463191f3d68f929ec4194f36838888a152a" {
 		t.Fatalf("not a fresh pinned BUG-04 fixture: %s (%v)", meta, err)
 	}
+	// Exercise the legacy check-approval behavior with the pinned files in a plain directory.
+	if err := os.Rename(filepath.Join(attempt.Workspace, ".git"), filepath.Join(tmp, "baseline.git")); err != nil {
+		t.Fatal(err)
+	}
 	c := cliFixture{t: t, home: t.TempDir(), workspace: attempt.Workspace}
 	const source = `const original = tools.read({path:"pagination.cjs"});
 const tests = tools.read({path:"pagination.test.cjs"});

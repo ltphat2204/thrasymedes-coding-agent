@@ -47,6 +47,10 @@ func TestBUG04ReadApproveEditApproveCheckAndResume(t *testing.T) {
 	if attempt.Workspace == "" || attempt.StartingRevision != "7fe4d463191f3d68f929ec4194f36838888a152a" {
 		t.Fatalf("expected pinned BUG-04 v1 starting state, got %+v", attempt)
 	}
+	// This legacy check-approval regression runs in a plain directory under M6.
+	if err := os.Rename(filepath.Join(attempt.Workspace, ".git"), filepath.Join(tmp, "baseline.git")); err != nil {
+		t.Fatal(err)
+	}
 	c := cliFixture{t: t, workspace: attempt.Workspace, home: t.TempDir()}
 	before, err := os.ReadFile(filepath.Join(caseDir, "baseline", "pagination.cjs"))
 	if err != nil {

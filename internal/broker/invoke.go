@@ -26,6 +26,9 @@ type action struct {
 func (b *Workspace) Invoke(ctx context.Context, call agent.Call, modelResponseEventID string, approve agent.Approve, emit agent.Emit) (message agent.Message, blocked bool, err error) {
 	emit, done := b.observeTool(call, false, emit)
 	defer func() { done(ctx, message, err) }()
+	if b.gitToolDenied(call.Name) {
+		return execute(ctx, call, modelResponseEventID, approve, emit, action{}, agent.ToolResult{Error: gitBoundaryRefusal})
+	}
 	if call.Name == codeTool {
 		return b.invokeCode(ctx, call, modelResponseEventID, approve, emit)
 	}

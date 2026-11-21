@@ -164,6 +164,12 @@ func TestM4TS01IndependentGate(t *testing.T) {
 		fixture.FixtureVersion != "1" || fixture.StartingRevision != "3ce51fcb1b6d7e52c44703ea330e39a706338e54" {
 		t.Fatalf("not the pinned TS-01 fixture: %s (%v)", meta, err)
 	}
+	// M6 permits the real language server only outside a Git-backed task.
+	metadata := filepath.Join(fixture.Workspace, ".git")
+	baseline := filepath.Join(tmp, "baseline.git")
+	if err := os.Rename(metadata, baseline); err != nil {
+		t.Fatal(err)
+	}
 	c := cliFixture{t: t, workspace: fixture.Workspace, home: t.TempDir()}
 	paths := []string{ts01Core, ts01Facade, ts01App}
 	ids := []string{"core", "facade", "app"}
@@ -324,6 +330,10 @@ func TestM4TS01IndependentGate(t *testing.T) {
 			chain[3]["data"].(obj)["call_id"] != "edit-"+id {
 			t.Fatalf("expected a recorded approval and completion for edit-%s: %v", id, chain)
 		}
+	}
+	// Restore the pinned metadata for the independent verifier's scope checks.
+	if err := os.Rename(baseline, metadata); err != nil {
+		t.Fatal(err)
 	}
 	verified := evaluate("verify.mjs", c.workspace)
 	if !strings.Contains(string(verified), "TS-01 verifier: PASS") {

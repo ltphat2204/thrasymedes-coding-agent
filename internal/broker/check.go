@@ -168,6 +168,9 @@ func (b *Workspace) prepareCheck(args string) (action, agent.ToolResult) {
 }
 
 func (b *Workspace) runCheck(turn context.Context, start func() (string, error), argv, env []string, verify func() error) (agent.ToolResult, error) {
+	if b.gitToolDenied(checkTool) {
+		return agent.ToolResult{Error: gitBoundaryRefusal}, nil
+	}
 	const stale = "project check not started: the reviewed workspace moved or changed identity"
 	if turn.Err() != nil {
 		return agent.ToolResult{Error: "turn stopped before project check started"}, nil

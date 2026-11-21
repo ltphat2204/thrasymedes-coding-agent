@@ -31,6 +31,7 @@ type Workspace struct {
 	codeExecutable string
 	lsp            *codeintel.Client
 	managed        *session.Header
+	gitBacked      bool
 	hooks          agent.Hooks
 	docs           *docsFetcher
 	mcp            *MCP
@@ -75,7 +76,7 @@ func openWorkspace(workspace, checkConfig string, saved *session.Header, secrets
 		root.Close()
 		return nil, errors.New("select a plain workspace or conventional Git checkout, not Git metadata or a linked checkout")
 	}
-	return &Workspace{workspace: root, secrets: secrets, check: check, managed: managed}, nil
+	return &Workspace{workspace: root, secrets: secrets, check: check, managed: managed, gitBacked: managed != nil || gitMetadataPresent(root)}, nil
 }
 
 func (b *Workspace) Close() error {
@@ -113,7 +114,7 @@ func (b *Workspace) Tools() []agent.Tool {
 	if b.mcp != nil {
 		tools = append(tools, b.mcp.Tools()...)
 	}
-	return tools
+	return slices.DeleteFunc(tools, func(tool agent.Tool) bool { return b.gitToolDenied(tool.Name) })
 }
 
 func (b *Workspace) read(args string) agent.ToolResult {

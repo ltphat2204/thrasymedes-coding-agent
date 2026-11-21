@@ -6,9 +6,40 @@ import (
 	"errors"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"time"
 )
+
+const gitBoundaryRefusal = "tool unavailable: the broker cannot enforce the Git approval boundary for this tool; verify independently outside the managed task"
+
+func gitMetadataPresent(root *os.Root) bool {
+	if _, err := root.Lstat(".git"); !errors.Is(err, os.ErrNotExist) {
+		return true
+	}
+	for dir := filepath.Dir(root.Name()); ; dir = filepath.Dir(dir) {
+		if _, err := os.Lstat(filepath.Join(dir, ".git")); !errors.Is(err, os.ErrNotExist) {
+			return true
+		}
+		if dir == filepath.Dir(dir) {
+			return false
+		}
+	}
+}
+
+func (b *Workspace) GitBacked() bool { return b.gitBacked || gitMetadataPresent(b.workspace) }
+
+func (b *Workspace) gitToolDenied(name string) bool {
+	if name == checkTool || name == mcpCall {
+		return b.GitBacked()
+	}
+	for _, op := range lspOperations {
+		if name == op.name {
+			return b.GitBacked()
+		}
+	}
+	return false
+}
 
 // Git inspection must not refresh the index or run hooks/fsmonitor. The Git
 // executable and environment are independent of the workspace and provider.

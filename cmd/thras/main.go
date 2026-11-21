@@ -295,10 +295,14 @@ func run(ctx context.Context, command string, args []string, stdout, stderr io.W
 	if s.WorkspaceMode() == session.WorkspaceWorktree {
 		fmt.Fprintf(stderr, "Managed worktree: %s\n", terminalText(s.WorkspacePath()))
 	}
+	if s.GitBacked() {
+		fmt.Fprintln(stderr, "Git approval boundary: model-requested project checks, language servers, and MCP calls are unavailable; verify independently outside the managed task.")
+	}
 	if *enableLSP {
-		fmt.Fprintln(stderr, lspTrustNotice)
 		if err := s.EnableLSP(); err != nil {
 			fmt.Fprintf(stderr, "LSP unavailable: %s. Ordinary tools remain available.\n", err)
+		} else {
+			fmt.Fprintln(stderr, lspTrustNotice)
 		}
 	}
 	for _, name := range s.SkippedNPMChecks() {

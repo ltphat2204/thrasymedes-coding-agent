@@ -37,6 +37,14 @@ var lspOperations = []struct {
 
 var errLSPDisabled = errors.New("TypeScript LSP is not enabled for this invocation; use --enable-lsp")
 
+// EnableTaskLSP enables model-requested LSP, not the standalone developer command.
+func (b *Workspace) EnableTaskLSP() error {
+	if b.gitToolDenied(lspDefinition) {
+		return errors.New(gitBoundaryRefusal)
+	}
+	return b.EnableLSP()
+}
+
 // EnableLSP must be called only after explicit invocation-local developer
 // opt-in. It resolves the installed server without starting it.
 func (b *Workspace) EnableLSP() error {

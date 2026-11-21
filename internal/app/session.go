@@ -49,6 +49,8 @@ type Session struct {
 	preferences  session.TaskPreferences
 }
 
+func (s *Session) GitBacked() bool { return s.tools.GitBacked() }
+
 func Open(cfg Config) (*Session, error) {
 	if cfg.WorkspaceMode != "" && cfg.WorkspaceMode != session.WorkspaceDirect && cfg.WorkspaceMode != session.WorkspaceWorktree {
 		return nil, errors.New("--workspace must be direct or worktree")
