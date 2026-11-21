@@ -753,7 +753,7 @@ Git actions are separate authorities:
 | Review code changes | Required CLI workflow for commit proposal |
 | `commit` | **Explicit approval** bound to precise commit proposal |
 | `push` | **Separate explicit approval**; no implicit push after commit |
-| Create PR (`gh pr create` or configured provider integration) | **Separate explicit approval**; remote side effect |
+| Prepare PR (`thras pr prepare`) | Read-only GitHub query; developer verifies the observed head and creates the PR manually ([ADR-0014](../../adr/0014-hand-off-github-pull-request-creation.md)) |
 | Destructive reset, forced push, editing Git internals outside broker | Deny by default |
 
 **Commit proposal** holds `task_id`, `workspace_id`, `base_commit`, `branch`, `agent_patch_hash`, `proposed_tree_hash`, `commit_message`, `verification_receipt_id` and expiry. On approval, revalidate content/tree/index state. Changed content invalidates approval. A direct dirty tree requires staging *exactly approved changes* (e.g., controlled temporary index) rather than `git add .` or blindly committing whole paths; if attribution is ambiguous, stop and request manual resolution. A tool script or child agent cannot bypass this policy by invoking `git` indirectly through shell.
@@ -805,7 +805,7 @@ Target C is an **explicit final capability**, not a prerequisite for the minimal
 1. **Keep** the B `DelegationSpec`, child sessions, tool broker, permissions, context handoffs, event IDs and result contract.
 2. **Replace** single shared write workspace with `WorkspaceLease` per task worktree; different writers may hold leases to different worktrees concurrently.
 3. **Add** a bounded ticket dependency scheduler (`ready`, `blocked`, `running`, `verified`, `integration-pending`, `integrated`, `conflicted`, `failed`) with per-ticket provider budgets.
-4. **Add** patch/commit integration queue: review each pinned change, verify dependencies, detect merge conflicts, rerun affected tests and require user approval for Git commit/push/PR as [ADR-0005](../../adr/0005-gate-git-actions-on-reviewed-proposals.md) specifies.
+4. **Add** patch/commit integration queue: review each pinned change, verify dependencies, detect merge conflicts, rerun affected tests and require user approval for Git commit and push as [ADR-0005](../../adr/0005-gate-git-actions-on-reviewed-proposals.md) specifies. PR creation remains manual under [ADR-0014](../../adr/0014-hand-off-github-pull-request-creation.md).
 5. **Add** cancellation, deduplication and recovery semantics for task agents; no duplicate side effects on resume, and no merging from stale or unverified snapshots.
 6. **Benchmark** against sequential B on real Node.js/TypeScript repositories. Do not ship concurrent writers if conflict/review overhead outweighs observed speed gains.
 

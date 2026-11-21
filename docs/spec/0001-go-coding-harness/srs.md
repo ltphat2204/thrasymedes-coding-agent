@@ -32,7 +32,7 @@ Derived from [PRD-0001](prd.md) and the [RFC proposal](rfc.md). Consult the [SAD
 11. Work units should fit in a fresh context when feasible. Use **fresh sessions at ticket and review boundaries**, compaction within a unit, durable handoff pointers between units. Skills provide methods; Go workflow engine owns state and evidence.
 12. The target platform is **macOS** and primary repository ecosystem is **Node.js / TypeScript / JavaScript**; the harness and Code Mode worker remain Go-native (no Node.js needed to start Thrasymedes itself).
 13. **Workspace mode is Hybrid:** direct mode with non-destructive checkpoints for routine tasks, isolated worktree per risk/multi-ticket task and eventual per writing subagent. Git worktrees are not OS sandboxes.
-14. **Commit, push and PR creation require separate explicit approvals** bound to a precise proposal and content fingerprint. Neither shell nor nested Code Mode may bypass these gates.
+14. **Commit and push require separate explicit approvals** bound to a precise proposal and content fingerprint. Neither shell nor nested Code Mode may bypass these gates. The CLI may prepare PR details but does not create PRs ([ADR-0014](../../adr/0014-hand-off-github-pull-request-creation.md)).
 15. **Lightweight coding subagents are required for core complete:** fresh bounded child sessions, scoped capabilities, parallel read-only code inspection/review, and one active writer per workspace. No open-ended research agents.
 16. **Parallel writing agents are the architectural target, not part of the initial core:** each writer owns a separate isolated worktree and changes are integrated only through validated, reviewable proposals.
 17. Security is enforced by OS capabilities/policies and the broker, **never by Goja VM confinement alone**. If the M2 worker boundary cannot be verified, disable Code Mode without override, explain why, and retain existing direct-tool rules.
@@ -66,7 +66,7 @@ Derived from [PRD-0001](prd.md) and the [RFC proposal](rfc.md). Consult the [SAD
 | **Parallel writing agents (target C)** | No | **Post-core end-state** | One writing child per isolated worktree; DAG scheduling, conflicts, integration and approval |
 | Background coding jobs | Post-core | Managed supervisor expansion | Detached builds/tests or bounded coding tasks, resumable state; not a research task service |
 | TypeScript/JavaScript LSP | Near-core | More languages / persistent cache | Use typescript-language-server + project TypeScript; no custom language server |
-| Git + diff review | **Yes** | Rich TUI diff | Agent-only diff, safe checkpoints, human review, proposal-bound commit/push/PR gates |
+| Git + diff review | **Yes** | Rich TUI diff | Agent-only diff, safe checkpoints, human review, proposal-bound commit/push gates, read-only PR handoff |
 | Persistent project memory | Near-core | Better lexical ranking | Provenanced decisions, repo facts, retention/invalidation, explicit forget; not auto-approved preferences |
 | Documentation fetch | Near-core | Optional broader providers | Bounded allowlisted fetch for coding documentation, SSRF/network policy enforced |
 | Personalization (explicit/scoped) | **Near MVP (required)** | — | Layered preference sources, provenance, explain, no implicit learning |

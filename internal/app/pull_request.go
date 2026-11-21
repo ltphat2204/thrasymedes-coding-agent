@@ -74,7 +74,7 @@ func (refs PullRequestRefs) valid() bool {
 	return refs.RepositoryID != "" && githubCommit.MatchString(refs.HeadCommit) && githubCommit.MatchString(refs.BaseCommit)
 }
 
-func openPullRequestLog(workspace, id string) (*session.Log, error) {
+func inspectPullRequestSession(workspace, id string) ([]session.Gate, error) {
 	workspace, err := canonicalWorkspace(workspace)
 	if err != nil {
 		return nil, err
@@ -83,31 +83,26 @@ func openPullRequestLog(workspace, id string) (*session.Log, error) {
 	if err != nil {
 		return nil, err
 	}
-	log, err := session.Open(id, info)
+	header, gates, err := session.InspectGates(id, info)
 	if err != nil {
 		return nil, err
 	}
-	if err = checkWorkspace(log.Header, workspace, info); err == nil {
-		if _, statErr := os.Lstat(filepath.Join(workspace, ".git")); !log.Header.GitBacked || statErr != nil {
-			err = errors.New("GitHub PR approvals require a Git-backed workspace")
-		}
-	}
-	if err != nil {
-		log.Close()
+	if err := checkWorkspace(header, workspace, info); err != nil {
 		return nil, err
 	}
-	return log, nil
+	if _, err := os.Lstat(filepath.Join(workspace, ".git")); !header.GitBacked || err != nil {
+		return nil, errors.New("GitHub PR preparation requires a Git-backed workspace")
+	}
+	return gates, nil
 }
 
 func PreparePullRequest(ctx context.Context, workspace, sessionID string, pr PullRequest, gh PullRequestGitHub) (PinnedPullRequest, error) {
 	if sessionID == "" || !pr.valid() {
 		return PinnedPullRequest{}, errors.New("provide a session, github.com/owner/repo, distinct branch names, and a valid title and body")
 	}
-	log, err := openPullRequestLog(workspace, sessionID)
-	if err != nil {
+	if _, err := inspectPullRequestSession(workspace, sessionID); err != nil {
 		return PinnedPullRequest{}, err
 	}
-	defer log.Close()
 	refs, err := gh.Resolve(ctx, pr)
 	if err != nil || !refs.valid() {
 		return PinnedPullRequest{}, errors.New("could not confirm the GitHub repository and published branches")
@@ -121,14 +116,16 @@ func LegacyPullRequest(workspace, gateID, fingerprint string) (PinnedPullRequest
 	if !ok || id == "" {
 		return PinnedPullRequest{}, errors.New("provide a legacy PR gate ID")
 	}
-	log, err := openPullRequestLog(workspace, id)
+	gates, err := inspectPullRequestSession(workspace, id)
 	if err != nil {
 		return PinnedPullRequest{}, err
 	}
-	defer log.Close()
-	gate, err := log.Gate(gateID)
-	if err != nil {
-		return PinnedPullRequest{}, err
+	var gate session.Gate
+	for _, candidate := range gates {
+		if candidate.ID == gateID {
+			gate = candidate
+			break
+		}
 	}
 	if gate.Kind != PullRequestGate || gate.Fingerprint != fingerprint {
 		return PinnedPullRequest{}, errors.New("legacy proposal fingerprint does not match")

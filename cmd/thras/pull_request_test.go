@@ -44,16 +44,7 @@ func TestM6PRPreparationAndLegacyApprovalNeverWriteRemotely(t *testing.T) {
 	refs := app.PullRequestRefs{RepositoryID: "repo-id", BaseCommit: strings.Repeat("a", 40), HeadCommit: strings.Repeat("b", 40)}
 	request := app.PullRequest{Repository: "github.com/example/repo", Base: "main", Head: "topic", Title: "Exact title", Body: "First\nSecond"}
 	want := app.PinnedPullRequest{PullRequest: request, PullRequestRefs: refs}
-	gate, err := log.RequestGate(log.NextTaskID(), app.PullRequestGate, want, time.Now().Add(time.Hour))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := log.DecideGate(gate.ID, gate.Kind, gate.Fingerprint, true); err != nil {
-		t.Fatal(err)
-	}
-	if err := log.Close(); err != nil {
-		t.Fatal(err)
-	}
+	t.Cleanup(func() { _ = log.Close() })
 	fixture := &prFixture{refs: refs}
 	run := func(exit int, args ...string) {
 		t.Helper()
@@ -67,6 +58,19 @@ func TestM6PRPreparationAndLegacyApprovalNeverWriteRemotely(t *testing.T) {
 		}
 	}
 	run(0, "prepare", "--session", log.ID, "--repo", request.Repository, "--base", request.Base, "--head", request.Head, "--title", request.Title, "--body", request.Body)
+	if _, gates, err := session.InspectGates(log.ID, info); err != nil || len(gates) != 0 {
+		t.Fatalf("preparation changed the gate history: %+v (%v)", gates, err)
+	}
+	gate, err := log.RequestGate(log.NextTaskID(), app.PullRequestGate, want, time.Now().Add(time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := log.DecideGate(gate.ID, gate.Kind, gate.Fingerprint, true); err != nil {
+		t.Fatal(err)
+	}
+	if err := log.Close(); err != nil {
+		t.Fatal(err)
+	}
 	run(1, "create", gate.ID, gate.Fingerprint)
 	var ignored, refusal bytes.Buffer
 	if exit := gateCommand([]string{"approve", gate.ID, gate.Kind, gate.Fingerprint}, &ignored, &refusal); exit != 1 || !strings.Contains(refusal.String(), "PR creation is manual") {
