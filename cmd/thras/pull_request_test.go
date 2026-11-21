@@ -51,7 +51,7 @@ func TestM6SeparateGitHubPRApproval(t *testing.T) {
 		t.Fatal(err)
 	}
 	st := info.Sys().(*syscall.Stat_t)
-	log, err := session.Create(session.Header{Workspace: cwd, Device: uint64(st.Dev), Inode: uint64(st.Ino), Provider: "openai", Model: "fixture"}, info)
+	log, err := session.Create(session.Header{Workspace: cwd, Device: uint64(st.Dev), Inode: uint64(st.Ino), GitBacked: true, Provider: "openai", Model: "fixture"}, info)
 	if err != nil {
 		t.Fatal(err)
 	}

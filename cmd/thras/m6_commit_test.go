@@ -208,30 +208,29 @@ func TestM6CommitDoesNotReplayRecordedStart(t *testing.T) {
 	source, review := c.review()
 	gate, _ := c.propose(3, source, review)
 	base := c.git("rev-parse", "HEAD")
-	t.Setenv("XDG_STATE_HOME", filepath.Join(c.home, "state"))
-	info, err := os.Stat(c.workspace)
-	if err != nil {
+	binary := buildPreAppendCrashCLI(t, `if kind == "gate.finished" { stop() }`)
+	cmd := c.cmd("", "commit", "approve", "--session", source, "--fingerprint", gate.Fingerprint)
+	cmd.Path = binary
+	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
-	log, err := session.Open(source, info)
-	if err != nil {
+	waitM3CrashStop(t, cmd)
+	if err := cmd.Process.Kill(); err != nil {
 		t.Fatal(err)
 	}
-	if err := log.DecideGate(gate.ID, "commit", gate.Fingerprint, true); err != nil {
-		t.Fatal(err)
+	if err := cmd.Wait(); err == nil {
+		t.Fatal("expected the stopped commit invocation to be killed")
 	}
-	if _, err := log.StartGate(gate.ID, "commit", gate.Fingerprint); err != nil {
-		t.Fatal(err)
-	}
-	if err := log.Close(); err != nil {
-		t.Fatal(err)
+	committed := c.git("rev-parse", "HEAD")
+	if committed == base || c.git("rev-parse", "HEAD^") != base || c.git("show", "HEAD:work.txt") != "new" {
+		t.Fatal("fixture did not interrupt between commit publication and durable outcome")
 	}
 	unknown, _ := c.runGate(1, "status", source)
 	if unknown.Status != session.GateUnknown || unknown.ID != gate.ID {
 		t.Fatalf("lost unknown outcome: %#v", unknown)
 	}
 	unknown, errText := c.runGate(1, "approve", source, "--fingerprint", gate.Fingerprint)
-	if unknown.Status != session.GateUnknown || !strings.Contains(errText, "will not run") || c.git("rev-parse", "HEAD") != base {
+	if unknown.Status != session.GateUnknown || !strings.Contains(errText, "will not run") || c.git("rev-parse", "HEAD") != committed {
 		t.Fatalf("unexpected replay response: %#v %s", unknown, errText)
 	}
 }

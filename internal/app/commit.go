@@ -80,6 +80,9 @@ func CommitProposal(ctx context.Context, req CommitRequest) (session.Gate, error
 	if err := checkWorkspace(log.Header, workspace, info); err != nil {
 		return gate, err
 	}
+	if !log.Header.GitBacked {
+		return gate, errors.New("commit proposals require a session started in a Git checkout")
+	}
 	gates, err := log.Gates()
 	if err != nil {
 		return gate, err

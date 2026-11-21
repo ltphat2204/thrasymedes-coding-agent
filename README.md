@@ -194,6 +194,14 @@ When workflow routing selects alignment, the task stops before contacting the mo
 
 Run `thras review run --spec TICKET_FILE [--standards AGENTS.md] SESSION_ID` to review a completed work unit in a fresh, read-only session. The reviewer receives the attributable patch, spec, standards, and historical check receipts, not the implementation conversation. `thras review show REVIEW_SESSION_ID` displays the pinned inputs and separate advisory findings for spec compliance and code quality.
 
+### Separate Git publishing approvals
+
+- Local commit: `thras commit propose --session IMPLEMENTATION_ID --review REVIEW_ID --message MESSAGE`, then `thras commit approve --session IMPLEMENTATION_ID --fingerprint FINGERPRINT`. The proposal shows the candidate tree and distinguishes historical checks from a check of that exact tree.
+- Push: `thras push propose SESSION_ID BRANCH COMMIT_SESSION_ID...` pins the GitHub HTTPS origin and all outgoing commits. Use an explicit `THRAS_GITHUB_TOKEN` when authentication is required. `thras gate approve GATE_ID push FINGERPRINT` records consent; `thras push execute GATE_ID FINGERPRINT` executes only that update.
+- Pull request: `thras pr --help` shows the separate `github-pr` gate for already-published branches. GitHub does not expose an atomic expected-head condition for creation. The CLI revalidates before the write and checks the returned refs; if it cannot confirm the outcome, inspect GitHub and do not retry automatically.
+
+Neither publishing action follows from a local commit or from approval of the other action. See the [M6 acceptance runbook and evidence](evals/m6/README.md).
+
 ### Code Mode and project checks
 
 `run`, `chat`, and `resume` automatically offer Code Mode when a macOS cgo build verifies its Seatbelt worker. The agent can batch reads, propose individually approved edits, and summarize completed same-session check logs. It cannot run shell, Git commands, or project checks from the worker. Each run is limited to 25 nested calls, 60 seconds (including approvals), and an 8 KiB model-facing result. If verification fails, the CLI explains why, withdraws Code Mode for the rest of that invocation, and keeps direct tools available. A new invocation can verify again. The worker has a soft heap target, not a hard memory quota. A stalled host filesystem operation can delay the final receipt past the worker deadline.

@@ -12,6 +12,31 @@ import (
 	"thrasymedes/internal/session"
 )
 
+func TestM6ChangedSensitiveEditNeedsItsOwnDecision(t *testing.T) {
+	c := newCLI(t)
+	c.file("auth/settings.txt", "old\n")
+	var calls atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		readRequest(t, r)
+		n := calls.Add(1)
+		complete(w, []obj{editCall(fmt.Sprintf("changed-%d", n), "auth/settings.txt", fmt.Sprintf("version %d\n", n))}, nil)
+	}))
+	defer server.Close()
+	var first session.Gate
+	out := expectExit(t, c.cmd(server.URL, "run", "--output", "json", "--workflow", "direct", "--non-interactive", "Update auth settings"), 3)
+	if err := json.Unmarshal(out, &first); err != nil || first.Kind != "sensitive_edit" {
+		t.Fatalf("controlled routing did not stop at a safety decision: %s (%v)", out, err)
+	}
+	id, _, _ := strings.Cut(first.ID, ":")
+	expectExit(t, c.cmd("", "gate", "approve", first.ID, first.Kind, first.Fingerprint), 0)
+	out = expectExit(t, c.cmd(server.URL, "resume", "--output", "json", "--non-interactive", id), 3)
+	var states []session.Gate
+	if err := json.Unmarshal(out, &states); err != nil || len(states) != 1 || states[0].ID == first.ID || states[0].Kind != first.Kind || string(states[0].Action) == string(first.Action) {
+		t.Fatalf("different edit reused the first safety decision: %s (%v)", out, err)
+	}
+	c.content("auth/settings.txt", "old\n")
+}
+
 func TestM6SensitiveEditMustEscalateBeforeOrdinaryApproval(t *testing.T) {
 	for _, mode := range []string{"auto", "direct"} {
 		t.Run(mode, func(t *testing.T) {

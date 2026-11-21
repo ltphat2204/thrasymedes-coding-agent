@@ -16,8 +16,9 @@ const AlignmentGate = "alignment"
 const escalationGate = "sensitive_edit"
 
 type alignmentAction struct {
-	Prompt   string            `json:"prompt"`
-	Decision workflow.Decision `json:"workflow_decision"`
+	Prompt     string            `json:"prompt"`
+	Decision   workflow.Decision `json:"workflow_decision"`
+	RiskDigest string            `json:"sensitive_edit_fingerprint,omitempty"`
 }
 
 type AlignmentWait struct{ Gate session.Gate }
@@ -95,7 +96,7 @@ func (s *Session) ResumeAlignment(ctx context.Context, gate session.Gate, approv
 	if err != nil {
 		return session.Event{}, agent.Outcome{}, err
 	}
-	event, outcome, err := s.turn(ctx, action.Prompt, approve, present, &action.Decision)
+	event, outcome, err := s.turn(ctx, action.Prompt, approve, present, &action)
 	var waiting *AlignmentWait
 	if err != nil && !errors.As(err, &waiting) {
 		return event, outcome, err

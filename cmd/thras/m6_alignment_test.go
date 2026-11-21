@@ -14,7 +14,7 @@ import (
 )
 
 func TestM6AlignmentWaitsUntilAnExplicitMatchingDecision(t *testing.T) {
-	const prompt = "Implement the feature for storing display names"
+	const prompt = "Clarify how display names should be stored"
 	c := newCLI(t)
 	var requests atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -64,6 +64,24 @@ func TestM6AlignmentWaitsUntilAnExplicitMatchingDecision(t *testing.T) {
 	expectExit(t, c.cmd(server.URL, "resume", "--output", "jsonl", "--non-interactive", id), 0)
 	if n := requests.Load(); n != 1 {
 		t.Fatalf("expected one approved turn, got %d", n)
+	}
+}
+
+func TestM6SelectedTicketWorkflowDoesNotFallBackToDirect(t *testing.T) {
+	c := newCLI(t)
+	var calls atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { calls.Add(1) }))
+	defer server.Close()
+	var gate session.Gate
+	raw := expectExit(t, c.cmd(server.URL, "run", "--output", "json", "--non-interactive", "Implement a feature for display names"), 3)
+	if err := json.Unmarshal(raw, &gate); err != nil || gate.Kind != "alignment" {
+		t.Fatalf("expected alignment before planning: %s (%v)", raw, err)
+	}
+	id, _, _ := strings.Cut(gate.ID, ":")
+	expectExit(t, c.cmd("", "gate", "approve", gate.ID, gate.Kind, gate.Fingerprint), 0)
+	out, stderr := worktreeRun(t, c.cmd(server.URL, "resume", "--output", "jsonl", "--non-interactive", id), 1)
+	if !strings.Contains(string(out)+stderr, "thras workflow run MANIFEST") || calls.Load() != 0 {
+		t.Fatalf("ticket selection silently proceeded: %s\n%s", out, stderr)
 	}
 }
 

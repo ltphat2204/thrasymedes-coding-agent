@@ -24,7 +24,7 @@ func TestPushCLIStatusAndApprovalAreOffline(t *testing.T) {
 		t.Fatal(err)
 	}
 	id := info.Sys().(*syscall.Stat_t)
-	log, err := session.Create(session.Header{Workspace: workspace, Device: uint64(id.Dev), Inode: id.Ino, Provider: "fixture", Model: "fixture"}, info)
+	log, err := session.Create(session.Header{Workspace: workspace, Device: uint64(id.Dev), Inode: id.Ino, GitBacked: true, Provider: "fixture", Model: "fixture"}, info)
 	if err != nil {
 		t.Fatal(err)
 	}

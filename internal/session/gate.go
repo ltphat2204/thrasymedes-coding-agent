@@ -18,6 +18,7 @@ const (
 	GateUnknown  GateStatus = "UNKNOWN"
 	GateFinished GateStatus = "FINISHED"
 	GateExpired  GateStatus = "EXPIRED"
+	GateStale    GateStatus = "STALE"
 )
 
 type Gate struct {
@@ -70,7 +71,7 @@ func (l *Log) Gates() ([]Gate, error) {
 			}
 			indexes[g.ID] = len(gates)
 			gates = append(gates, g)
-		case "gate.decided", "gate.started", "gate.finished":
+		case "gate.decided", "gate.started", "gate.finished", "gate.stale":
 			i, ok := indexes[e.Parent]
 			if !ok || gates[i].TaskID != e.TaskID {
 				return nil, invalidLog
@@ -83,6 +84,11 @@ func (l *Log) Gates() ([]Gate, error) {
 					return nil, invalidLog
 				}
 				g.Status = status
+			case "gate.stale":
+				if g.Status != GatePending && g.Status != GateApproved {
+					return nil, invalidLog
+				}
+				g.Status, g.Outcome = GateStale, e.Data
 			case "gate.started":
 				if g.Status != GateApproved {
 					return nil, invalidLog
@@ -154,6 +160,19 @@ func (l *Log) DecideGate(id, kind, fingerprint string, approve bool) error {
 		status = GateApproved
 	}
 	_, err = l.Record(g.TaskID, "gate.decided", g.ID, status)
+	return err
+}
+
+// InvalidateGate records a known mismatch without claiming an action started.
+func (l *Log) InvalidateGate(id, kind, fingerprint, reason string) error {
+	g, err := l.Gate(id)
+	if err != nil {
+		return err
+	}
+	if g.Kind != kind || g.Fingerprint != fingerprint || (g.Status != GatePending && g.Status != GateApproved) || reason == "" {
+		return errors.New("cannot invalidate this approval gate")
+	}
+	_, err = l.Record(g.TaskID, "gate.stale", g.ID, reason)
 	return err
 }
 

@@ -92,7 +92,7 @@ func openPullRequestLog(workspace, id string) (*session.Log, error) {
 		return nil, err
 	}
 	if err = checkWorkspace(log.Header, workspace, info); err == nil {
-		if _, statErr := os.Lstat(filepath.Join(workspace, ".git")); statErr != nil {
+		if _, statErr := os.Lstat(filepath.Join(workspace, ".git")); !log.Header.GitBacked || statErr != nil {
 			err = errors.New("GitHub PR approvals require a Git-backed workspace")
 		}
 	}
@@ -154,17 +154,11 @@ func CreatePullRequest(ctx context.Context, workspace, gateID, fingerprint strin
 		return session.Gate{}, errors.New("could not revalidate the GitHub target; no PR was attempted")
 	}
 	if refs != pinned.PullRequestRefs {
-		// Permanently invalidate a drifted proposal, even if the refs move back.
-		finish, err := log.StartGate(gateID, PullRequestGate, fingerprint)
-		if err != nil {
+		const reason = "GitHub target drifted; no PR was attempted; create a new proposal"
+		if err := log.InvalidateGate(gateID, PullRequestGate, fingerprint, reason); err != nil {
 			return session.Gate{}, err
 		}
-		if err := finish(struct {
-			Status string `json:"status"`
-		}{"stale"}); err != nil {
-			return session.Gate{}, err
-		}
-		return session.Gate{}, errors.New("GitHub target drifted; no PR was attempted; create a new proposal")
+		return session.Gate{}, errors.New(reason)
 	}
 	if err := ctx.Err(); err != nil {
 		return session.Gate{}, err

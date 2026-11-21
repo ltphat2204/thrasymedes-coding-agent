@@ -43,10 +43,12 @@ type Event struct {
 }
 
 type Header struct {
+	TicketWorkflowOwner   string           `json:"ticket_workflow_owner,omitempty"`
 	TicketWorkflow        bool             `json:"ticket_workflow,omitempty"`
 	PinnedReview          bool             `json:"pinned_review,omitempty"`
 	Workspace             string           `json:"workspace"`
 	WorkspaceMode         string           `json:"workspace_mode,omitempty"`
+	GitBacked             bool             `json:"git_backed,omitempty"`
 	ManagedWorktree       *ManagedWorktree `json:"managed_worktree,omitempty"`
 	Device                uint64           `json:"device"`
 	Inode                 uint64           `json:"inode"`

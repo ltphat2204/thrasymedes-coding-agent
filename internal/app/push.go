@@ -86,6 +86,9 @@ func pushProposal(ctx context.Context, req PushRequest, lookup CommitReceiptLook
 	if err := checkWorkspace(log.Header, workspace, info); err != nil {
 		return session.Gate{}, err
 	}
+	if !log.Header.GitBacked {
+		return session.Gate{}, errors.New("push proposals require a session started in a Git checkout")
+	}
 
 	var stored session.Gate
 	var approved pushAction
@@ -141,19 +144,29 @@ func pushProposal(ctx context.Context, req PushRequest, lookup CommitReceiptLook
 		admin = managed.GitDir // checkWorkspace verified its registration above.
 		common = filepath.Dir(filepath.Dir(admin))
 	}
+	stale := func(reason string) (session.Gate, error) {
+		if err := log.InvalidateGate(stored.ID, PushGate, stored.Fingerprint, reason); err != nil {
+			return stored, err
+		}
+		updated, err := log.Gate(stored.ID)
+		if err != nil {
+			return stored, err
+		}
+		return updated, errors.New(reason)
+	}
 	live, err := git.snapshot(ctx, admin, common, branch)
 	if err != nil {
 		return stored, err
 	}
 	if req.Operation == "execute" && (live.Target != approved.Target || live.Branch != approved.Branch || live.SourceBranch != approved.SourceBranch || live.Head != approved.Head) {
-		return stored, errors.New("push destination or source changed; create a new proposal")
+		return stale("push destination or source changed; create a new proposal")
 	}
 	live.Base, err = remote.observe(ctx, git, live.Target, live.Branch)
 	if err != nil {
 		return stored, err
 	}
 	if req.Operation == "execute" && live.Base != approved.Base {
-		return stored, errors.New("remote branch changed; create a new proposal")
+		return stale("remote branch changed; create a new proposal")
 	}
 	live.Outgoing, err = git.outgoing(ctx, live.Head, live.Base, receipts)
 	if err != nil {
@@ -163,7 +176,7 @@ func pushProposal(ctx context.Context, req PushRequest, lookup CommitReceiptLook
 		return log.RequestGate(log.NextTaskID(), PushGate, live, time.Now().Add(30*time.Minute))
 	}
 	if !reflect.DeepEqual(live, approved) {
-		return stored, errors.New("push action changed; create a new proposal")
+		return stale("push action changed; create a new proposal")
 	}
 	if err := ctx.Err(); err != nil {
 		return stored, err

@@ -28,6 +28,7 @@ type Config struct {
 	WorkflowMode                              string
 	ExplicitModel, Resume                     bool
 	SessionID                                 string
+	TicketWorkflowOwner                       string
 	HandoffID                                 string
 	Transport                                 http.RoundTripper
 	DocsHosts                                 []string
@@ -91,6 +92,9 @@ func Open(cfg Config) (*Session, error) {
 		saved := &s.log.Header
 		if saved.TicketWorkflow {
 			return nil, errors.New("resume ticket workflows with thras workflow resume RUN_ID")
+		}
+		if saved.TicketWorkflowOwner != cfg.TicketWorkflowOwner {
+			return nil, errors.New("resume this ticket through its owning workflow")
 		}
 		if saved.PinnedReview {
 			return nil, errors.New("pinned reviews cannot be resumed; start a fresh review")
@@ -202,7 +206,7 @@ func (s *Session) openRoute(cfg Config, workspace string, selected *session.Head
 	if err := tools.SetNPMChecks(npmChecks); err != nil {
 		return err
 	}
-	header := session.Header{Workspace: workspace, Device: device, Inode: inode, PinnedReview: cfg.reviewSource != nil,
+	header := session.Header{Workspace: workspace, Device: device, Inode: inode, PinnedReview: cfg.reviewSource != nil, GitBacked: tools.GitBacked(), TicketWorkflowOwner: cfg.TicketWorkflowOwner,
 		WorkspaceMode: mode, ManagedWorktree: registration, NPMChecks: npmChecks,
 		Provider: route.provider, Endpoint: route.endpoint, Account: route.account, Model: cfg.Model,
 		CheckDigest: tools.CheckDigest(), CredentialFingerprint: route.credentialFingerprint}
@@ -345,7 +349,7 @@ func (s *Session) Turn(ctx context.Context, prompt string, approve agent.Approve
 }
 
 func (s *Session) turn(ctx context.Context, prompt string, approve agent.Approve,
-	present func(session.Event, any) error, aligned *workflow.Decision) (session.Event, agent.Outcome, error) {
+	present func(session.Event, any) error, aligned *alignmentAction) (session.Event, agent.Outcome, error) {
 	history, priorCalls, err := s.log.ContextHistory()
 	if err != nil {
 		return session.Event{}, agent.Outcome{}, err
@@ -364,7 +368,7 @@ func (s *Session) turn(ctx context.Context, prompt string, approve agent.Approve
 	header := s.log.Header
 	decision := workflow.Select(prompt, s.workflowTask, s.workflowPath, s.workflowMode, s.workflowPreferences)
 	if aligned != nil {
-		decision = *aligned
+		decision = aligned.Decision
 	}
 	_, err = emit("task.started", "", struct {
 		Workspace string `json:"workspace"`
@@ -378,7 +382,7 @@ func (s *Session) turn(ctx context.Context, prompt string, approve agent.Approve
 			if phase.Phase != workflow.Align {
 				continue
 			}
-			gate, err := s.log.RequestGate(taskID, AlignmentGate, alignmentAction{s.redact(prompt), decision}, time.Now().Add(24*time.Hour))
+			gate, err := s.log.RequestGate(taskID, AlignmentGate, alignmentAction{Prompt: s.redact(prompt), Decision: decision}, time.Now().Add(24*time.Hour))
 			if err != nil {
 				return session.Event{}, agent.Outcome{}, err
 			}
@@ -389,18 +393,37 @@ func (s *Session) turn(ctx context.Context, prompt string, approve agent.Approve
 			return session.Event{TaskID: taskID}, out, &AlignmentWait{Gate: gate}
 		}
 	}
+	if err == nil && !header.PinnedReview {
+		for _, phase := range decision.Phases {
+			if phase.Phase == workflow.Tickets {
+				out := agent.Outcome{Status: "manifest_required", Error: "the selected ticket workflow requires a manifest; use thras workflow run MANIFEST, or explicitly choose --workflow direct for one work unit"}
+				finished, err := s.log.Record(taskID, "task.finished", taskID, out)
+				return finished, out, err
+			}
+		}
+	}
 	var outcome agent.Outcome
 	var paused session.Gate
 	var pauseErr error
-	if err == nil && !header.PinnedReview && decision.Posture != "controlled" {
-		s.tools.SetEditBoundary(func(path string) bool {
+	if err == nil && !header.PinnedReview {
+		var authorized string
+		if aligned != nil {
+			authorized = aligned.RiskDigest
+		}
+		s.tools.SetEditBoundary(func(path, digest string) bool {
 			reason := workflow.SensitiveEditReason(path)
 			if reason == "" {
 				return false
 			}
+			if authorized == digest {
+				authorized = ""
+				return false
+			}
 			decision.Posture = "controlled"
-			decision.Reasons = append(decision.Reasons, reason+"; controlled posture requires a human decision before continuing")
-			paused, pauseErr = s.log.RequestGate(taskID, escalationGate, alignmentAction{s.redact(prompt), decision}, time.Now().Add(24*time.Hour))
+			decision.Reasons = append(decision.Reasons, reason+"; the exact edit requires a human safety decision")
+			paused, pauseErr = s.log.RequestGate(taskID, escalationGate, alignmentAction{
+				Prompt: s.redact(prompt), Decision: decision, RiskDigest: digest,
+			}, time.Now().Add(24*time.Hour))
 			return true
 		})
 		defer s.tools.SetEditBoundary(nil)

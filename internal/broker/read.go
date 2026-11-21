@@ -32,7 +32,7 @@ type Workspace struct {
 	lsp            *codeintel.Client
 	managed        *session.Header
 	gitBacked      bool
-	editBoundary   func(path string) bool
+	editBoundary   func(path, digest string) bool
 	pinnedReview   bool
 	hooks          agent.Hooks
 	docs           *docsFetcher
@@ -78,7 +78,7 @@ func openWorkspace(workspace, checkConfig string, saved *session.Header, secrets
 		root.Close()
 		return nil, errors.New("select a plain workspace or conventional Git checkout, not Git metadata or a linked checkout")
 	}
-	return &Workspace{workspace: root, secrets: secrets, check: check, managed: managed, gitBacked: managed != nil || gitMetadataPresent(root)}, nil
+	return &Workspace{workspace: root, secrets: secrets, check: check, managed: managed, gitBacked: managed != nil || (saved != nil && saved.GitBacked) || gitMetadataPresent(root)}, nil
 }
 
 func (b *Workspace) Close() error {
@@ -89,7 +89,9 @@ func (b *Workspace) Close() error {
 }
 
 // SetEditBoundary installs the current task's pre-approval safety check.
-func (b *Workspace) SetEditBoundary(boundary func(path string) bool) { b.editBoundary = boundary }
+func (b *Workspace) SetEditBoundary(boundary func(path, digest string) bool) {
+	b.editBoundary = boundary
+}
 
 func (b *Workspace) Identity() (os.FileInfo, error) { return b.workspace.Stat(".") }
 

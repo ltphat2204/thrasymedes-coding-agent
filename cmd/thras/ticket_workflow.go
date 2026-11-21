@@ -234,7 +234,7 @@ func ticketWorkflowCommand(ctx context.Context, args []string, stdout, stderr io
 				return fail(fmt.Errorf("cannot pin workflow artifact %q: %s", path, result.Error))
 			}
 		}
-		log, err = session.Create(session.Header{Workspace: workspace, Device: identity.Device, Inode: identity.Inode, TicketWorkflow: true}, info)
+		log, err = session.Create(session.Header{Workspace: workspace, Device: identity.Device, Inode: identity.Inode, TicketWorkflow: true, GitBacked: state.GitBacked}, info)
 	} else {
 		log, err = session.Open(flags.Arg(0), info)
 	}
@@ -362,7 +362,7 @@ func ticketWorkflowCommand(ctx context.Context, args []string, stdout, stderr io
 	if !*nonInteractive {
 		approve = terminalApproval(os.Stdin, stderr)
 	}
-	cfg := app.Config{Workspace: workspace, WorkflowMode: "direct", Provider: state.Provider, Endpoint: state.Endpoint, Model: state.Model, ExplicitModel: state.ExplicitModel, OpenAIKey: key, Transport: transport, ProjectCheck: os.Getenv("THRAS_PROJECT_CHECK")}
+	cfg := app.Config{Workspace: workspace, WorkflowMode: "direct", TicketWorkflowOwner: log.ID, Provider: state.Provider, Endpoint: state.Endpoint, Model: state.Model, ExplicitModel: state.ExplicitModel, OpenAIKey: key, Transport: transport, ProjectCheck: os.Getenv("THRAS_PROJECT_CHECK")}
 	if aligning != nil {
 		cfg.Resume, cfg.SessionID, cfg.Endpoint = true, aligning.Implementation, ""
 	} else if correction != nil {
@@ -510,6 +510,6 @@ func acceptWorkflowTicket(ctx context.Context, log *session.Log, gate session.Ga
 	if err != nil {
 		return result, err
 	}
-	result = ticketAccepted{action.Ticket, action.Implementation, action.Review, handoff, len(changes) > 0}
+	result = ticketAccepted{action.Ticket, action.Implementation, action.Review, handoff, live.Patch != ""}
 	return result, finish(result)
 }

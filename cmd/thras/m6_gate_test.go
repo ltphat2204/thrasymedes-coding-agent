@@ -136,6 +136,18 @@ func TestM6TwoTicketIndependentGate(t *testing.T) {
 		t.Fatalf("workflow ID missing: %s", firstOut)
 	}
 	firstQA := readWait(firstOut, "qa")
+	var child struct {
+		Implementation string `json:"implementation_session"`
+	}
+	if err := json.Unmarshal(firstQA.Action, &child); err != nil || child.Implementation == "" {
+		t.Fatalf("QA did not bind its implementation session: %s", firstQA.Action)
+	}
+	bypass := c.cmd(provider.URL, "resume", "--non-interactive", child.Implementation)
+	bypass.Stdin = strings.NewReader("Start another edit before QA\n")
+	_, stderr := worktreeRun(t, bypass, 1)
+	if !strings.Contains(stderr, "owning workflow") || requests.Load() != 4 {
+		t.Fatalf("standalone resume ignored the workflow boundary: %s", stderr)
+	}
 	resume := func(want int) string {
 		return string(expectExit(t, c.cmd(provider.URL, "workflow", "resume", "--non-interactive", flow[1]), want))
 	}

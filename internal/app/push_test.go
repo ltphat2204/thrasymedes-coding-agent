@@ -129,7 +129,7 @@ func (s *pushScenario) journal(commit string) string {
 	if err != nil {
 		s.t.Fatal(err)
 	}
-	log, err := session.Create(session.Header{Workspace: s.workspace, Device: device, Inode: inode, Provider: "fixture", Model: "fixture"}, st)
+	log, err := session.Create(session.Header{Workspace: s.workspace, Device: device, Inode: inode, GitBacked: true, Provider: "fixture", Model: "fixture"}, st)
 	if err != nil {
 		s.t.Fatal(err)
 	}
@@ -318,7 +318,7 @@ func TestPushRefusesDriftAndNonFastForward(t *testing.T) {
 				s.remote.beforePublish = func() { fixtureGit(t, s.bare, "update-ref", "-d", "refs/heads/work") }
 			}
 			observed, err := s.execute(g)
-			want := session.GateApproved
+			want := session.GateStale
 			if change == "remote ref race" {
 				want = session.GateUnknown
 			}

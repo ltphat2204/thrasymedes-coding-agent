@@ -3,6 +3,7 @@ package broker
 import (
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io"
@@ -74,8 +75,11 @@ func (b *Workspace) prepareEdit(args string) (action, agent.ToolResult) {
 	if len(review) > reviewLimit {
 		return fail("edit review exceeds the display limit; no change applied")
 	}
-	if b.editBoundary != nil && b.editBoundary(path) {
-		return action{paused: true}, agent.ToolResult{Error: "edit paused by the workflow safety boundary; no file was changed"}
+	if b.editBoundary != nil {
+		digest := fmt.Sprintf("%x", sha256.Sum256([]byte(review)))
+		if b.editBoundary(path, digest) {
+			return action{paused: true}, agent.ToolResult{Error: "edit paused by the workflow safety boundary; no file was changed"}
+		}
 	}
 	return action{title: "Edit file", review: review, lock: b.lockMutations, run: func(ctx context.Context, start func() (string, error)) (agent.ToolResult, error) {
 		return b.applyEdit(ctx, proposal, start)
