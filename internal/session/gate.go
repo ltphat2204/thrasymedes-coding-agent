@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"os"
 	"time"
 )
 
@@ -103,6 +104,17 @@ func (l *Log) Gates() ([]Gate, error) {
 		}
 	}
 	return gates, nil
+}
+
+// InspectGates reads the durable prefix even if a final append was interrupted.
+func InspectGates(id string, workspace os.FileInfo) (Header, []Gate, error) {
+	log, err := openInspection(id, workspace)
+	if err != nil {
+		return Header{}, nil, err
+	}
+	defer log.Close()
+	gates, err := log.Gates()
+	return log.Header, gates, err
 }
 
 func (l *Log) Gate(id string) (Gate, error) {

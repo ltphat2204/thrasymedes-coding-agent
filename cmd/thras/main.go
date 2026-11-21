@@ -161,6 +161,8 @@ func entrypointWithBrowser(args []string, stdout, stderr io.Writer, transport ht
 		return explainContext(args[1:], stdout, stderr)
 	case "project", "git", "diff", "checkpoint", "undo", "lsp":
 		return workspaceCommand(ctx, args[0], args[1:], stdout, stderr)
+	case "commit":
+		return commitCommand(ctx, args[1:], stdout, stderr)
 	case "review":
 		return reviewCommand(ctx, args[1:], stdout, stderr, transport)
 	case "run", "chat", "resume":
@@ -191,6 +193,9 @@ const usage = `Usage: thras run [OPTIONS] 'question'
        thras diff --session ID
        thras review run --spec FILE [--standards FILE ...] [--model MODEL] SESSION_ID
        thras review show REVIEW_SESSION_ID
+       thras commit propose [--workspace PATH] --session ID --review REVIEW_ID --message MESSAGE
+       thras commit status [--workspace PATH] --session ID
+       thras commit approve|reject [--workspace PATH] --session ID --fingerprint FINGERPRINT
        thras checkpoint list --session ID
        thras undo --checkpoint ID
        thras lsp --enable-lsp [--session ID] OPERATION [ARGUMENTS]
