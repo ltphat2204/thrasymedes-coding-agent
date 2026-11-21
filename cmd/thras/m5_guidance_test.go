@@ -15,7 +15,7 @@ func TestM5GuidanceCLI(t *testing.T) {
 	c.file("AGENTS.md", "ancestor-hidden")
 	c.workspace = filepath.Join(c.workspace, "repo")
 	c.file(".git/HEAD", "ref: refs/heads/main\n")
-	c.file("AGENTS.md", "Style: project-loser\nproject-visible")
+	c.file("AGENTS.md", "Style: project-loser\n- Always print a footer.\nWrap up with a closing note.\nproject-visible")
 	c.file("sub/AGENTS.md", "nested-hidden")
 	c.file(".agents/skills/example/SKILL.md", "---\nname: example\ndescription: Metadata only\n---\nselected-body\n")
 	c.file(".agents/skills/example/readme.md", "reference-body")
@@ -32,7 +32,7 @@ func TestM5GuidanceCLI(t *testing.T) {
 	if err := os.MkdirAll(config, 0700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(config, "AGENTS.md"), []byte("Style: global-winner"), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(config, "AGENTS.md"), []byte("Style: global-winner\nNever print a footer!"), 0600); err != nil {
 		t.Fatal(err)
 	}
 	run := func(server string, success bool, args ...string) string {
@@ -54,7 +54,7 @@ func TestM5GuidanceCLI(t *testing.T) {
 		}
 	}
 	report := run("", true, "resources", "explain")
-	assert(report, true, "thras.instructions/v1", "global-winner", "project-loser", "conflict", "Metadata only", "Still discoverable")
+	assert(report, true, "thras.instructions/v1", "global-winner", "project-loser", "conflict_detection", "free-form prose is unchecked", "action: print a footer", "Wrap up with a closing note.", "Metadata only", "Still discoverable")
 	assert(report, false, "nested-hidden", "ancestor-hidden", "selected-body", "escape-secret")
 	assert(run("", false, "resources", "skill", "oversized"), true, "exceeds")
 	assert(run("", true, "resources", "skill", "example"), true, "selected-body")
@@ -67,8 +67,8 @@ func TestM5GuidanceCLI(t *testing.T) {
 	}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body := readRequest(t, r)
-		assert(body, true, "global-winner", "project-visible")
-		assert(body, false, "project-loser", "nested-hidden", "ancestor-hidden", "script.sh", "reference-body")
+		assert(body, true, "global-winner", "project-visible", "Never print a footer!", "Wrap up with a closing note.")
+		assert(body, false, "project-loser", "Always print a footer.", "nested-hidden", "ancestor-hidden", "script.sh", "reference-body")
 		assert(body, strings.Contains(body, "explicit-skill-task"), "selected-body")
 		answer(w, "done", nil)
 	}))

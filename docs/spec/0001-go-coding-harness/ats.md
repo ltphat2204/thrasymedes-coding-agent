@@ -74,12 +74,17 @@ M4 delivers PR-05 through [SR-05](srs.md#sr-05), with milestone evidence under [
 
 ### M5 — Skills, MCP, hooks, memory and bounded coding documentation
 
-- `AGENTS.md`/standard skills, MCP Go SDK, typed hooks, scoped docs fetch, provenanced project memory, hard-policy-compatible preference compiler.
-- **Exit:** installed skill and MCP tool behave under one broker; memory is inspectable/revocable and cannot masquerade as safety policy; all network fetches follow explicit limits.
+[SR-06](srs.md#sr-06) · [Resource behavior](fsd.md#skillsinstructions) · [M5 milestone](../../milestones/0006-skills-mcp-hooks-and-memory.md)
+
+- **M5-AC1:** CLI loads optional user-owned global and workspace-root `AGENTS.md` even from a workspace subdirectory, explains deterministic keyed and literal-negation conflicts with global guidance winning, reports free-form prose as unchecked without a model request, and does not load nested files or infer global guidance from ancestors. Only workspace `.agents/skills/` is searched; selection is lazy, escapes are refused, and reading a skill starts no process.
+- **M5-AC2:** With controlled stdio and HTTP servers, approve a displayed inventory once; covered calls after restart do not reprompt. Changed server command or URL requires reapproval. New/changed tools are refused before invocation while unchanged tools still work. Hooks observe outcomes without granting or replaying actions.
+- **M5-AC3:** Docs fetch is disabled by default. Controlled endpoints demonstrate the HTTPS allowlist, private/local rejection, no redirects or credentials, 10-second and 1 MiB limits, and bounded model output. Ordinary version/query selectors work; recognized credentials in raw or decoded URL text are refused before the request.
+- **M5-AC4:** Across fresh sessions, explicit memory edits persist; stale, forgotten, and other-workspace records are not retrieved. Conflicting applicable preferences are omitted with explanations; neither preferences nor memories override policy. The original workspace can explain a session’s recorded preference decisions after the live files change, without making a model request.
+- **Exit:** Run a scripted CLI coding fixture with an installed skill and approved MCP tool, independently verify the result, and record [metrics and failure review](../../../evals/m5/README.md).
 
 ### M6 — Personalization, adaptive engineering workflow and Git approvals
 
-- Scoped preferences; inspectable `focused|standard|controlled` posture plus optional code engineering phases (grill/spec/tickets/implement/review/QA); fresh ticket/reviewer contexts; two review axes; durable human gates; review/commit proposals, separate push/PR approvals.
+- Consume the M5 preference snapshot for workflow choices; inspectable `focused|standard|controlled` posture plus optional code engineering phases (grill/spec/tickets/implement/review/QA); fresh ticket/reviewer contexts; two review axes; durable human gates; review/commit proposals, separate push/PR approvals.
 - **Exit:** trivial task remains direct; multi-ticket feature has clear handoffs; commit cannot include unapproved user changes or proceed after diff drift; noninteractive human gate is resumable.
 
 ### M7 — Lightweight coding delegation B

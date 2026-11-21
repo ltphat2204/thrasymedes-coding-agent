@@ -24,16 +24,19 @@ type InstructionConflict struct {
 	Omitted InstructionSource `json:"omitted"`
 }
 
+const instructionConflictDetection = "Local deterministic checks compare keyed declarations and literal negations only; free-form prose is unchecked. No model is consulted."
+
 type Instructions struct {
-	Precedence    string                `json:"precedence"`
-	Order         string                `json:"order"`
-	Sources       []InstructionSource   `json:"sources"`
-	Conflicts     []InstructionConflict `json:"conflicts"`
-	workspaceText string
+	ConflictDetection string                `json:"conflict_detection"`
+	Precedence        string                `json:"precedence"`
+	Order             string                `json:"order"`
+	Sources           []InstructionSource   `json:"sources"`
+	Conflicts         []InstructionConflict `json:"conflicts"`
+	workspaceText     string
 }
 
 func LoadInstructions(workspace string) (Instructions, error) {
-	result := Instructions{Precedence: "thras.instructions/v1", Order: instructionOrder, Sources: []InstructionSource{}, Conflicts: []InstructionConflict{}}
+	result := Instructions{Precedence: "thras.instructions/v1", Order: instructionOrder, ConflictDetection: instructionConflictDetection, Sources: []InstructionSource{}, Conflicts: []InstructionConflict{}}
 	user, err := configRoot(workspace, false)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return result, err

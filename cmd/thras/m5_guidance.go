@@ -6,12 +6,14 @@ import (
 	"fmt"
 	"io"
 
+	"thrasymedes/internal/app"
 	"thrasymedes/internal/guidance"
 )
 
 const m5GuidanceUsage = `Usage: thras resources explain
        thras resources skill NAME [REFERENCE]
        thras prefs explain [--language LANGUAGE] [--task KIND] [--path PATH] [--task-file FILE]
+       thras prefs explain --session ID
        thras prefs edit user|project FILE`
 
 func m5GuidanceCommand(command string, args []string, stdout, stderr io.Writer) int {
@@ -25,7 +27,7 @@ func m5GuidanceCommand(command string, args []string, stdout, stderr io.Writer) 
 		return 0
 	}
 	var context guidance.PreferenceContext
-	var taskFile string
+	var taskFile, sessionID string
 	switch command + " " + args[0] {
 	case "resources explain":
 		if len(args) != 1 {
@@ -46,7 +48,13 @@ func m5GuidanceCommand(command string, args []string, stdout, stderr io.Writer) 
 		flags.StringVar(&context.Task, "task", "", "task kind scope")
 		flags.StringVar(&context.Path, "path", "", "workspace-relative path scope")
 		flags.StringVar(&taskFile, "task-file", "", "ephemeral task preferences")
+		flags.StringVar(&sessionID, "session", "", "read the latest recorded preference evaluation")
 		if flags.Parse(args[1:]) != nil || flags.NArg() != 0 {
+			return usage()
+		}
+		historical := false
+		flags.Visit(func(f *flag.Flag) { historical = historical || f.Name == "session" })
+		if historical && (sessionID == "" || flags.NFlag() != 1) {
 			return usage()
 		}
 	default:
@@ -100,6 +108,13 @@ func m5GuidanceCommand(command string, args []string, stdout, stderr io.Writer) 
 			return fail(err)
 		}
 	case "prefs explain":
+		if sessionID != "" {
+			report, err := app.ExplainSessionPreferences(workspace, sessionID)
+			if err != nil {
+				return fail(err)
+			}
+			return encode(report)
+		}
 		prefs, err := guidance.LoadPreferences(workspace)
 		if err != nil {
 			return fail(err)
@@ -111,7 +126,9 @@ func m5GuidanceCommand(command string, args []string, stdout, stderr io.Writer) 
 			}
 			prefs = append(prefs, task...)
 		}
-		return encode(guidance.ResolvePreferences(prefs, context))
+		snapshot := guidance.ResolvePreferences(prefs, context)
+		_, _, snapshot.Decisions = snapshot.Compile(func(text string) string { return text })
+		return encode(snapshot)
 	}
 	return 0
 }

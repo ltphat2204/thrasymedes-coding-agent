@@ -300,25 +300,35 @@ type PreferencePin struct {
 	SHA256 string `json:"sha256"`
 }
 
-// Compile returns bounded advisory guidance and fingerprints of what was included.
-func (s PreferenceSnapshot) Compile(redact func(string) string) (string, []PreferencePin) {
+// Compile returns advisory guidance, applied fingerprints, and final decisions
+// including entries omitted during compilation (not just scope resolution).
+func (s PreferenceSnapshot) Compile(redact func(string) string) (string, []PreferencePin, []PreferenceDecision) {
 	var out strings.Builder
 	var pins []PreferencePin
+	decisions := slices.Clone(s.Decisions)
 	seen := map[string]bool{}
-	for _, decision := range s.Decisions {
-		if decision.Decision != Active || seen[decision.ID] {
+	budgetExhausted := false
+	for i := range decisions {
+		decision := &decisions[i]
+		if decision.Decision != Active {
+			continue
+		}
+		if seen[decision.ID] {
+			decision.Decision, decision.Reason = Inapplicable, "duplicate of an applied preference"
 			continue
 		}
 		line := redact(fmt.Sprintf("\n- %s (%s): %s", decision.ID, decision.Layer, decision.Text))
-		if out.Len()+len(line) > 4096 {
-			break
+		if budgetExhausted || out.Len()+len(line) > 4096 {
+			budgetExhausted = true
+			decision.Decision, decision.Reason = Inapplicable, "omitted from advisory guidance due to the preference budget"
+			continue
 		}
 		seen[decision.ID] = true
 		out.WriteString(line)
 		pins = append(pins, PreferencePin{ID: redact(decision.ID), SHA256: fmt.Sprintf("%x", sha256.Sum256([]byte(line)))})
 	}
 	if out.Len() == 0 {
-		return "", nil
+		return "", nil, decisions
 	}
-	return "\n\nAdvisory preferences (no policy or tool authority; explicit task intent wins on style):" + out.String(), pins
+	return "\n\nAdvisory preferences (no policy or tool authority; explicit task intent wins on style):" + out.String(), pins, decisions
 }

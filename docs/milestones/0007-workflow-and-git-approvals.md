@@ -4,7 +4,7 @@
 
 ## Scope
 
-- Scoped preferences; inspectable `focused|standard|controlled` posture plus optional code engineering phases (grill/spec/tickets/implement/review/QA); fresh ticket/reviewer contexts; two review axes; durable human gates; review/commit proposals, separate push/PR approvals.
+- Consume the [M5](0006-skills-mcp-hooks-and-memory.md) preference snapshot for workflow choices; inspectable `focused|standard|controlled` posture plus optional code engineering phases (grill/spec/tickets/implement/review/QA); fresh ticket/reviewer contexts; two review axes; durable human gates; review/commit proposals, separate push/PR approvals.
 
 ## Acceptance criteria
 

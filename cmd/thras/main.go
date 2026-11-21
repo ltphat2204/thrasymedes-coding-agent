@@ -166,7 +166,7 @@ const usage = `Usage: thras run [OPTIONS] 'question'
        thras chat [OPTIONS]
        thras resume [OPTIONS] [SESSION_ID]
        thras resources explain | resources skill NAME [REFERENCE]
-       thras prefs explain | prefs edit user|project FILE
+       thras prefs explain [--session ID] | prefs edit user|project FILE
        thras memory add|update|inspect|review|forget|recall ...
        thras mcp list | mcp load NAME (--stdio COMMAND [ARGS...] | --http URL) | mcp revoke NAME
        thras context --explain SESSION_ID

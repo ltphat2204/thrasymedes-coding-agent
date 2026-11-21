@@ -12,7 +12,6 @@ import (
 
 	"thrasymedes/internal/agent"
 	"thrasymedes/internal/broker"
-	"thrasymedes/internal/guidance"
 	"thrasymedes/internal/projectmemory"
 	"thrasymedes/internal/session"
 	"thrasymedes/internal/textsafe"
@@ -37,17 +36,17 @@ type Config struct {
 }
 
 type Session struct {
-	log            *session.Log
-	tools          *broker.Workspace
-	model          agent.Provider
-	prepareModel   func(context.Context, *Session) (agent.Provider, error)
-	secrets        []string
-	skippedNPM     []string
-	budget         agent.ContextBudget
-	hooks          agent.Hooks
-	observation    agent.SessionObservation
-	guidance       string
-	preferencePins []guidance.PreferencePin
+	log          *session.Log
+	tools        *broker.Workspace
+	model        agent.Provider
+	prepareModel func(context.Context, *Session) (agent.Provider, error)
+	secrets      []string
+	skippedNPM   []string
+	budget       agent.ContextBudget
+	hooks        agent.Hooks
+	observation  agent.SessionObservation
+	guidance     string
+	preferences  session.TaskPreferences
 }
 
 func Open(cfg Config) (*Session, error) {
@@ -327,11 +326,11 @@ func (s *Session) Turn(ctx context.Context, prompt string, approve agent.Approve
 	}
 	header := s.log.Header
 	_, err = emit("task.started", "", struct {
-		Workspace   string                   `json:"workspace"`
-		Provider    string                   `json:"provider"`
-		Model       string                   `json:"model"`
-		Preferences []guidance.PreferencePin `json:"preference_pins,omitempty"`
-	}{header.Workspace, header.Provider, header.Model, s.preferencePins})
+		Workspace string `json:"workspace"`
+		Provider  string `json:"provider"`
+		Model     string `json:"model"`
+		session.TaskPreferences
+	}{header.Workspace, header.Provider, header.Model, s.preferences})
 	var outcome agent.Outcome
 	if err != nil {
 		outcome = agent.Outcome{Status: "failed", Error: err.Error()}

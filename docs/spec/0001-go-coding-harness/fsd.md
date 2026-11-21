@@ -477,17 +477,18 @@ Each tool declares `name`, `description`, `inputSchema`, `capabilities`, `risk`,
 ### Skills/instructions
 
 - Use portable `SKILL.md` with YAML metadata. Discover metadata first, load body only when selected/required, and read bundled references as needed.
-- Instruction file order: built-in safety/system > explicit user config > repository instructions from trusted root/ancestors > task-level instructions, with **conflicts surfaced, not silently overridden**. Exact precedence is versioned and shown by `thras resources explain`.
-- Do not automatically import all `.claude`/`.pi` configuration. Allow explicit compatibility paths.
+- In M5, load optional global `AGENTS.md` from the user-owned Thrasymedes config directory and optional project `AGENTS.md` from the selected workspace root. Repository content cannot select the global file. Starting in a subdirectory does not change the project source; do not walk above the root or load nested guidance. Nested/path-scoped `AGENTS.md` is deferred to a later milestone.
+- Instruction order: built-in safety/system > explicit user config and global `AGENTS.md` > workspace-root `AGENTS.md` > task-level instructions. Global guidance wins conflicts with project guidance; show sources, scopes and conflicts in `thras resources explain` under a versioned precedence rule. Local checks compare keyed declarations and literal negations; explain that free-form prose is unchecked and do not call the model for conflict detection. Neither file grants tool permissions.
+- In M5, the selected workspace’s `.agents/skills/` is the only skill source. No external paths, compatibility imports, or symlink escapes; report duplicate skill names instead of choosing silently.
 - Project-provided scripts/skills are untrusted content until approved. Reading a skill does not grant permission to run its scripts.
 
 ### MCP
 
-Use the **official `github.com/modelcontextprotocol/go-sdk`**. Handle stdio and HTTP transports according to supported SDK versions. Apply schema validation, namespace exposure, approval and trace handling to MCP tools. Server availability/config does not imply implicit trust of all its tools.
+Use the **official `github.com/modelcontextprotocol/go-sdk`**. Handle stdio and HTTP transports according to supported SDK versions. Apply schema validation, namespace exposure, approval and trace handling to MCP tools. Server configuration, start/connect authorization, and tool authority are distinct. Use an explicitly user-authorized first install/load to discover the inventory, then ask once to approve the displayed server configuration and tool inventory. Persist that grant across sessions; the broker checks each call without prompting for unchanged, covered tools. Changed server command or URL needs a new grant; new or changed tool definitions are blocked pending approval while unchanged tools continue. See [ADR-0012](../../adr/0012-pin-mcp-approval-to-reviewed-tools.md).
 
 ### Hooks
 
-Define typed Go callbacks: `OnSessionStart`, `BeforeModelRequest`, `BeforeTool`, `AfterTool`, `BeforeCompaction`, `AfterCompaction`, `OnSessionEnd`. Keep extension hooks observational by default; trusted hooks may make policy decisions through explicit interfaces. Avoid arbitrary project-local plugin loading in MVP.
+Define typed Go callbacks: `OnSessionStart`, `BeforeModelRequest`, `BeforeTool`, `AfterTool`, `BeforeCompaction`, `AfterCompaction`, `OnSessionEnd`. M5 hooks are observational only: callback failures cannot authorize or replay an action. No arbitrary project-local plugin loading.
 ## 12. Persistence, resume and safety
 
 ### Session event example
@@ -546,7 +547,7 @@ preferences:
     provenance: explicit-user
 ```
 
-Resolution order: hard policy is evaluated independently; within stylistic instructions, choose active entries matching task, repo, language and path, remove duplicates, detect conflicts, cap injected tokens, and snapshot resolved IDs/hashes for the session. `thras prefs explain` lists **why** each was included or excluded. Preference text from untrusted repo files is never allowed to reconfigure security policy.
+Resolution order: hard policy is evaluated independently; within stylistic instructions, choose active entries matching task, repo, language and path, remove duplicates, exclude genuinely conflicting applicable entries and explain the competing sources, cap injected tokens, and snapshot resolved IDs/hashes for the session. `thras prefs explain` lists **why** each current entry was included or excluded. `thras prefs explain --session SESSION_ID` reads the latest recorded turn’s bounded, redacted explanation and applied hashes from the original workspace. It does not read live preference files or contact a provider; sessions without a recorded explanation report that history is unavailable. Preference text from untrusted repo files is never allowed to reconfigure security policy.
 
 ### 13.2 Adaptive Engineering Workflow: task phases + orthogonal safety/effort profiles
 
@@ -674,7 +675,7 @@ stateDiagram-v2
     Active --> Revoked: User revokes
 ```
 
-MVP requires **capture + inspect + explicit preference editing**. Proposal generation and regression-driven activation arrive later, but their event IDs and provenance are accounted for in the session schema from the start. Feedback never changes MCP permissions, safety policies or the Code Mode broker.
+MVP requires **capture + inspect + explicit preference editing**. M5 owns preference editing, resolution and explanation; M6 consumes the resolved snapshot for workflow choices. Proposal generation and regression-driven activation arrive later, but their event IDs and provenance are accounted for in the session schema from the start. Feedback never changes MCP permissions, safety policies or the Code Mode broker.
 
 ### 13.4 Module and runtime boundaries
 
@@ -720,7 +721,7 @@ MVP requires **capture + inspect + explicit preference editing**. Proposal gener
 - Build/test macOS first. Thrasymedes itself remains a Go executable; Node.js may be used as a **project toolchain**, not as a required agent runtime.
 - Discover `package.json`, lockfiles (`pnpm-lock.yaml`, `package-lock.json`, `yarn.lock`, `bun.lock`/`bun.lockb`), `tsconfig.json`, workspace packages, script names, test and lint/typecheck commands; do not implicitly install dependencies or run package lifecycle scripts.
 - Implement a Go LSP client starting with `typescript-language-server` and the repository's TypeScript version when available; expose definition, references, hover, document/workspace symbols and diagnostics. The language server owns semantic symbol indexing initially. Do **not** build a separate persistent graph/vector index before measuring missed retrieval and performance on actual repos.
-- Optional `docs.fetch` is bounded, access-controlled and intended only for implementation-related documentation/issues. No general-purpose internet research or browser-agent mission scope.
+- `docs.fetch` is off by default. The Tool Broker enforces an explicit HTTPS host allowlist, blocks private/local destinations, rejects redirects and sends no credentials. Allow well-formed query selectors, refusing recognized credentials in raw or decoded URLs before any request. Cap the whole request at 10 seconds and the response at 1 MiB; apply a separate smaller model-visible text cap. Return source provenance and treat fetched text as untrusted evidence. No general-purpose browsing.
 - M4 discovers npm and pnpm workspace members and recognizes the listed lockfiles. Discovery does not add executable package checks; the M2 check surface remains unchanged.
 - `--enable-lsp` explicitly authorizes language-server and project-toolchain launch for the current `run`, `chat`, `resume`, or local `lsp` invocation. Resolve the installed server through trusted paths outside the checkout, launch without provider credentials, and use bounded, cancellable requests and results scoped to the selected workspace. The server may load project code; use only in a trusted workspace. Missing or disabled LSP does not prevent ordinary coding. The CLI and direct broker tools share the same operations and coordinate convention. M4 does not expose LSP in Code Mode.
 - Sandbox capabilities must be probed on each supported macOS configuration; explain which restrictions are enforced. A local project running `npm`, `pnpm` or `bun` scripts requires policy enforcement at the process boundary.
@@ -814,7 +815,7 @@ Target C is an **explicit final capability**, not a prerequisite for the minimal
 
 - A human gate is persisted as `PENDING_APPROVAL`, `APPROVED`, `REJECTED`, `EXPIRED`, or `PAUSED`, with action digest, deadline and resumability. Noninteractive clients never keep a process waiting forever; resuming must revalidate action and workspace fingerprints.
 - Compile user/project/task preferences into a scoped snapshot; check each against hard security/tool policy and mark `ACTIVE`, `INAPPLICABLE`, `CONFLICTING` or `UNSATISFIABLE`. `thras prefs explain` shows why a rule was omitted. A preference to run tests longer than a policy cap is reported as infeasible or addressed by an approved alternative; it never silently overrides a timeout.
-- Persistent **project memory** is separate from agent session transcripts and preferences: scoped facts, decisions and resolved codebase patterns with provenance, timestamp and invalidation/review state. Retrieval starts with lexical/BM25-style indexing or another small deterministic mechanism; avoid a vector database until measured need. A remembered project fact is evidence/context, **not a hard instruction**. Allow inspect, update and forget, plus invalidation when the referenced code/ADR changes.
+- Persistent **project memory** is separate from agent session transcripts and preferences: scoped facts, decisions and resolved codebase patterns with provenance, timestamp and invalidation/review state. Retrieval starts with lexical/BM25-style indexing or another small deterministic mechanism; avoid a vector database until measured need. A remembered project fact is evidence/context, **not a hard instruction**. Allow inspect and forget; only explicit developer action creates or updates a durable record. Changes to the referenced code/ADR mark the record stale and exclude it from retrieval until reviewed.
 ## 15. Configuration
 
 The M1 route settings below are read from trusted user `~/.config/thras/config.yaml`. Select a direct route alias with `--model primary` or set it as the `model.default_route`. To choose a specific custom endpoint and model for this invocation, use `--endpoint ENDPOINT --model MODEL_ID`. A `chatgpt-plan:active` account points to the fixed OpenAI Responses origin shown here. Changing an alias does not change a saved route. Legacy round-robin declarations are rejected before inference and cursor writes. `--provider openai` bypasses user route configuration; malformed ambient YAML without an identifiable default does not prevent ordinary API-key startup without an explicit model. A selected route does not fall back on setup, authorization, or inference failure.

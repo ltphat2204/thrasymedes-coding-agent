@@ -197,25 +197,34 @@ func continuous(first, next Transition) bool {
 // InspectWorkspace allows read-only inspection of a valid journal prefix even
 // if the most recent append was interrupted or is still being written.
 func InspectWorkspace(id string, workspace os.FileInfo) (Header, []Checkpoint, error) {
-	if !validID.MatchString(id) {
-		return Header{}, nil, errors.New("provide a valid session ID")
-	}
-	dir, err := sessionDir(workspace, false)
-	if err != nil {
-		return Header{}, nil, err
-	}
-	dir = filepath.Join(dir, id)
-	if err := requireOutside(dir, workspace); err != nil {
-		return Header{}, nil, err
-	}
-	log, err := openLogFile(dir, id, unix.O_RDONLY, false)
+	log, err := openInspection(id, workspace)
 	if err != nil {
 		return Header{}, nil, err
 	}
 	defer log.Close()
-	if err := log.load(true); err != nil {
-		return Header{}, nil, err
-	}
 	checkpoints, err := log.Checkpoints()
 	return log.Header, checkpoints, err
+}
+
+func openInspection(id string, workspace os.FileInfo) (*Log, error) {
+	if !validID.MatchString(id) {
+		return nil, errors.New("provide a valid session ID")
+	}
+	dir, err := sessionDir(workspace, false)
+	if err != nil {
+		return nil, err
+	}
+	dir = filepath.Join(dir, id)
+	if err := requireOutside(dir, workspace); err != nil {
+		return nil, err
+	}
+	log, err := openLogFile(dir, id, unix.O_RDONLY, false)
+	if err != nil {
+		return nil, err
+	}
+	if err := log.load(true); err != nil {
+		log.Close()
+		return nil, err
+	}
+	return log, nil
 }
