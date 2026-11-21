@@ -46,7 +46,7 @@ func (p *CustomChat) project(request agent.ModelRequest) ([]chatMessage, error) 
 		switch message.Role {
 		case "user":
 			messages = append(messages, chatMessage{Role: "user", Content: p.redact(message.Text)})
-		case "assistant":
+		case "assistant", "historical":
 			assistant := chatMessage{Role: "assistant"}
 			var content, refusal strings.Builder
 			for _, item := range message.Items {
@@ -101,7 +101,8 @@ func (p *CustomChat) Stream(ctx context.Context, request agent.ModelRequest, emi
 		StreamOptions streamOptions       `json:"stream_options"`
 		Messages      []chatMessage       `json:"messages"`
 		Tools         []chatFunctionEntry `json:"tools,omitempty"`
-	}{p.route.Model, true, streamOptions{IncludeUsage: true}, messages, tools})
+		MaxTokens     int                 `json:"max_tokens,omitempty"`
+	}{p.route.Model, true, streamOptions{IncludeUsage: true}, messages, tools, request.MaxOutputTokens})
 	if err != nil {
 		return nil, errors.New("could not encode custom Chat Completions request")
 	}
@@ -331,6 +332,9 @@ func customChatRejection(result *agent.ModelResponse, status int, problem chatEr
 		}
 	case status >= 500:
 		message = "custom endpoint is unavailable; try again later"
+	case (status == 0 || status == 400 || status == 413) && agent.IsContextRejection(problem.Code):
+		result.ErrorCode = "context_length_exceeded"
+		message = "custom endpoint rejected the model input context length"
 	case status == 404 || problem.Param == "model" || problem.Code == "model_not_found" || problem.Code == "invalid_model":
 		message = "custom model not found or unavailable; check the configured model ID, API base, and access"
 	default:

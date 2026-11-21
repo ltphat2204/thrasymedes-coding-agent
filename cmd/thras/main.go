@@ -41,6 +41,10 @@ func entrypointWithBrowser(args []string, stdout, stderr io.Writer, transport ht
 		return 0
 	}
 	switch args[0] {
+	case "handoff":
+		return handoffCommand(args[1:], stdout, stderr)
+	case "compact":
+		return compactSession(ctx, args[1:], stdout, stderr, transport)
 	case "trace":
 		if len(args) != 3 || args[1] != "show" {
 			fmt.Fprintln(stderr, usage)
@@ -140,6 +144,8 @@ func entrypointWithBrowser(args []string, stdout, stderr io.Writer, transport ht
 			return probeModel(ctx, args[2:], stdout, stderr, transport)
 		}
 		return listModels(ctx, args[1:], stdout, stderr, transport)
+	case "context":
+		return explainContext(args[1:], stdout, stderr)
 	case "run", "chat", "resume":
 		return run(ctx, args[0], args[1:], stdout, stderr, transport)
 	default:
@@ -151,7 +157,12 @@ func entrypointWithBrowser(args []string, stdout, stderr io.Writer, transport ht
 const usage = `Usage: thras run [OPTIONS] 'question'
        thras chat [OPTIONS]
        thras resume [OPTIONS] [SESSION_ID]
+       thras context --explain SESSION_ID
+       thras compact SESSION_ID
        thras trace show TRACE_ID
+       thras handoff save --decisions TEXT --next TEXT [--check RUN_ID ...] SESSION_ID
+       thras handoff show HANDOFF_ID
+       thras run --handoff HANDOFF_ID [OPTIONS] 'question'
        thras accounts login openai [--new | --account ACCOUNT_ID]
        thras accounts list openai
        thras accounts use openai --account ACCOUNT_ID
@@ -170,6 +181,10 @@ func run(ctx context.Context, command string, args []string, stdout, stderr io.W
 	model := flags.String("model", "gpt-4.1-mini", "OpenAI Responses model ID")
 	providerName := flags.String("provider", "", "model provider")
 	endpoint := flags.String("endpoint", "", "named custom endpoint")
+	var handoffID string
+	if command == "run" {
+		flags.StringVar(&handoffID, "handoff", "", "start a fresh session from a saved handoff")
+	}
 	nonInteractive := flags.Bool("non-interactive", false, "refuse tools that require approval")
 	if err := flags.Parse(args); err != nil {
 		if err == flag.ErrHelp {
@@ -177,6 +192,15 @@ func run(ctx context.Context, command string, args []string, stdout, stderr io.W
 			return 0
 		}
 		fmt.Fprintln(stderr, usage)
+		return 2
+	}
+	explicitModel, explicitHandoff := false, false
+	flags.Visit(func(f *flag.Flag) {
+		explicitModel = explicitModel || f.Name == "model"
+		explicitHandoff = explicitHandoff || f.Name == "handoff"
+	})
+	if explicitHandoff && handoffID == "" {
+		fmt.Fprintln(stderr, "provide a handoff ID with --handoff")
 		return 2
 	}
 	if *format != "text" && *format != "json" && *format != "jsonl" {
@@ -216,14 +240,13 @@ func run(ctx context.Context, command string, args []string, stdout, stderr io.W
 		}()
 		output.stdout = &jsonTurns{Writer: stdout}
 	}
-	explicitModel := false
-	flags.Visit(func(f *flag.Flag) { explicitModel = explicitModel || f.Name == "model" })
 	var apiKey string
 	if *providerName == "" || *providerName == "openai" {
 		apiKey = os.Getenv("OPENAI_API_KEY")
 	}
 	s, err := app.Open(app.Config{
-		Provider: *providerName, Endpoint: *endpoint, Model: *model, ExplicitModel: explicitModel, OpenAIKey: apiKey,
+		HandoffID: handoffID,
+		Provider:  *providerName, Endpoint: *endpoint, Model: *model, ExplicitModel: explicitModel, OpenAIKey: apiKey,
 		ProjectCheck: os.Getenv("THRAS_PROJECT_CHECK"), Resume: command == "resume", SessionID: sessionID, Transport: transport,
 	})
 	if err != nil {

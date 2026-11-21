@@ -42,6 +42,15 @@ func (l *Log) SavedScript(id string) (string, bool) {
 }
 
 func (l *Log) CodeTrace(id string) (CodeTrace, error) {
+	trace, err := l.codeTrace(id)
+	if err != nil {
+		return CodeTrace{}, err
+	}
+	return trace.withSource(l)
+}
+
+// codeTrace correlates execution records without loading saved source.
+func (l *Log) codeTrace(id string) (CodeTrace, error) {
 	trace := CodeTrace{TraceID: id, Status: "unknown", Calls: []CodeCall{}}
 	refs := make(map[string]int)
 	for _, e := range l.events[1:] {
@@ -68,7 +77,7 @@ func (l *Log) CodeTrace(id string) (CodeTrace, error) {
 					return CodeTrace{}, invalidLog
 				}
 				trace.Status = trace.Result.Code.Status
-				return trace.withSource(l)
+				return trace, nil
 			}
 			continue
 		}
@@ -109,7 +118,10 @@ func (l *Log) CodeTrace(id string) (CodeTrace, error) {
 		}
 		refs[e.ID] = idx
 	}
-	return trace.withSource(l)
+	if trace.ScriptID == "" {
+		return CodeTrace{}, missingTrace
+	}
+	return trace, nil
 }
 
 func (t CodeTrace) withSource(l *Log) (CodeTrace, error) {

@@ -98,6 +98,12 @@ func (b *Workspace) prepare(ctx context.Context, call agent.Call) (action, agent
 			}
 			return b.read(call.Arguments), nil
 		}}, agent.ToolResult{}
+	case evidenceTool:
+		if b.log != nil {
+			// Reading the in-memory journal has no external effect to start.
+			return action{}, b.readEvidence(call.Arguments)
+		}
+		return action{}, agent.ToolResult{Error: "historical evidence is unavailable without a session"}
 	case editTool:
 		if ctx.Err() != nil {
 			return action{}, agent.ToolResult{Error: "turn stopped before edit review"}

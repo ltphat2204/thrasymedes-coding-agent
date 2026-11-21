@@ -24,6 +24,7 @@ type Config struct {
 	Provider, Endpoint                        string
 	ExplicitModel, Resume                     bool
 	SessionID                                 string
+	HandoffID                                 string
 	Transport                                 http.RoundTripper
 	saved                                     *session.Header
 }
@@ -35,6 +36,7 @@ type Session struct {
 	prepareModel func(context.Context, *Session) (agent.Provider, error)
 	secrets      []string
 	skippedNPM   []string
+	budget       agent.ContextBudget
 }
 
 func Open(cfg Config) (*Session, error) {
@@ -79,11 +81,22 @@ func Open(cfg Config) (*Session, error) {
 		}
 		cfg.Provider, cfg.Model, cfg.saved = saved.Provider, saved.Model, saved
 	}
+	var handoff *session.Handoff
+	if cfg.HandoffID != "" {
+		if cfg.Resume {
+			return nil, errors.New("a handoff must start a fresh session")
+		}
+		h, err := bindHandoff(&cfg, workspace)
+		if err != nil {
+			return nil, err
+		}
+		handoff = &h
+	}
 	route, err := resolveRoute(cfg, workspace)
 	if err != nil {
 		return nil, err
 	}
-	err = s.openRoute(cfg, workspace, route)
+	err = s.openRoute(cfg, workspace, route, handoff)
 	if err != nil {
 		return nil, err
 	}
@@ -91,7 +104,7 @@ func Open(cfg Config) (*Session, error) {
 	return s, nil
 }
 
-func (s *Session) openRoute(cfg Config, workspace string, route resolvedRoute) error {
+func (s *Session) openRoute(cfg Config, workspace string, route resolvedRoute, handoff *session.Handoff) error {
 	if route.model != "" {
 		cfg.Model = route.model
 	}
@@ -128,10 +141,29 @@ func (s *Session) openRoute(cfg Config, workspace string, route resolvedRoute) e
 		if err := checkResume(*cfg.saved, header, route.secrets); err != nil {
 			return err
 		}
-	} else {
+	} else if handoff != nil {
+		if err := checkWorkspace(*cfg.saved, workspace, identity); err != nil {
+			return err
+		}
+		if err := checkPinnedRoute(*cfg.saved, header, route.secrets); err != nil {
+			return err
+		}
+	}
+	s.budget, err = LoadContextBudget(workspace, header)
+	if err != nil {
+		return err
+	}
+	if !cfg.Resume {
 		s.log, err = session.Create(header, identity)
 		if err != nil {
 			return err
+		}
+		if handoff != nil {
+			handoff.Decisions = textsafe.Redact(handoff.Decisions, route.secrets...)
+			handoff.NextWork = textsafe.Redact(handoff.NextWork, route.secrets...)
+			if err := s.log.ImportHandoff(*handoff); err != nil {
+				return err
+			}
 		}
 	}
 	tools.SetSessionLog(s.log)
@@ -153,14 +185,22 @@ func checkWorkspace(saved session.Header, workspace string, identity os.FileInfo
 }
 
 func checkResume(saved, selected session.Header, secrets []string) error {
+	if err := checkPinnedRoute(saved, selected, secrets); err != nil {
+		return err
+	}
+	if selected.CheckDigest != saved.CheckDigest {
+		return errors.New("session project check differs; set THRAS_PROJECT_CHECK to the original argv or leave it unset if originally disabled")
+	}
+	return nil
+}
+
+func checkPinnedRoute(saved, selected session.Header, secrets []string) error {
 	switch {
 	case selected.CredentialFingerprint != saved.CredentialFingerprint:
 		return errors.New("session OpenAI credential differs or is unbound; use the original credential or start a new session")
 	case saved.Provider != selected.Provider || saved.Endpoint != selected.Endpoint || saved.Account != selected.Account ||
 		saved.Model != selected.Model || textsafe.ContainsSecret(saved.Model, secrets...):
 		return errModelRoute
-	case selected.CheckDigest != saved.CheckDigest:
-		return errors.New("session project check differs; set THRAS_PROJECT_CHECK to the original argv or leave it unset if originally disabled")
 	}
 	return nil
 }
@@ -196,7 +236,7 @@ func (s *Session) UnknownOutcomes() ([]session.Unknown, error) {
 // error instead of a finish event if the session could not be read or written.
 func (s *Session) Turn(ctx context.Context, prompt string, approve agent.Approve,
 	present func(session.Event, any) error) (session.Event, agent.Outcome, error) {
-	history, _, err := s.log.History()
+	history, priorCalls, err := s.log.ContextHistory()
 	if err != nil {
 		return session.Event{}, agent.Outcome{}, err
 	}
@@ -221,17 +261,22 @@ func (s *Session) Turn(ctx context.Context, prompt string, approve agent.Approve
 	if err != nil {
 		outcome = agent.Outcome{Status: "failed", Error: err.Error()}
 	} else {
-		model := s.model
-		if s.prepareModel != nil {
-			model, err = s.prepareModel(ctx, s)
-		}
+		model, err := s.provider(ctx)
 		switch {
 		case err != nil && errors.Is(ctx.Err(), context.Canceled):
 			outcome = agent.Outcome{Status: "stopped", Error: "turn cancelled"}
 		case err != nil:
 			outcome = agent.Outcome{Status: "failed", Error: err.Error()}
 		default:
-			outcome = agent.Turn(ctx, model, s.tools, approve, history, textsafe.Redact(prompt, s.secrets...), taskID, emit)
+			outcome = agent.Turn(ctx, model, s.tools, approve, history, s.redact(prompt), taskID, emit, agent.TurnContext{
+				Budget: s.budget, PriorCalls: priorCalls,
+				Compact: func(ctx context.Context, request agent.ModelRequest) ([]agent.Message, int, error) {
+					result, err := s.log.Compact(ctx, model, request, session.CompactionOptions{
+						Budget: s.budget, Emit: emit, Parent: taskID, Redact: s.redact,
+					})
+					return result.History, result.Attempts, err
+				},
+			})
 		}
 	}
 	finished, err := s.log.Record(taskID, "task.finished", taskID, outcome)

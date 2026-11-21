@@ -58,9 +58,20 @@ type CustomConfig struct {
 	Model  struct {
 		DefaultRoute string `yaml:"default_route"`
 	} `yaml:"model"`
-	Providers map[string]customEndpointConfig `yaml:"providers"`
-	Accounts  map[string]customAccountConfig  `yaml:"accounts"`
-	Routes    map[string]customRouteConfig    `yaml:"routes"`
+	Providers     map[string]customEndpointConfig `yaml:"providers"`
+	Accounts      map[string]customAccountConfig  `yaml:"accounts"`
+	Routes        map[string]customRouteConfig    `yaml:"routes"`
+	ContextLimits []ContextLimit                  `yaml:"context_limits"`
+}
+
+type ContextLimit struct {
+	Provider      string `yaml:"provider"`
+	Endpoint      string `yaml:"endpoint"`
+	Account       string `yaml:"account"`
+	Model         string `yaml:"model"`
+	ContextWindow int    `yaml:"context_window"`
+	OutputLimit   int    `yaml:"output_limit"`
+	SoftPercent   int    `yaml:"soft_percent"`
 }
 
 func LoadCustomConfig(workspace string) (*CustomConfig, error) {

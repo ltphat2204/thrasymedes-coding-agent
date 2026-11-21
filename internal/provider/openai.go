@@ -77,7 +77,11 @@ func (p *OpenAI) Stream(ctx context.Context, request agent.ModelRequest, emit fu
 			params.Tools = []responses.ToolUnionParam{{OfNamespace: group}}
 		}
 	} else {
-		params.MaxOutputTokens = openai.Int(2048)
+		limit := request.MaxOutputTokens
+		if limit == 0 {
+			limit = 2048
+		}
+		params.MaxOutputTokens = openai.Int(int64(limit))
 		for _, tool := range request.Tools {
 			params.Tools = append(params.Tools, responses.ToolUnionParam{OfFunction: &responses.FunctionToolParam{
 				Name: tool.Name, Description: openai.String(tool.Description), Parameters: tool.Schema, Strict: openai.Bool(true),
@@ -124,7 +128,7 @@ func (p *OpenAI) Stream(ctx context.Context, request agent.ModelRequest, emit fu
 		case "response.completed", "response.incomplete", "response.failed":
 			result := p.diagnostic(httpResponse, usage(event.Response.Usage))
 			code := string(event.Response.Error.Code)
-			if event.Type == "response.failed" || (event.Type == "response.incomplete" && responsesLimit(0, code) != "") {
+			if event.Type == "response.failed" || (event.Type == "response.incomplete" && (responsesLimit(0, code) != "" || agent.IsContextRejection(code))) {
 				result.ErrorCode = p.safePlanErrorCode(code)
 				return p.streamRejection(ctx, stream, httpResponse, result, 0, code, "", event.Response.Error.Message)
 			}
@@ -310,7 +314,7 @@ func (p *OpenAI) project(history []agent.Message) ([]responses.ResponseInputItem
 		switch message.Role {
 		case "user":
 			input = append(input, responses.ResponseInputItemParamOfMessage(p.redact(message.Text), responses.EasyInputMessageRoleUser))
-		case "assistant":
+		case "assistant", "historical":
 			var text strings.Builder
 			flushText := func() {
 				if text.Len() > 0 {

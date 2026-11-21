@@ -63,6 +63,9 @@ func (b *Workspace) Tools() []agent.Tool {
 			"properties": map[string]any{"path": map[string]any{"type": "string"}},
 		},
 	}, editDefinition()}
+	if b.log != nil {
+		tools = append(tools, evidenceDefinition())
+	}
 	if b.HasProjectChecks() {
 		tools = append(tools, b.CheckDefinition())
 	}

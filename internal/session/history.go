@@ -15,13 +15,15 @@ type Unknown struct {
 type attempt struct {
 	call                     agent.Call
 	request, decision, start string
+	completed                string
 	approved                 bool
 	result                   *agent.ToolResult
 }
 
 type round struct {
-	message agent.Message
-	calls   map[string]*attempt
+	id, stop string
+	message  agent.Message
+	calls    map[string]*attempt
 }
 
 type reference struct {
@@ -32,14 +34,30 @@ type reference struct {
 // History projects durable events to conversation context. Its return values
 // are data only; only a new provider response in agent.Turn can request tools.
 func (l *Log) History() ([]agent.Message, []Unknown, error) {
-	var rounds []*round
+	return l.replay(newCompactionState())
+}
+
+func (l *Log) replay(state *compactionState) ([]agent.Message, []Unknown, error) {
 	var starts []*attempt
 	nestedStarts := make(map[string]*attempt)
 	refs := make(map[string]reference)
-	counts := make(map[string]int)
 	var task string
 	var hasUser bool
 	for _, e := range l.events[1:] {
+		switch e.Type {
+		case handoffSaved:
+			if task != "" || e.TaskID != "" {
+				return nil, nil, invalidLog
+			}
+			continue
+		case handoffImported:
+			msg, err := importedHandoffMessage(e)
+			if err != nil {
+				return nil, nil, err
+			}
+			state.rounds = append(state.rounds, &round{message: msg})
+			continue
+		}
 		if e.Type == "task.started" {
 			if e.TaskID != e.ID || e.Parent != "" {
 				return nil, nil, invalidLog
@@ -49,6 +67,24 @@ func (l *Log) History() ([]agent.Message, []Unknown, error) {
 			clear(refs)
 			clear(nestedStarts)
 			continue
+		}
+		switch e.Type {
+		case compactionStarted:
+			if (e.TaskID != "" && e.TaskID != task) || !state.record(l, e) {
+				return nil, nil, invalidLog
+			}
+			continue
+		case compactionCheckpoint:
+			// Invalid complete snapshots never activate or invalidate an
+			// earlier checkpoint. Log.load rejects an unterminated tail.
+			if e.TaskID == "" || e.TaskID == task {
+				state.record(l, e)
+			}
+			continue
+		case "context.exhausted":
+			if e.TaskID == "" && e.Parent == state.boundary {
+				continue
+			}
 		}
 		if task == "" || e.TaskID != task {
 			return nil, nil, invalidLog
@@ -66,19 +102,21 @@ func (l *Log) History() ([]agent.Message, []Unknown, error) {
 				return nil, nil, invalidLog
 			}
 			hasUser = true
-			rounds = append(rounds, &round{message: msg})
+			state.boundary = e.ID
+			state.attempts = nil
+			state.rounds = append(state.rounds, &round{id: e.ID, message: msg})
 		case "model.response":
 			var response agent.ModelResponse
 			if e.Parent != task || !hasUser || json.Unmarshal(e.Data, &response) != nil || response.Message.Role != "assistant" {
 				return nil, nil, invalidLog
 			}
-			r := &round{message: response.Message, calls: make(map[string]*attempt)}
+			r := &round{id: e.ID, stop: response.StopReason, message: response.Message, calls: make(map[string]*attempt)}
 			for _, item := range r.message.Items {
 				if call := item.Call; call != nil {
 					if call.ID == "" || call.Name == "" {
 						return nil, nil, invalidLog
 					}
-					counts[call.ID]++
+					state.counts[call.ID]++
 					if _, duplicate := r.calls[call.ID]; duplicate {
 						// The live turn rejects duplicate IDs before dispatch.
 						r.calls[call.ID] = nil
@@ -87,8 +125,12 @@ func (l *Log) History() ([]agent.Message, []Unknown, error) {
 					}
 				}
 			}
-			rounds = append(rounds, r)
+			state.rounds = append(state.rounds, r)
 			refs[e.ID] = reference{round: r}
+		case "context.exhausted":
+			if e.Parent != task || !hasUser {
+				return nil, nil, invalidLog
+			}
 		case "approval.requested", "approval.decided", "tool.started", "tool.completed":
 			// No event from another task can resolve a previous start.
 			if parent.round == nil && parent.attempt == nil || !recordAttempt(e, parent, refs) {
@@ -129,21 +171,35 @@ func (l *Log) History() ([]agent.Message, []Unknown, error) {
 			unknown = append(unknown, Unknown{ID: a.start, Name: a.call.Name})
 		}
 	}
+	return state.messages(nil), unknown, nil
+}
+
+func (s *compactionState) messages(next *CompactionCheckpoint) []agent.Message {
+	checkpoint := s.latest()
+	additional := make(map[string]bool)
+	if next != nil {
+		checkpoint = next
+		for _, id := range next.Covered {
+			additional[id] = true
+		}
+	}
 	var messages []agent.Message
-	for _, r := range rounds {
+	var inserted bool
+	for _, r := range s.rounds {
+		if s.covered[r.id] || additional[r.id] {
+			if !inserted {
+				messages = append(messages, checkpoint.message())
+				inserted = true
+			}
+			continue
+		}
 		if r.message.Role == "user" {
 			messages = append(messages, r.message)
 			continue
 		}
 		// Tool calls, outputs and opaque reasoning form one continuation
 		// group. If any pair is missing or ambiguous, none can be replayed.
-		intact := true
-		for _, a := range r.calls {
-			if a == nil || a.result == nil || counts[a.call.ID] != 1 {
-				intact = false
-				break
-			}
-		}
+		intact := r.intact(s.counts)
 		var results []agent.Message
 		var notes []agent.Item
 		msg := r.message
@@ -175,7 +231,16 @@ func (l *Log) History() ([]agent.Message, []Unknown, error) {
 		msg.Items = append(notes, msg.Items...)
 		messages = append(append(messages, msg), results...)
 	}
-	return messages, unknown, nil
+	return messages
+}
+
+func (r *round) intact(counts map[string]int) bool {
+	for _, a := range r.calls {
+		if a == nil || a.result == nil || counts[a.call.ID] != 1 {
+			return false
+		}
+	}
+	return true
 }
 
 func recordAttempt(e Event, parent reference, refs map[string]reference) bool {
@@ -245,7 +310,7 @@ func recordAttempt(e Event, parent reference, refs map[string]reference) bool {
 				return false
 			}
 		}
-		a.result = msg.Result
+		a.result, a.completed = msg.Result, e.ID
 	}
 	refs[e.ID] = reference{attempt: a}
 	return true

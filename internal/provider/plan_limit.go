@@ -26,6 +26,13 @@ func responsesLimit(status int, code string) string {
 
 func (p *OpenAI) streamRejection(ctx context.Context, stream io.Closer, response *http.Response, result *agent.ModelResponse, status int, code, param, detail string) (*agent.ModelResponse, error) {
 	rejection := p.rejection(status, code, param, detail)
+	if (status == 0 || status == 400 || status == 413) && responsesLimit(status, code) == "" && agent.IsContextRejection(code) && !p.hasSecret(code) {
+		if result == nil {
+			result = p.diagnostic(response, nil)
+		}
+		result.ErrorCode = code
+		return result, errors.New("Responses rejected the model input context length")
+	}
 	if limit := responsesLimit(status, code); limit != "" {
 		if result == nil {
 			result = p.diagnostic(response, nil)

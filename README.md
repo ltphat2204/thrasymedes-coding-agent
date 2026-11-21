@@ -82,11 +82,42 @@ If custom accounts share a provider limit, give them the same non-secret `quota_
 
 An API-key invocation with no explicit model and no identifiable configured default can still start if the ambient YAML is malformed. Use `--provider openai` to explicitly ignore user route configuration. A selected named or configured default route never falls back on setup, authorization, or inference failure.
 
-Run `go test ./...` from the Thrasymedes checkout to verify the CLI without live credentials.
+Run `go test ./...` from the Thrasymedes checkout to verify the CLI without live credentials. See the [M3 BUG-04 evidence](evals/bug-04/m3-evidence.md) for the scripted compaction and crash/resume gate.
 
 `run` sends one instruction. `chat` starts a session and sends one turn per non-empty stdin line; EOF exits. `resume SESSION_ID` opens an existing session and waits for a new line before calling the model. Without an ID, `resume` selects the most recently written session in your state directory. Run it from the original workspace with the same `THRAS_PROJECT_CHECK` argv (or leave it unset if originally disabled). Omit `--provider` and `--model` to reuse the session’s pinned route. OpenAI API-key sessions require the original `OPENAI_API_KEY`; the header stores only an opaque fingerprint of that key. ChatGPT plan sessions require the original signed-in registration, not the original token. Both line commands stop on a failed, cancelled, or approval-blocked turn. They write prompts and the session ID to stderr. With `--output jsonl`, stdout streams task events; `--output json` returns an array of results for `chat` and `resume`, and one result for `run`. If `chat` or `resume` reaches EOF without a non-empty instruction, JSONL prints a `session.idle` status with the real session ID and JSON returns it as the sole array entry. No turn is created and no model is called. Structured setup and log failures are `cli.error` records with a `phase`, separate from task events.
 
 All three commands can read files and propose replacements of existing regular UTF-8 files. An edit shows the workspace, target and complete quoted before/after contents on stderr. Type `yes` and press Enter to approve just that proposal. Stdin and stderr must refer to the same terminal; stdout can be redirected independently. JSONL approval events identify the request, tool and decision without the rendered review or prompt. `--non-interactive` or unavailable approval records the blocked request and exits **3** (`approval_required`), including for nested edits. Denied or stale edits leave the file unchanged and return a refusal to the model. Cancellation exits **130** and does not undo published changes.
+
+### Context budgets
+
+`thras context --explain SESSION_ID` reads the session from its original workspace without contacting the provider. It shows the current budget, the estimated input by contributor, and any compaction checkpoints. Provider-reported token usage is recorded separately; the estimate is one token per byte of the projected input. When the exact route has no configured limits, the CLI applies a 64 KiB local input ceiling, not an inferred provider window.
+
+Add `context_limits` to the trusted user config above to opt into route-specific limits:
+
+```yaml
+context_limits:
+  - provider: openai-chat-completions
+    endpoint: "lab-a http://127.0.0.1:8000/v1"
+    account: gateway-a
+    model: vendor/coding-model
+    context_window: 128000
+    output_limit: 4096
+    soft_percent: 75
+```
+
+For custom endpoints, copy the pinned endpoint identity (name and base URL) and account from the session route. For `chatgpt`, use `https://api.openai.com/v1` and the account selected for the session. For `openai`, use that same URL and the session header’s `credential_fingerprint` as the account; never put the API key in YAML. Configured windows reserve the output allowance and 1,024 tokens for framing. The ChatGPT plan API does not accept an output-cap field; its configured allowance reserves budget locally. Correcting a limit applies when you next reopen the same route.
+
+`thras compact SESSION_ID` asks the pinned provider to replace older resolved exchanges with a summary without starting a turn. The original journal stays intact. A compaction attempt does not execute tools; later turns can use `read_evidence` to page through retained results or traces by reference.
+
+### Handoffs
+
+```sh
+thras handoff save --decisions 'Keep the current route' --next 'Add a regression test' SESSION_ID
+thras handoff show HANDOFF_ID
+thras run --handoff HANDOFF_ID 'Continue with the regression test'
+```
+
+Save after a completed turn. Use `--check RUN_ID` (repeatable) to attach selected historical check receipts. Import starts a new session in the original workspace on the original route. It carries the handoff, not the source conversation, prior approvals, or a claim that the checks still pass.
 
 ### Code Mode and project checks
 

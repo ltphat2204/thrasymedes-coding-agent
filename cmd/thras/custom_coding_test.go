@@ -109,7 +109,7 @@ func TestCustomCodingFixture(t *testing.T) {
 				}
 			}
 			slices.Sort(names)
-			if !slices.Equal(names, []string{"edit_file", "read_file", "run_project_check"}) {
+			if !slices.Equal(names, []string{"edit_file", "read_evidence", "read_file", "run_project_check"}) {
 				t.Errorf("unexpected direct broker declarations: %v", names)
 			}
 			if len(req.Messages) != 2 || req.Messages[1]["content"] != prompt {
