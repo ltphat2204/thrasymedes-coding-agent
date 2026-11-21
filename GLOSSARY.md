@@ -16,6 +16,18 @@ A point between model requests where no tool call is awaiting an outcome. It can
 **Compaction checkpoint**:
 An accepted summary and the exchanges it replaces in the model's view. A compaction checkpoint is not a workspace checkpoint.
 
+**Direct mode**:
+A session works in the developer's existing checkout, which may already contain user changes.
+
+**Managed worktree**:
+A separate checkout assigned to a session on a task branch. It starts without the developer's uncommitted changes and is not a sandbox.
+
+**Agent-only change**:
+A change attributable to a completed, approved agent edit, including an edit made through Code Mode. User edits, project-check side effects, and unknown tool outcomes are not agent-only changes.
+
+**Workspace checkpoint**:
+A record of a completed, approved edit and the before-and-after state needed to determine whether it can be undone. One checkpoint covers one file edit, not a whole turn or Code Mode script.
+
 **Handoff**:
 A durable record of a completed work unit's decisions, recorded verification evidence, and next work that a developer can carry into a fresh session in the same workspace. It does not transfer approvals.
 

@@ -1,6 +1,6 @@
 # ATS-0001 — Thrasymedes acceptance test specification
 
-**Status:** Draft · **Revision:** 0.17
+**Status:** Draft · **Revision:** 0.18
 
 Source requirements are in the [SRS](srs.md) and expected behavior is in the [FSD](fsd.md). Section numbers from RFC-0001 v0.9 are retained for traceability. The cases and phase gates below describe planned evidence.
 
@@ -62,8 +62,15 @@ M3 delivers [PR-04](prd.md#product-requirements) through [SR-04](srs.md#sr-04), 
 
 ### M4 — macOS/Node coding intelligence and safe workspace
 
-- Node monorepo detection, `typescript-language-server` client (definition/references/symbols/diagnostics), Git status/diff, direct mode checkpoint journal, conflict-aware restore, managed worktree mode, CLI agent-only diff review.
-- **Exit:** edits in a dirty repo do not erase user changes; direct rollback refuses unsafe overwrites; worktree branch is isolated; LSP follows references across TS packages.
+M4 delivers PR-05 through [SR-05](srs.md#sr-05), with milestone evidence under [SR-10](srs.md#sr-10). See the [milestone scope](../../milestones/0005-code-intelligence-and-workspace.md) and [workspace attribution decision](../../adr/0011-attribute-workspace-changes-to-completed-edits.md).
+
+| ID | Scenario and expected evidence | Requirements and behavior |
+|---|---|---|
+| M4-AC-01 | Start in a dirty checkout with staged, unstaged, and untracked user content. Approve a direct edit and a nested Code Mode edit. Local Git status shows the live checkout; session diff shows only attributable completed agent changes without inference. A same-file user edit after the agent edit must not enter the agent-only patch. An ambiguous change between approved edits is reported, not combined into an attributed patch. | [SR-05](srs.md#sr-05); [FSD §14.2](fsd.md#142-workspace-selection-adr-0004) |
+| M4-AC-02 | Undo the newest unreverted checkpoint for an affected path and preserve the exact previous bytes and mode without modifying the index. Refuse stale or unknown paths, non-newest checkpoints, and attempts in another checkout. Exercise interruption at the edit/result and restore boundaries; neither replay, inferred success, nor inferred restore is allowed. Serialize simultaneous Thrasymedes mutations within the same workspace. | [SR-05](srs.md#sr-05); [FSD §§12](fsd.md#12-persistence-resume-and-safety), [14.2](fsd.md#142-workspace-selection-adr-0004) |
+| M4-AC-03 | Explicitly select a managed worktree from a dirty checkout with a valid commit. The task branch starts at that commit, the original index and files are unchanged, local ignored secrets and dependencies are not copied, and no hook/filter or submodule setup runs. Resume from the saved worktree identity; refuse a moved, missing, replaced, or unverified checkout without falling back. Exit leaves the task branch and worktree intact. | [SR-05](srs.md#sr-05); [FSD §14.2](fsd.md#142-workspace-selection-adr-0004) |
+| M4-AC-04 | Detect npm/pnpm members, lockfiles, TypeScript configs, and script names without running or installing anything. The installed language server only starts on explicit opt-in, receives no provider credentials, has bounded requests/results, and leaves ordinary tools usable when disabled or unavailable. Prove real cross-package navigation and diagnostics on the pinned TS-01 pnpm fixture: a scripted provider follows references through the real CLI and the external verifier checks the approved symbol edits, typecheck, and unchanged unrelated string. | [SR-05](srs.md#sr-05); [FSD §14.1](fsd.md#141-macos--nodejstypescript-project-intelligence) |
+| M4-AC-05 | Capture deterministic test results, fixture/toolchain versions, elapsed time, tool outcomes, changed paths, and a failure review. A mocked or skipped real-LSP run does not close M4-AC-04. No new live model trial is required. | [SR-10](srs.md#sr-10); [ATS §§21.4](#214-quantitative-metrics--definitions-and-denominators), [21.9](#219-human-review-rubric-and-failure-taxonomy) |
 
 ### M5 — Skills, MCP, hooks, memory and bounded coding documentation
 

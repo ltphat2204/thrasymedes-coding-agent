@@ -1,6 +1,6 @@
 # FSD-0001 — Thrasymedes functional specification
 
-**Status:** Draft · **Revision:** 0.19
+**Status:** Draft · **Revision:** 0.20
 
 Describes behavior and interfaces for the [system requirements](srs.md). The [ATS](ats.md) defines acceptance evidence. See the [SAD](sad.md) for component architecture and shared interfaces. Section numbers from RFC-0001 v0.9 are retained for traceability. Code samples are design illustrations.
 
@@ -35,14 +35,16 @@ thras models list --endpoint lab-a
 thras run --provider chatgpt --model MODEL_ID 'Fix parser timeout'
 thras run --endpoint lab-a --model vendor/coding-model 'Fix parser timeout' # explicit custom route (M1)
 thras run --output jsonl 'Fix parser timeout'
-thras diff                       # review agent-only changes, separate from user pre-existing edits
-thras review                     # interactive CLI diff review
-thras checkpoint list            # inspect recoverable snapshots
-thras undo --checkpoint <id>     # conflict-aware restore; never reset --hard
-thras run --workspace worktree 'Refactor auth module'
+thras git status [--session ID]  # live checkout status, not attribution
+thras diff --session ID           # agent-only patch, separate from user edits
+thras review                     # interactive CLI diff review (M6)
+thras checkpoint list --session ID
+thras undo --checkpoint ID      # direct, conflict-aware restore; never reset --hard
+thras run --workspace worktree 'Refactor a module'
+thras project [--session ID]    # read-only Node workspace discovery
 thras git propose                # bind exact diff/commit tree to a proposal
 thras git approve <proposal-id>  # commit requires separate approval
-thras lsp references ...         # near-core TypeScript/JavaScript code intelligence
+thras lsp --enable-lsp references PATH LINE CHARACTER # zero-based UTF-16 position
 thras memory recall 'auth decisions'
 thras delegate status            # inspect child coding agents and scopes
 thras prefs list                 # inspect explicit personal/project preferences
@@ -719,6 +721,8 @@ MVP requires **capture + inspect + explicit preference editing**. Proposal gener
 - Discover `package.json`, lockfiles (`pnpm-lock.yaml`, `package-lock.json`, `yarn.lock`, `bun.lock`/`bun.lockb`), `tsconfig.json`, workspace packages, script names, test and lint/typecheck commands; do not implicitly install dependencies or run package lifecycle scripts.
 - Implement a Go LSP client starting with `typescript-language-server` and the repository's TypeScript version when available; expose definition, references, hover, document/workspace symbols and diagnostics. The language server owns semantic symbol indexing initially. Do **not** build a separate persistent graph/vector index before measuring missed retrieval and performance on actual repos.
 - Optional `docs.fetch` is bounded, access-controlled and intended only for implementation-related documentation/issues. No general-purpose internet research or browser-agent mission scope.
+- M4 discovers npm and pnpm workspace members and recognizes the listed lockfiles. Discovery does not add executable package checks; the M2 check surface remains unchanged.
+- `--enable-lsp` explicitly authorizes language-server and project-toolchain launch for the current `run`, `chat`, `resume`, or local `lsp` invocation. Resolve the installed server through trusted paths outside the checkout, launch without provider credentials, and use bounded, cancellable requests and results scoped to the selected workspace. The server may load project code; use only in a trusted workspace. Missing or disabled LSP does not prevent ordinary coding. The CLI and direct broker tools share the same operations and coordinate convention. M4 does not expose LSP in Code Mode.
 - Sandbox capabilities must be probed on each supported macOS configuration; explain which restrictions are enforced. A local project running `npm`, `pnpm` or `bun` scripts requires policy enforcement at the process boundary.
 
 ### 14.2 Workspace selection ([ADR-0004](../../adr/0004-use-hybrid-workspaces.md))
@@ -731,7 +735,11 @@ MVP requires **capture + inspect + explicit preference editing**. Proposal gener
 | Target-C simultaneous writing tasks | one `worktree` per writer | Distinct branches and isolated file trees; not an OS sandbox |
 | CLI explicit override | requested mode if policy permits | Never switch after edits without a reviewed migration/checkpoint |
 
-Each mutation group has a snapshot of preimages, postimage hashes, file modes, changed paths and event/trace references. An atomic write protects one file, **not a whole multi-file sequence**. On failure, restore only when the postimage still matches; user-intervened files are preserved and conflicts reported. Git metadata/index modifications are never a generic shell privilege. Test/build processes may create untracked artifacts; do not delete unknown files or user changes as part of rollback.
+In M4 mode selection is explicit: default to direct in the existing supported checkout or plain directory. `run` and `chat` accept `--workspace worktree` to start on a separate task branch from the current commit of a conventional Git repository. Persist and verify the selected checkout identity; resume and local session commands require that checkout, not the source checkout. No mode switching, checkout hooks, external filters, submodule setup, dependency installation, or copying unstaged, staged, untracked or ignored user contents. Exit retains the task branch and worktree. Automatic routing and integration are deferred. For commands with an optional `--session ID`, supply the owning ID to operate in a managed worktree.
+
+Each approved broker edit (including a nested Code Mode edit) records exact bounded preimages and postimages, hashes, file modes, the affected path's staged baseline, and source event references in the private session journal. Record intent before publication. Require a durable completion to attribute a change; interruption of an edit or restore leaves the path unknown, even if the expected bytes are present, and never triggers replay. Keep raw checkpoints out of model context and evidence lookup. `thras diff --session ID` reviews recorded transitions, not current `git diff HEAD`; report ambiguous overlap and unknown outcomes separately. `thras git status` describes the live checkout. These local commands make no provider calls.
+
+In direct mode, explicitly restore one newest unreverted checkpoint for its path only while the current postimage still matches; preserve intervening user changes, file modes, and the Git index. Serialize Thrasymedes mutations within a workspace and revalidate immediately before publishing; external editors need not cooperate. A Code Mode script is **not** a transaction. Test/build side effects and unknown changes are not included in the agent-only diff or automatically undone. See [ADR-0011](../../adr/0011-attribute-workspace-changes-to-completed-edits.md).
 
 ### 14.3 Review-gated Git operations ([ADR-0005](../../adr/0005-gate-git-actions-on-reviewed-proposals.md))
 
