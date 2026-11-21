@@ -40,7 +40,8 @@ func workflowGate(t *testing.T, c cliFixture, out []byte) (string, session.Gate)
 	}
 	id := strings.Fields(string(m[0]))[1]
 	var gate session.Gate
-	if err := json.Unmarshal(expectExit(t, c.cmd("", "gate", "show", strings.TrimSuffix(id, ";")), 0), &gate); err != nil {
+	shown, _ := worktreeRun(t, c.cmd("", "gate", "show", strings.TrimSuffix(id, ";")), 0)
+	if err := json.Unmarshal(shown, &gate); err != nil {
 		t.Fatal(err)
 	}
 	return string(m[1]), gate

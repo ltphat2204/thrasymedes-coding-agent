@@ -28,7 +28,7 @@ func TestAdaptiveInvestigationOnly(t *testing.T) {
 	var calls atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body := readRequest(t, r)
-		if !strings.Contains(body, `"name":"read_file"`) || strings.Contains(body, `"name":"edit_file"`) || !strings.Contains(body, "code-investigation planning phase") {
+		if !strings.Contains(body, `"name":"read_file"`) || strings.Contains(body, `"type":"function","name":"edit_file"`) || !strings.Contains(body, "code-investigation planning phase") {
 			t.Errorf("incorrect investigation request: %s", body)
 		}
 		switch calls.Add(1) {
@@ -121,13 +121,13 @@ func TestAdaptivePlanRevisionAndExistingRunner(t *testing.T) {
 		t.Fatal("approval itself started a writer")
 	}
 	child, qa := workflowGate(t, c, expectExit(t, c.cmd(server.URL, "resume", "--non-interactive", id), 3))
-	expectExit(t, c.cmd("", "gate", "approve", qa.ID, qa.Kind, qa.Fingerprint), 0)
+	worktreeRun(t, c.cmd("", "gate", "approve", qa.ID, qa.Kind, qa.Fingerprint), 0)
 	same, qa := workflowGate(t, c, expectExit(t, c.cmd(server.URL, "resume", "--non-interactive", id), 3))
 	if child != same {
 		t.Fatal("parent resume did not reuse the runner")
 	}
 	expectExit(t, c.cmd("", "gate", "approve", qa.ID, qa.Kind, qa.Fingerprint), 0)
-	expectExit(t, c.cmd(server.URL, "workflow", "resume", "--non-interactive", child), 0)
+	worktreeRun(t, c.cmd(server.URL, "workflow", "resume", "--non-interactive", child), 0)
 	if calls.Load() != 8 {
 		t.Fatal("unexpected replay or missing work")
 	}

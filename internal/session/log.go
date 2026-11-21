@@ -43,22 +43,23 @@ type Event struct {
 }
 
 type Header struct {
-	TicketWorkflowOwner   string           `json:"ticket_workflow_owner,omitempty"`
-	TicketWorkflow        bool             `json:"ticket_workflow,omitempty"`
-	PinnedReview          bool             `json:"pinned_review,omitempty"`
-	Workspace             string           `json:"workspace"`
-	WorkspaceMode         string           `json:"workspace_mode,omitempty"`
-	GitBacked             bool             `json:"git_backed,omitempty"`
-	ManagedWorktree       *ManagedWorktree `json:"managed_worktree,omitempty"`
-	Device                uint64           `json:"device"`
-	Inode                 uint64           `json:"inode"`
-	Provider              string           `json:"provider"`
-	Endpoint              string           `json:"endpoint,omitempty"`
-	Account               string           `json:"account,omitempty"`
-	Model                 string           `json:"model"`
-	CheckDigest           string           `json:"project_check_digest,omitempty"`
-	NPMChecks             []NPMCheck       `json:"npm_checks,omitempty"`
-	CredentialFingerprint string           `json:"credential_fingerprint,omitempty"`
+	AdaptiveTicketWorkflow bool             `json:"adaptive_ticket_workflow,omitempty"`
+	TicketWorkflowOwner    string           `json:"ticket_workflow_owner,omitempty"`
+	TicketWorkflow         bool             `json:"ticket_workflow,omitempty"`
+	PinnedReview           bool             `json:"pinned_review,omitempty"`
+	Workspace              string           `json:"workspace"`
+	WorkspaceMode          string           `json:"workspace_mode,omitempty"`
+	GitBacked              bool             `json:"git_backed,omitempty"`
+	ManagedWorktree        *ManagedWorktree `json:"managed_worktree,omitempty"`
+	Device                 uint64           `json:"device"`
+	Inode                  uint64           `json:"inode"`
+	Provider               string           `json:"provider"`
+	Endpoint               string           `json:"endpoint,omitempty"`
+	Account                string           `json:"account,omitempty"`
+	Model                  string           `json:"model"`
+	CheckDigest            string           `json:"project_check_digest,omitempty"`
+	NPMChecks              []NPMCheck       `json:"npm_checks,omitempty"`
+	CredentialFingerprint  string           `json:"credential_fingerprint,omitempty"`
 }
 
 type Log struct {
@@ -284,7 +285,10 @@ func (l *Log) load(allowIncompleteTail bool) error {
 	if first.Type != "session.started" || first.Sequence != 1 || first.TaskID != "" || first.Parent != "" ||
 		json.Unmarshal(first.Data, &l.Header) != nil || l.Header.Inode == 0 || !filepath.IsAbs(l.Header.Workspace) ||
 		(!l.Header.TicketWorkflow && (l.Header.Provider == "" || l.Header.Model == "")) ||
-		(l.Header.TicketWorkflow && (l.Header.PinnedReview || l.Header.Provider != "" || l.Header.Model != "")) {
+		(l.Header.TicketWorkflow && (l.Header.PinnedReview ||
+			(l.Header.AdaptiveTicketWorkflow && (l.Header.Provider == "" || l.Header.Model == "")) ||
+			(!l.Header.AdaptiveTicketWorkflow && (l.Header.Provider != "" || l.Header.Model != "")))) ||
+		(l.Header.AdaptiveTicketWorkflow && !l.Header.TicketWorkflow) {
 		return invalidLog
 	}
 	return nil

@@ -396,6 +396,9 @@ func (s *Session) turn(ctx context.Context, prompt string, approve agent.Approve
 				return session.Event{}, agent.Outcome{}, errors.New("missing recorded planning findings")
 			}
 			out = agent.Outcome{Status: "completed", Text: planFindings(draft)}
+			if _, err := emit("model.delta", taskID, struct{ Text string }{out.Text}); err != nil {
+				return session.Event{}, agent.Outcome{}, err
+			}
 		}
 		finished, recordErr := s.log.Record(taskID, "task.finished", taskID, out)
 		if recordErr != nil || planErr != nil || gate.ID == "" {

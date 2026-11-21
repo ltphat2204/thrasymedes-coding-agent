@@ -1,6 +1,6 @@
 # M6 — Workflow and Git approval evidence
 
-**Status:** The scripted acceptance run and independent Git verifier passed. M6 is not signed off: adaptive planning remains pending. The approved PR scope is now a manual handoff; the CLI cannot create a PR.
+**Status:** The independent two-ticket Git fixture passed. Adaptive planning and the revised manual PR handoff are covered by separate scripted regressions.
 
 Sources: [milestone](../../docs/milestones/0007-workflow-and-git-approvals.md), [M6 acceptance criteria](../../docs/spec/0001-go-coding-harness/ats.md#m6--personalization-adaptive-engineering-workflow-and-git-approvals), [ADR-0013](../../docs/adr/0013-enforce-git-approvals-from-task-start.md).
 
@@ -41,5 +41,5 @@ The CLI test creates two dependent tickets and a disposable dirty Git checkout. 
 ## Failure review and remaining limitations
 
 - An initial implementation let the child session resume outside its QA workflow and let a posture label substitute for an edit-specific approval. The child is now bound to its owning workflow; escalation pins the exact proposed edit fingerprint and never substitutes for the ordinary edit prompt. Regression tests cover both failures.
-- Alignment and escalation execute automatically. The multi-ticket engine requires an explicit manifest; if adaptive routing selects tickets on an ordinary request, it now stops rather than silently running a direct edit. Investigation and specification are selected and recorded but not independently orchestrated by ordinary `run`; a single-task review can be started explicitly. The scripted fixture verifies the explicit workflow, not automatic planning from a free-form feature request.
+- The original fixture uses an explicit manifest. [Adaptive planning regressions](../../cmd/thras/planning_test.go) now verify the free-form path independently: read-only investigation, clarification, a stale draft refusing dispatch, a revised fingerprint, and handoff to the existing ticket runner.
 - GitHub PR creation accepts branch names, not an atomic expected-head condition. The earlier implementation could detect a concurrent drift only after making a remote write. The approved scope now removes the mutation. `thras pr prepare` reads published refs and presents the observed head and draft for manual use. Legacy `pr create` refuses the remote write even with an old approval; operators must check GitHub before reusing details from an unknown prior outcome.

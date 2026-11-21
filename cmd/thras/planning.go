@@ -30,7 +30,7 @@ func resumePlannedTickets(ctx context.Context, s *app.Session, gate session.Gate
 	}()
 	if gate.Status == session.GateApproved {
 		_, err = s.ConsumeTicketPlan(ctx, gate, func(draft app.PlanDraft, header session.Header) (string, error) {
-			header.TicketWorkflow = true
+			header.TicketWorkflow, header.AdaptiveTicketWorkflow = true, true
 			log, err = session.Create(header, info)
 			if err != nil {
 				return "", err
