@@ -89,6 +89,9 @@ func Open(cfg Config) (*Session, error) {
 			return nil, err
 		}
 		saved := &s.log.Header
+		if saved.TicketWorkflow {
+			return nil, errors.New("resume ticket workflows with thras workflow resume RUN_ID")
+		}
 		if saved.PinnedReview {
 			return nil, errors.New("pinned reviews cannot be resumed; start a fresh review")
 		}

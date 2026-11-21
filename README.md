@@ -86,6 +86,31 @@ Run `go test ./...` from the Thrasymedes checkout to verify the CLI without live
 
 `run` sends one instruction. `chat` starts a session and sends one turn per non-empty stdin line; EOF exits. `resume SESSION_ID` opens an existing session and waits for a new line before calling the model. Without an ID, `resume` selects the most recently written session in your state directory. Run it from the original workspace with the same `THRAS_PROJECT_CHECK` argv (or leave it unset if originally disabled). Omit `--provider` and `--model` to reuse the session’s pinned route. OpenAI API-key sessions require the original `OPENAI_API_KEY`; the header stores only an opaque fingerprint of that key. ChatGPT plan sessions require the original signed-in registration, not the original token. Both line commands stop on a failed, cancelled, or approval-blocked turn. They write prompts and the session ID to stderr. With `--output jsonl`, stdout streams task events; `--output json` returns an array of results for `chat` and `resume`, and one result for `run`. If `chat` or `resume` reaches EOF without a non-empty instruction, JSONL prints a `session.idle` status with the real session ID and JSON returns it as the sole array entry. No turn is created and no model is called. Structured setup and log failures are `cli.error` records with a `phase`, separate from task events.
 
+### Serial ticket workflows (plain directories)
+
+From the workspace, pass `thras workflow run --non-interactive workflow.json` a manifest with workspace-relative ticket/spec and standards files. Omit `--non-interactive` to allow ordinary terminal prompts for edits and checks; QA still requires a separate decision.
+
+```json
+{
+  "standards": ["AGENTS.md"],
+  "tickets": [
+    {"id": "parser", "spec": "parser.md", "acceptance": ["Parse empty input"]},
+    {"id": "cli", "depends_on": ["parser"], "spec": "cli.md", "acceptance": ["Report empty input clearly"]}
+  ]
+}
+```
+
+The runner dispatches the first ready ticket in manifest order. Each ticket has a fresh implementation session and a separate read-only review session. `WAITING_APPROVAL` (exit code `3`) prints the QA gate ID and fingerprint, alongside the workflow run ID. Inspect the gate and its referenced review before deciding:
+
+```sh
+thras gate show GATE_ID
+thras review show REVIEW_SESSION_ID
+thras gate approve GATE_ID qa FINGERPRINT  # or: thras gate reject GATE_ID qa FINGERPRINT
+thras workflow resume --non-interactive RUN_ID
+```
+
+Resuming without a decision does not approve anything. Rejection retains work; `thras workflow resume --correct RUN_ID` continues that ticket's implementation and requests a fresh review and QA decision. An interrupted attempt with no recorded outcome is not replayed. The next ticket receives a handoff with references and historical check receipts, not the earlier transcript or approval authority. Git-backed ticket writers are disabled until the per-ticket commit boundary is available.
+
 ### Adaptive workflow selection
 
 New turns default to `--workflow auto`. A typo fix or an unclassified request starts with one implementation unit; routing does not call the model. Recognizable signals for scope or uncertainty can select additional phases. Posture (`focused`, `standard`, or `controlled`) is recorded separately. For example, a typo fix in a production credentials guide can still be `controlled`.

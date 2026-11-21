@@ -1,15 +1,20 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"flag"
 	"fmt"
 	"io"
+	"net/http"
 
 	"thrasymedes/internal/app"
 )
 
-func workflowCommand(args []string, stdout, stderr io.Writer) int {
+func workflowCommand(ctx context.Context, args []string, stdout, stderr io.Writer, transport http.RoundTripper) int {
+	if len(args) > 0 && (args[0] == "run" || args[0] == "resume") {
+		return ticketWorkflowCommand(ctx, args, stdout, stderr, transport)
+	}
 	const help = "Usage: thras workflow explain [--session ID] [--task TASK_ID]"
 	if len(args) == 0 || args[0] != "explain" {
 		fmt.Fprintln(stderr, help)

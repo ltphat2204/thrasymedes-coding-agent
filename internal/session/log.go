@@ -43,6 +43,7 @@ type Event struct {
 }
 
 type Header struct {
+	TicketWorkflow        bool             `json:"ticket_workflow,omitempty"`
 	PinnedReview          bool             `json:"pinned_review,omitempty"`
 	Workspace             string           `json:"workspace"`
 	WorkspaceMode         string           `json:"workspace_mode,omitempty"`
@@ -238,6 +239,16 @@ func openLogFile(dir, id string, flags int, lock bool) (*Log, error) {
 
 func (l *Log) Close() error { return l.file.Close() }
 
+// LastRecord returns the most recent record of the given type in the locked journal.
+func (l *Log) LastRecord(kind string) (Event, bool) {
+	for i := len(l.events) - 1; i >= 0; i-- {
+		if l.events[i].Type == kind {
+			return l.events[i], true
+		}
+	}
+	return Event{}, false
+}
+
 func (l *Log) NextTaskID() string { return l.eventID(l.seq + 1) }
 
 func (l *Log) eventID(seq uint64) string { return l.ID + ":" + strconv.FormatUint(seq, 10) }
@@ -269,8 +280,9 @@ func (l *Log) load(allowIncompleteTail bool) error {
 	}
 	first := l.events[0]
 	if first.Type != "session.started" || first.Sequence != 1 || first.TaskID != "" || first.Parent != "" ||
-		json.Unmarshal(first.Data, &l.Header) != nil || l.Header.Inode == 0 || l.Header.Provider == "" ||
-		l.Header.Model == "" || !filepath.IsAbs(l.Header.Workspace) {
+		json.Unmarshal(first.Data, &l.Header) != nil || l.Header.Inode == 0 || !filepath.IsAbs(l.Header.Workspace) ||
+		(!l.Header.TicketWorkflow && (l.Header.Provider == "" || l.Header.Model == "")) ||
+		(l.Header.TicketWorkflow && (l.Header.PinnedReview || l.Header.Provider != "" || l.Header.Model != "")) {
 		return invalidLog
 	}
 	return nil

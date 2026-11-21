@@ -24,6 +24,7 @@ type ReviewInputs struct {
 	SourceSession string           `json:"source_session"`
 	SourceFinish  string           `json:"source_finish"`
 	Patch         string           `json:"patch"`
+	Acceptance    []string         `json:"acceptance_criteria,omitempty"`
 	Spec          ReviewArtifact   `json:"spec"`
 	Standards     []ReviewArtifact `json:"standards"`
 	Verification  string           `json:"verification"`

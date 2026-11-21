@@ -43,7 +43,7 @@ func entrypointWithBrowser(args []string, stdout, stderr io.Writer, transport ht
 	}
 	switch args[0] {
 	case "workflow":
-		return workflowCommand(args[1:], stdout, stderr)
+		return workflowCommand(ctx, args[1:], stdout, stderr, transport)
 	case "resources", "prefs":
 		return m5GuidanceCommand(args[0], args[1:], stdout, stderr)
 	case "memory":
@@ -177,6 +177,8 @@ const usage = `Usage: thras run [OPTIONS] 'question'
        thras resources explain | resources skill NAME [REFERENCE]
        thras prefs explain [--session ID] | prefs edit user|project FILE
        thras workflow explain [--session ID] [--task TASK_ID]
+       thras workflow run [--provider PROVIDER | --endpoint ENDPOINT] [--model MODEL] [--non-interactive] MANIFEST
+       thras workflow resume [--correct] [--non-interactive] RUN_ID
        thras memory add|update|inspect|review|forget|recall ...
        thras mcp list | mcp load NAME (--stdio COMMAND [ARGS...] | --http URL) | mcp revoke NAME
        thras context --explain SESSION_ID

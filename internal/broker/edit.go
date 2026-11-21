@@ -125,6 +125,20 @@ func (b *Workspace) currentEdit(e edit) *os.Root {
 	return parent
 }
 
+// MatchesReviewedEdit verifies that the live file still has the reviewed postimage.
+func (b *Workspace) MatchesReviewedEdit(e session.Transition) bool {
+	if !b.workspaceStillSelected() {
+		return false
+	}
+	parent, name, err := b.checkedParent(e.Path)
+	if err != nil {
+		return false
+	}
+	defer parent.Close()
+	content, info, parentInfo, err := readPreimage(parent, name)
+	return err == nil && session.IdentifyFile(parentInfo) == e.Parent && session.Snapshot(content, info.Mode().Perm(), info) == e.After
+}
+
 const staleEdit = "edit is stale: the reviewed workspace path, identity, mode or contents changed"
 
 func (b *Workspace) applyEdit(ctx context.Context, e edit, start func() (string, error)) (agent.ToolResult, error) {
