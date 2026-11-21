@@ -58,21 +58,11 @@ func (b *Workspace) Undo(ctx context.Context, log *session.Log, id string) error
 	if path == "" {
 		return errors.New("checkpoint not found in the owning session")
 	}
-	var latest session.Checkpoint
-	for _, cp := range checkpoints {
-		if cp.Path != path {
-			continue
-		}
-		switch cp.Status {
-		case "unknown", "undo unknown":
-			return errors.New("path has an unknown outcome; inspect it manually")
-		case "completed":
-			if latest.ID != "" && (latest.Edit.After != cp.Edit.Before || latest.Edit.Parent != cp.Edit.Parent) {
-				return errors.New("checkpoint path has ambiguous intervening changes; inspect it manually")
-			}
-			latest = cp
-		}
+	change := session.WorkspaceChanges(checkpoints)[path]
+	if change.Problem != "" {
+		return errors.New("checkpoint path has " + change.Problem + "; inspect it manually")
 	}
+	latest := change.Latest
 	if latest.ID != id {
 		return errors.New("undo requires the newest unreverted completed checkpoint for this path")
 	}

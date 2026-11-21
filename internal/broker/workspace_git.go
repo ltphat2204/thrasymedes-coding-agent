@@ -81,7 +81,9 @@ func (b *Workspace) GitStatus(ctx context.Context) (string, error) {
 		}
 		config = append(config, "-c", key+"="+value)
 	}
-	out, err := b.inspectGit(ctx, 1<<20, config, []string{"-c", "core.quotePath=true", "status", "--porcelain=v1", "--untracked-files=normal", "--ignore-submodules=all", "--no-renames"})
+	// Show staged and checked-out Gitlink changes, but do not run nested
+	// worktree comparisons under a submodule's own filter configuration.
+	out, err := b.inspectGit(ctx, 1<<20, config, []string{"-c", "core.quotePath=true", "status", "--porcelain=v1", "--untracked-files=normal", "--ignore-submodules=dirty", "--no-renames"})
 	if err != nil {
 		return "", errors.New("could not inspect Git status")
 	}

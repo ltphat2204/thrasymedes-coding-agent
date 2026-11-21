@@ -111,6 +111,15 @@ func TestDiscoverBoundsWork(t *testing.T) {
 			t.Fatalf("discovery = %+v, %v", got, err)
 		}
 	})
+	t.Run("brace alternatives share the pattern budget", func(t *testing.T) {
+		root := t.TempDir()
+		writeMetadataFixture(t, root, "package.json", `{"workspaces":["packages/*","!`+strings.Repeat("{a,b}", 10)+`"]}`)
+		writeMetadataFixture(t, root, "packages/lib/package.json", `{"name":"lib"}`)
+		got, err := Discover(root)
+		if err != nil || !got.Truncated || len(got.Packages) != 1 {
+			t.Fatalf("discovery = %+v, %v", got, err)
+		}
+	})
 	t.Run("depth limit", func(t *testing.T) {
 		root := t.TempDir()
 		writeMetadataFixture(t, root, "pnpm-workspace.yaml", "packages: ['**']\n")

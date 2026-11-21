@@ -34,8 +34,14 @@ func TestWorkspaceCheckpointReviewAndUndo(t *testing.T) {
 		return string(out)
 	}
 	git("init", "-q")
+	git("-c", "user.email=fixture@example.test", "-c", "user.name=Fixture", "commit", "--allow-empty", "-qm", "baseline")
 	c.file("work.txt", "staged\nold\n")
 	git("add", "work.txt")
+	head := strings.TrimSpace(git("rev-parse", "HEAD"))
+	git("update-index", "--add", "--cacheinfo", "160000,"+head+",vendor/submodule")
+	if err := os.MkdirAll(filepath.Join(c.workspace, "vendor/submodule"), 0700); err != nil {
+		t.Fatal(err)
+	}
 	index := git("ls-files", "--stage")
 	c.file("work.txt", "dirty baseline\nold\n")
 	c.file("untracked.txt", "my draft\n")
@@ -63,7 +69,7 @@ func TestWorkspaceCheckpointReviewAndUndo(t *testing.T) {
 	if !strings.Contains(patch, "-old\n+new\n") || strings.Contains(patch, "later user edit") || strings.Contains(patch, "+dirty baseline") {
 		t.Fatalf("wrong patch: %s", patch)
 	}
-	if status := local("git", "status"); !strings.Contains(status, "AM work.txt") || !strings.Contains(status, "?? untracked.txt") {
+	if status := local("git", "status"); !strings.Contains(status, "AM work.txt") || !strings.Contains(status, "?? untracked.txt") || !strings.Contains(status, "A  vendor/submodule") {
 		t.Fatalf("wrong live status: %s", status)
 	}
 	if out, err := c.cmd("", "undo", "--checkpoint", list[0].ID).CombinedOutput(); err == nil || !strings.Contains(string(out), "stale") {
@@ -76,6 +82,18 @@ func TestWorkspaceCheckpointReviewAndUndo(t *testing.T) {
 		t.Fatalf("foreign workspace accepted: %s", out)
 	}
 	c.file("work.txt", "dirty baseline\nnew\n")
+	path := filepath.Join(c.workspace, "work.txt")
+	if err := os.Chmod(path, 0751|os.ModeSetgid); err != nil {
+		t.Fatal(err)
+	}
+	if info, err := os.Stat(path); err == nil && info.Mode()&os.ModeSetgid != 0 {
+		if out := workspaceExit(t, c.cmd("", "undo", "--checkpoint", list[0].ID), 1); !strings.Contains(out, "stale") {
+			t.Fatalf("undo accepted a later special-mode change: %s", out)
+		}
+	}
+	if err := os.Chmod(path, 0751); err != nil {
+		t.Fatal(err)
+	}
 	local("undo", "--checkpoint", list[0].ID)
 	c.content("work.txt", "dirty baseline\nold\n")
 	c.content("untracked.txt", "my draft\n")

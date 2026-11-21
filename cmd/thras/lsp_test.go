@@ -49,6 +49,7 @@ func TestLSPServerProcess(t *testing.T) {
 	publish := func(u string, version int, items []obj) {
 		send(obj{"method": "textDocument/publishDiagnostics", "params": obj{"uri": u, "version": version, "diagnostics": items}})
 	}
+	var broken bool
 	for {
 		header, err := r.ReadString('\n')
 		if err != nil {
@@ -70,7 +71,7 @@ func TestLSPServerProcess(t *testing.T) {
 		var result any
 		switch msg["method"] {
 		case "initialize":
-			result = obj{"capabilities": obj{}}
+			result = obj{"capabilities": obj{"executeCommandProvider": obj{"commands": []string{"typescript.tsserverRequest"}}}}
 		case "initialized":
 			// A server-initiated mutation is explicitly refused, not dispatched.
 			send(obj{"id": "forbidden", "method": "workspace/applyEdit", "params": obj{}})
@@ -81,11 +82,8 @@ func TestLSPServerProcess(t *testing.T) {
 				problem := obj{"range": span, "severity": 1, "code": 2322, "message": "example type mismatch"}
 				publish(a, 0, []obj{problem}) // stale even if no other result follows
 				publish(b, 0, []obj{problem}) // unrelated, stale document
-				if strings.Contains(doc["text"].(string), "broken") {
-					publish(a, 1, []obj{problem})
-				} else {
-					publish(a, 1, []obj{})
-				}
+				broken = strings.Contains(doc["text"].(string), "broken")
+				publish(a, 1, []obj{}) // a current syntax batch is not a clean semantic result
 			} else if doc["uri"] == b {
 				publish(b, 1, []obj{})
 			}
@@ -104,6 +102,24 @@ func TestLSPServerProcess(t *testing.T) {
 			result = []obj{{"name": "value", "kind": 13, "range": span, "selectionRange": span}}
 		case "workspace/symbol":
 			result = []obj{{"name": "value", "kind": 13, "location": loc(a)}, {"name": "valueFromDependency", "kind": 13, "location": loc(b)}}
+		case "workspace/executeCommand":
+			p := msg["params"].(obj)
+			args := p["arguments"].([]any)
+			if p["command"] != "typescript.tsserverRequest" || args[1].(obj)["file"] != a {
+				os.Exit(98)
+			}
+			items := []obj{}
+			switch args[0] {
+			case "semanticDiagnosticsSync":
+				if broken {
+					time.Sleep(400 * time.Millisecond) // beyond the old quiet period
+					items = append(items, obj{"startLocation": obj{"line": 1, "offset": 9}, "endLocation": obj{"line": 1, "offset": 14}, "category": "error", "code": 2322, "message": "example type mismatch"})
+				}
+			case "syntacticDiagnosticsSync", "suggestionDiagnosticsSync":
+			default:
+				os.Exit(99)
+			}
+			result = obj{"success": true, "body": items}
 		default:
 			if msg["id"] != "forbidden" || msg["error"].(obj)["code"] != float64(-32601) {
 				os.Exit(96)

@@ -11,7 +11,6 @@ import (
 	"path/filepath"
 	"strconv"
 
-	"thrasymedes/internal/app"
 	"thrasymedes/internal/broker"
 	"thrasymedes/internal/codeintel"
 	"thrasymedes/internal/projectintel"
@@ -106,10 +105,7 @@ func workspaceCommand(ctx context.Context, cmd string, args []string, stdout, st
 	}
 	var tools *broker.Workspace
 	if id != "" {
-		cwd, err = app.SelectWorkspace(header, cwd)
-		if err == nil {
-			tools, err = broker.OpenForSession(cwd, "", header, os.Getenv("OPENAI_API_KEY"))
-		}
+		tools, err = broker.OpenForSession(cwd, "", header, os.Getenv("OPENAI_API_KEY"))
 	} else {
 		tools, err = broker.Open(cwd, "", os.Getenv("OPENAI_API_KEY"))
 	}

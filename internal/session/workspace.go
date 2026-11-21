@@ -147,7 +147,7 @@ func (l *Log) Checkpoints() ([]Checkpoint, error) {
 				if prior.Path != u.restore.Path || prior.Status == "reverted" || prior.Status == "not applied" {
 					continue
 				}
-				if prior.Status == "completed" && prior.Edit.After == checkpoints[u.index].Edit.Before && prior.Edit.Parent == u.restore.Parent {
+				if prior.Status == "completed" && continuous(prior.Edit, checkpoints[u.index].Edit) {
 					prior.Edit.After.File = u.restore.After.File
 				}
 				break
@@ -160,6 +160,38 @@ func (l *Log) Checkpoints() ([]Checkpoint, error) {
 		}
 	}
 	return checkpoints, nil
+}
+
+type WorkspaceChange struct {
+	First, Latest Checkpoint
+	Problem       string
+}
+
+// WorkspaceChanges is the common attribution rule for review and restore.
+func WorkspaceChanges(checkpoints []Checkpoint) map[string]WorkspaceChange {
+	paths := make(map[string]WorkspaceChange)
+	for _, cp := range checkpoints {
+		p := paths[cp.Path]
+		switch cp.Status {
+		case "unknown", "undo unknown":
+			p.Problem = "unknown outcome"
+		case "completed":
+			if p.First.ID == "" {
+				p.First = cp
+			} else if p.Problem == "" && !continuous(p.Latest.Edit, cp.Edit) {
+				p.Problem = "ambiguous intervening changes"
+			}
+			p.Latest = cp
+		default:
+			continue
+		}
+		paths[cp.Path] = p
+	}
+	return paths
+}
+
+func continuous(first, next Transition) bool {
+	return first.After == next.Before && first.Parent == next.Parent
 }
 
 // InspectWorkspace allows read-only inspection of a valid journal prefix even

@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"syscall"
@@ -287,7 +288,8 @@ func (c *Client) query(ctx context.Context, request Request) (Result, error) {
 	}
 	var capabilities struct {
 		Capabilities *struct {
-			PositionEncoding string `json:"positionEncoding"`
+			PositionEncoding       string                      `json:"positionEncoding"`
+			ExecuteCommandProvider struct{ Commands []string } `json:"executeCommandProvider"`
 		} `json:"capabilities"`
 	}
 	if json.Unmarshal(init, &capabilities) != nil || capabilities.Capabilities == nil || (capabilities.Capabilities.PositionEncoding != "" && capabilities.Capabilities.PositionEncoding != "utf-16") {
@@ -304,16 +306,18 @@ func (c *Client) query(ctx context.Context, request Request) (Result, error) {
 		}
 	}
 	result := Result{Items: []Item{}, Truncated: truncated}
+	if request.Operation == Diagnostics && !slices.Contains(capabilities.Capabilities.ExecuteCommandProvider.Commands, diagnosticCommand) {
+		return Result{}, errors.New("TypeScript LSP diagnostics unavailable: server has no synchronous diagnostics bridge")
+	}
+	// TSLS can answer immediately after didOpen while its configured project
+	// is still loading, yielding empty or local-only results. A publication
+	// confirms it has processed opens; it does not prove analysis completed.
+	if err := p.awaitOpenedDocuments(ctx, docs); err != nil {
+		return Result{}, err
+	}
 	if request.Operation == Diagnostics {
 		err = c.diagnostics(ctx, p, docs[0], &result)
 	} else {
-		// TSLS can accept navigation immediately after didOpen while its
-		// configured project is still loading, yielding an empty or local-only
-		// result. The first diagnostic publication for an opened document
-		// confirms the server has processed it. This uses the query deadline.
-		if err := p.awaitOpenedDocument(ctx, docs); err != nil {
-			return Result{}, err
-		}
 		err = c.navigation(ctx, p, request, docs, &result)
 	}
 	if err != nil {

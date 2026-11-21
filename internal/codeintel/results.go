@@ -5,10 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"net/url"
-	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
-	"time"
 	"unicode"
 
 	"thrasymedes/internal/textsafe"
@@ -232,81 +231,55 @@ func (c *Client) symbols(ctx context.Context, symbols []symbol, docURI string, d
 	return true
 }
 
+const diagnosticCommand = "typescript.tsserverRequest"
+
 func (c *Client) diagnostics(ctx context.Context, p *transport, doc document, result *Result) error {
-	type diagnostic struct {
-		Range    *Range          `json:"range"`
-		Severity int             `json:"severity"`
-		Message  string          `json:"message"`
-		Code     json.RawMessage `json:"code"`
+	// TSLS pushes syntax and semantic batches without a completion marker.
+	// Only these fixed read-only requests may use its tsserver bridge. Never
+	// accept an arbitrary command from the caller or from the server.
+	path := c.fromURI(doc.uri)
+	if path == "" {
+		return errPath
 	}
-	var items []diagnostic
-	var path string
-	var quietUntil time.Time
-	for {
-		// TSLS push notifications are complete replacements, but startup may
-		// publish syntax diagnostics before the semantic pass has arrived. It
-		// advertises no pull/completion protocol, so settle a bounded quiet
-		// interval after the latest snapshot. Never infer clean from silence.
-		if !quietUntil.IsZero() {
-			if err := p.output.SetReadDeadline(quietUntil); err != nil {
-				return errServer
+	type tsPosition struct{ Line, Offset int }
+	type diagnostic struct {
+		StartLocation, EndLocation tsPosition
+		Message, Category          string
+		Code                       int
+	}
+	for i, phase := range []string{"syntacticDiagnosticsSync", "semanticDiagnosticsSync", "suggestionDiagnosticsSync"} {
+		id := i + 2
+		params := map[string]any{"command": diagnosticCommand, "arguments": []any{phase, map[string]any{
+			"file": doc.uri, "includeLinePosition": true,
+		}}}
+		if err := p.send(ctx, id, "workspace/executeCommand", params); err != nil {
+			return err
+		}
+		raw, err := p.response(ctx, id)
+		if err != nil {
+			return err
+		}
+		var reply struct {
+			Success bool
+			Body    []diagnostic
+		}
+		if json.Unmarshal(raw, &reply) != nil || !reply.Success || reply.Body == nil {
+			return errors.New("TypeScript LSP diagnostics unavailable: analysis did not complete")
+		}
+		for _, item := range reply.Body {
+			r := &Range{Position{item.StartLocation.Line - 1, item.StartLocation.Offset - 1}, Position{item.EndLocation.Line - 1, item.EndLocation.Offset - 1}}
+			if !validRange(r) || item.Message == "" {
+				return errProtocol
 			}
-			_, err := p.reader.Peek(1)
-			_ = p.output.SetReadDeadline(time.Time{})
-			if errors.Is(err, os.ErrDeadlineExceeded) {
-				// bufio consumes the deadline error, allowing subsequent reads.
+			severity := map[string]int{"error": 1, "warning": 2, "message": 3, "suggestion": 4}[item.Category]
+			if !c.add(result, Item{Path: path, Range: r, Severity: severity, Code: strconv.Itoa(item.Code), Text: item.Message}) {
 				break
 			}
-			if err != nil {
-				return errServer
-			}
 		}
-		m, err := p.receive(ctx)
-		if err != nil {
-			return err
-		}
-		if m.Method != "textDocument/publishDiagnostics" || len(m.ID) != 0 {
-			continue
-		}
-		var params struct {
-			URI         string          `json:"uri"`
-			Version     *int            `json:"version"`
-			Diagnostics json.RawMessage `json:"diagnostics"`
-		}
-		if json.Unmarshal(m.Params, &params) != nil || params.URI == "" {
-			return errProtocol
-		}
-		candidate := c.fromURI(params.URI)
-		if candidate == "" || fileURI(filepath.Join(c.workspace, candidate)) != doc.uri || (params.Version != nil && *params.Version != 1) {
-			continue
-		}
-		if len(params.Diagnostics) == 0 || params.Diagnostics[0] != '[' {
-			return errProtocol
-		}
-		items, err = listOrOne[diagnostic](params.Diagnostics, false)
-		if err != nil {
-			return err
-		}
-		path, quietUntil = candidate, time.Now().Add(350*time.Millisecond)
 	}
 	current, err := c.document(path)
 	if err != nil || current.text != doc.text {
 		return errors.New("TypeScript LSP diagnostics unavailable: the document changed during the query")
-	}
-	for _, item := range items {
-		if !validRange(item.Range) || item.Message == "" {
-			return errProtocol
-		}
-		var code string
-		if len(item.Code) > 0 {
-			var number json.Number
-			if json.Unmarshal(item.Code, &code) != nil && json.Unmarshal(item.Code, &number) == nil {
-				code = number.String()
-			}
-		}
-		if !c.add(result, Item{Path: path, Range: item.Range, Severity: item.Severity, Code: code, Text: item.Message}) {
-			break
-		}
 	}
 	return nil
 }

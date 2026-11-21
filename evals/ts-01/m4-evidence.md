@@ -25,7 +25,7 @@ The rerun passed in **6.08 s** (fixture preparation included; CLI and independen
 
 ## Acceptance and failure review
 
-See [M4-AC-01–05](../../docs/spec/0001-go-coding-harness/ats.md#m4--macosnode-coding-intelligence-and-safe-workspace).
+The M4-AC-01–05 labels below follow the implementation spec. They map to the [ATS M4 exit criteria](../../docs/spec/0001-go-coding-harness/ats.md#m4--macosnode-coding-intelligence-and-safe-workspace) and the [additional must-pass tests](../../docs/spec/0001-go-coding-harness/ats.md#additional-must-pass-tests-for-platform-workspace-git-delegation-and-risk-feedback): tests 37 and 39 cover edit attribution/restore (AC-01–02), test 40 covers isolation (AC-03), the M4 Node/LSP requirement covers AC-04, and the [shared milestone evidence standard](../../docs/milestones/README.md) covers AC-05.
 
 | Criterion | Observed evidence |
 | --- | --- |

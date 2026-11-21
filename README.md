@@ -99,7 +99,7 @@ thras project                       # read-only Node metadata, not runnable chec
 thras lsp --enable-lsp references packages/app/src/index.ts 0 10
 ```
 
-Run session-scoped commands from the original checkout. Undo is direct-mode only and restores one matching checkpoint; it never resets Git or updates the index. If a file differs from the recorded postimage or an operation has an unknown outcome, inspect the file manually. Resume never retries interrupted writes.
+Run session-scoped commands from the original checkout. `git status` shows staged Gitlink changes but not dirt inside nested submodule checkouts; it does not run external Git filters. Undo is direct-mode only and restores one matching checkpoint; it never resets Git or updates the index. If a file differs from the recorded postimage or an operation has an unknown outcome, inspect the file manually. Resume never retries interrupted writes.
 
 `thras run --workspace worktree 'Fix the bug'` and `thras chat --workspace worktree` create a separate branch and checkout at the current commit. The CLI reports the retained path on stderr. `cd` there to resume or review. Use `--session SESSION_ID` with `git status`, `project`, or `lsp` there. Local dependencies, ignored files, and uncommitted changes are not copied.
 
@@ -158,4 +158,4 @@ The session records each approval and observed check result, including the run I
 
 Sessions are private JSONL logs under `${XDG_STATE_HOME:-$HOME/.local/state}/thras/sessions/`, outside the workspace. The log restores conversation and recorded tool results as context, not as work to execute. If a durable tool start has no result, `resume` reports an unknown outcome: inspect the workspace before giving a fresh instruction. No action or approval is replayed. A busy session or a log with an unterminated final record is refused without appending. Older logs without a session header or (for the OpenAI API-key route) a credential fingerprint cannot be resumed.
 
-The broker supports plain trees and conventional Git checkouts, not gitfiles, linked worktrees or bare repositories. It rejects links and Git metadata. Edit publication uses an atomic replacement that retains basic permission bits, not inode identity, ACLs or extended attributes. Keep the workspace in place; the stale-file checks detect changes made while reviewing, but replacement is not compare-and-swap against a concurrent writer. This is not an OS sandbox.
+The broker supports plain directories, conventional Git checkouts, and session-verified Thrasymedes worktrees. It rejects unmanaged linked checkouts, bare repositories, links, and access to Git metadata. Edit publication uses an atomic replacement that retains basic permission bits, not inode identity, ACLs or extended attributes. Keep the workspace in place; the stale-file checks detect changes made while reviewing, but replacement is not compare-and-swap against a concurrent writer. This is not an OS sandbox.

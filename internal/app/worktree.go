@@ -16,21 +16,6 @@ import (
 	"thrasymedes/internal/session"
 )
 
-// SelectWorkspace binds a session-scoped local command to the same checkout
-// as resume. It never redirects a command launched in the source checkout.
-func SelectWorkspace(saved session.Header, cwd string) (string, error) {
-	workspace, err := canonicalWorkspace(cwd)
-	if err != nil {
-		return "", err
-	}
-	selected, err := broker.OpenForSession(workspace, "", saved)
-	if err != nil {
-		return "", err
-	}
-	_ = selected.Close()
-	return workspace, nil
-}
-
 func canonicalWorkspace(workspace string) (string, error) {
 	var err error
 	if workspace == "" {

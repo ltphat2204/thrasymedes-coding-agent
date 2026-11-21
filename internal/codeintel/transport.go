@@ -125,7 +125,7 @@ func (p *transport) receive(ctx context.Context) (message, error) {
 	return m, p.write(ctx, map[string]any{"jsonrpc": "2.0", "id": m.ID, "error": map[string]any{"code": -32601, "message": "Method not supported"}})
 }
 
-func (p *transport) awaitOpenedDocument(ctx context.Context, docs []document) error {
+func (p *transport) awaitOpenedDocuments(ctx context.Context, docs []document) error {
 	pending := make(map[string]bool, len(docs))
 	for _, doc := range docs {
 		pending[doc.uri] = true

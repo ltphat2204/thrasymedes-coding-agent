@@ -17,28 +17,7 @@ import (
 // WriteWorkspaceDiff attributes only uninterrupted recorded transitions. Live
 // contents cannot turn an edit into an attributed change (or vice versa).
 func WriteWorkspaceDiff(ctx context.Context, w io.Writer, checkpoints []Checkpoint) error {
-	type pathChanges struct {
-		first, last Transition
-		status      string
-	}
-	paths := make(map[string]pathChanges)
-	for _, cp := range checkpoints {
-		p := paths[cp.Path]
-		switch cp.Status {
-		case "unknown", "undo unknown":
-			p.status = "unknown outcome"
-		case "completed":
-			if p.first.Path == "" {
-				p.first = cp.Edit
-			} else if p.status == "" && (p.last.After != cp.Edit.Before || p.last.Parent != cp.Edit.Parent) {
-				p.status = "ambiguous intervening changes"
-			}
-			p.last = cp.Edit
-		default:
-			continue
-		}
-		paths[cp.Path] = p
-	}
+	paths := WorkspaceChanges(checkpoints)
 	names := make([]string, 0, len(paths))
 	for path := range paths {
 		names = append(names, path)
@@ -46,12 +25,12 @@ func WriteWorkspaceDiff(ctx context.Context, w io.Writer, checkpoints []Checkpoi
 	sort.Strings(names)
 	for _, path := range names {
 		p := paths[path]
-		if p.status != "" {
-			if _, err := fmt.Fprintf(w, "%q: %s; excluded from agent-only diff\n", path, p.status); err != nil {
+		if p.Problem != "" {
+			if _, err := fmt.Fprintf(w, "%q: %s; excluded from agent-only diff\n", path, p.Problem); err != nil {
 				return err
 			}
-		} else if p.first.Before.Bytes != p.last.After.Bytes {
-			if err := writePatch(ctx, w, path, p.first.Before.Bytes, p.last.After.Bytes); err != nil {
+		} else if before, after := p.First.Edit.Before.Bytes, p.Latest.Edit.After.Bytes; before != after {
+			if err := writePatch(ctx, w, path, before, after); err != nil {
 				return err
 			}
 		}

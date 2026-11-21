@@ -102,30 +102,100 @@ func (d *discovery) compilePatterns(patterns []string) []workspaceGlob {
 			return nil
 		}
 		pattern, negative := strings.CutPrefix(raw, "!")
-		pattern = strings.TrimRight(strings.TrimPrefix(pattern, "./"), "/")
-		parts := strings.Split(pattern, "/")
-		if len(parts) > depthLimit {
+		expanded, ok := expandAlternatives(pattern, patternLimit-len(globs))
+		if !ok {
+			// Never drop only part of an exclusion.
 			d.Truncated = true
 			return nil
 		}
-		valid := true
-		for _, part := range parts {
-			if part == "" || part == "." || part == ".." || strings.ContainsAny(part, "\\\x00") {
-				valid = false
-				break
+		for _, pattern := range expanded {
+			pattern = strings.TrimRight(strings.TrimPrefix(pattern, "./"), "/")
+			parts := strings.Split(pattern, "/")
+			if len(parts) > depthLimit {
+				d.Truncated = true
+				return nil
 			}
-			if _, err := path.Match(part, ""); err != nil {
-				valid = false
-				break
+			valid := true
+			for _, part := range parts {
+				if part == "" || part == "." || part == ".." || strings.ContainsAny(part, "\\\x00") {
+					valid = false
+					break
+				}
+				if _, err := path.Match(part, ""); err != nil {
+					valid = false
+					break
+				}
 			}
-		}
-		if valid {
-			g := workspaceGlob{parts: parts, negative: negative}
-			g.positions = g.withGlobstarSuccessors(1)
-			globs = append(globs, g)
+			if valid {
+				g := workspaceGlob{parts: parts, negative: negative}
+				g.positions = g.withGlobstarSuccessors(1)
+				globs = append(globs, g)
+			}
 		}
 	}
 	return globs
+}
+
+// Expand comma alternatives before splitting into path components. The limit
+// bounds the product of compound groups as well as a single large group.
+func expandAlternatives(pattern string, limit int) ([]string, bool) {
+	if limit < 1 {
+		return nil, false
+	}
+	patterns := []string{pattern}
+	for i := 0; i < len(patterns); {
+		p := patterns[i]
+		start, end, parts := braceAlternatives(p)
+		if len(parts) == 0 {
+			i++
+			continue
+		}
+		if len(patterns)+len(parts)-1 > limit {
+			return nil, false
+		}
+		patterns[i] = p[:start] + parts[0] + p[end+1:]
+		for _, part := range parts[1:] {
+			patterns = append(patterns, p[:start]+part+p[end+1:])
+		}
+	}
+	return patterns, true
+}
+
+func braceAlternatives(s string) (int, int, []string) {
+	start, last, depth := 0, 0, 0
+	var parts []string
+	var class bool
+	for i, r := range s {
+		if class {
+			if r == ']' {
+				class = false
+			}
+			continue
+		}
+		switch r {
+		case '[':
+			class = true
+		case '{':
+			if depth == 0 {
+				start, last = i, i+1
+				parts = nil
+			}
+			depth++
+		case ',':
+			if depth == 1 {
+				parts = append(parts, s[last:i])
+				last = i + 1
+			}
+		case '}':
+			if depth > 0 {
+				depth--
+			}
+			if depth == 0 && len(parts) != 0 {
+				return start, i, append(parts, s[last:i])
+			}
+		}
+	}
+	return 0, 0, nil
 }
 
 func (g workspaceGlob) withGlobstarSuccessors(positions uint64) uint64 {

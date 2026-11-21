@@ -54,7 +54,7 @@ func TestProjectCLIReadsNodeWorkspacesWithoutSideEffects(t *testing.T) {
 			name: "pnpm",
 			files: map[string]string{
 				"package.json":                              `{"name":"root","workspaces":["legacy/*"],"scripts":{"test":"echo ran > script-executed"}}`,
-				"pnpm-workspace.yaml":                       "packages:\n  - 'apps/**'\n  - '!apps/archive/**'\n  - modules/*\n",
+				"pnpm-workspace.yaml":                       "packages:\n  - '{apps/**,modules/*}'\n  - '!{apps/archive,modules/private}/**'\n",
 				"pnpm-lock.yaml":                            `lockfileVersion: '9.0'`,
 				"apps/frontend/package.json":                `{"name":"frontend","scripts":{"test":"echo ran > script-executed"}}`,
 				"apps/frontend/tsconfig.json":               `{}`,
@@ -63,6 +63,7 @@ func TestProjectCLIReadsNodeWorkspacesWithoutSideEffects(t *testing.T) {
 				"apps/node_modules/dependency/package.json": `{"name":"dependency"}`,
 				"legacy/ignored/package.json":               `{"name":"legacy"}`,
 				"modules/shared/package.json":               `{"name":"shared"}`,
+				"modules/private/package.json":              `{"name":"private"}`,
 				"modules/shared/tsconfig.build.json":        `{}`,
 				"tsconfig.json":                             `{}`,
 			},
