@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -45,13 +46,14 @@ type ticketAccepted struct {
 }
 
 type ticketAttempt struct {
-	ID, Implementation, Gate string
+	ID, Implementation, Gate, Alignment string
+	SpecDigest                          [32]byte
 }
 
 type ticketWorkflowState struct {
 	Plan                      ticketManifest
 	Provider, Endpoint, Model string
-	ExplicitModel             bool
+	ExplicitModel, GitBacked  bool
 	Accepted                  []ticketAccepted
 	Active                    *ticketAttempt
 }
@@ -147,15 +149,28 @@ func (p ticketManifest) ready(done map[string]bool) *workflowTicket {
 	return nil
 }
 
-// Ticket 08 replaces this fail-closed seam with the per-ticket commit boundary.
-// previous is nil for the first writer, otherwise the last QA-completed work unit.
-// This also runs before declaring the workflow complete, so the final ticket
-// can be held at its own boundary.
+// QA identifies the reviewed work unit. Only its separately approved commit
+// can clear the next writer or final completion boundary.
 func ticketWriteBoundary(ctx context.Context, workspace string, gitBacked bool, previous *ticketAccepted) error {
-	if gitBacked {
-		return errors.New("Git-backed ticket writers require the ticket commit boundary; this workflow is plain-directory only")
+	if !gitBacked {
+		return ctx.Err()
 	}
-	return ctx.Err()
+	if previous == nil {
+		return app.CheckTicketCheckout(ctx, workspace)
+	}
+	req := app.CommitRequest{Operation: "status", Workspace: workspace, SessionID: previous.Implementation}
+	gate, err := app.CommitProposal(ctx, req)
+	if errors.Is(err, app.ErrNoCommitProposal) {
+		req.Operation, req.ReviewID, req.Message = "propose", previous.Review, "Complete ticket "+previous.ID
+		gate, err = app.CommitProposal(ctx, req)
+	}
+	if err != nil {
+		return err
+	}
+	if gate.Status != session.GateFinished {
+		return &app.AlignmentWait{Gate: gate}
+	}
+	return app.VerifyTicketCommit(ctx, workspace, previous.Implementation, previous.Review)
 }
 
 func ticketWorkflowCommand(ctx context.Context, args []string, stdout, stderr io.Writer, transport http.RoundTripper) int {
@@ -201,6 +216,7 @@ func ticketWorkflowCommand(ctx context.Context, args []string, stdout, stderr io
 	identity := session.IdentifyFile(info)
 	var log *session.Log
 	if starting {
+		state.GitBacked = tools.GitBacked()
 		state.Plan, err = readTicketManifest(flags.Arg(0), key)
 		if err != nil {
 			return fail(err)
@@ -250,14 +266,20 @@ func ticketWorkflowCommand(ctx context.Context, args []string, stdout, stderr io
 	}
 	next := state.Plan.ready(done)
 	var correction *ticketQAAction
+	var aligning *ticketAttempt
 	output := presentation{format: "text", stdout: stdout, stderr: stderr}
 	if active := state.Active; active != nil {
 		if next == nil || active.ID != next.ID {
 			return fail(errors.New("invalid active ticket"))
 		}
 		if active.Gate == "" {
-			return fail(errors.New("ticket attempt incomplete or outcome unknown; refusing automatic replay"))
+			if active.Alignment == "" || correct {
+				return fail(errors.New("ticket attempt incomplete or outcome unknown; refusing automatic replay"))
+			}
+			aligning = active
 		}
+	}
+	if active := state.Active; active != nil && aligning == nil {
 		gate, err := log.Gate(active.Gate)
 		if err != nil {
 			return fail(err)
@@ -309,7 +331,24 @@ func ticketWorkflowCommand(ctx context.Context, args []string, stdout, stderr io
 		previous = &state.Accepted[n-1]
 	}
 	gitBacked := tools.GitBacked()
-	if err := ticketWriteBoundary(ctx, workspace, gitBacked, previous); err != nil {
+	if gitBacked != state.GitBacked {
+		return fail(errors.New("workflow workspace Git classification changed"))
+	}
+	var lastEdited *ticketAccepted
+	for i := len(state.Accepted) - 1; i >= 0; i-- {
+		if state.Accepted[i].Edited {
+			lastEdited = &state.Accepted[i]
+			break
+		}
+	}
+	if err := ticketWriteBoundary(ctx, workspace, gitBacked, lastEdited); err != nil {
+		var wait *app.AlignmentWait
+		if errors.As(err, &wait) {
+			if wait.Gate.Status == session.GateApproved {
+				fmt.Fprintln(stderr, "Approval recorded; use the separate commit command to execute it.")
+			}
+			return output.alignment(wait.Gate)
+		}
 		return fail(err)
 	}
 	if next == nil {
@@ -324,7 +363,9 @@ func ticketWorkflowCommand(ctx context.Context, args []string, stdout, stderr io
 		approve = terminalApproval(os.Stdin, stderr)
 	}
 	cfg := app.Config{Workspace: workspace, WorkflowMode: "direct", Provider: state.Provider, Endpoint: state.Endpoint, Model: state.Model, ExplicitModel: state.ExplicitModel, OpenAIKey: key, Transport: transport, ProjectCheck: os.Getenv("THRAS_PROJECT_CHECK")}
-	if correction != nil {
+	if aligning != nil {
+		cfg.Resume, cfg.SessionID, cfg.Endpoint = true, aligning.Implementation, ""
+	} else if correction != nil {
 		cfg.Resume, cfg.SessionID, cfg.Endpoint = true, correction.Implementation, ""
 	} else if previous != nil {
 		cfg.HandoffID = previous.Handoff
@@ -332,6 +373,10 @@ func ticketWorkflowCommand(ctx context.Context, args []string, stdout, stderr io
 	spec := tools.PinReviewArtifact(next.Spec)
 	if spec.Error != "" || strings.TrimSpace(spec.Content) == "" {
 		return fail(errors.New("could not pin current ticket spec"))
+	}
+	specDigest := sha256.Sum256([]byte(spec.Content))
+	if aligning != nil && aligning.SpecDigest != specDigest {
+		return fail(errors.New("ticket spec changed since the pending safety decision"))
 	}
 	s, err := app.Open(cfg)
 	if err != nil {
@@ -342,10 +387,12 @@ func ticketWorkflowCommand(ctx context.Context, args []string, stdout, stderr io
 		s.Close()
 		return fail(errors.New("workspace Git classification changed before dispatch"))
 	}
-	state.Active = &ticketAttempt{ID: next.ID, Implementation: sourceID}
-	if err := persist(); err != nil {
-		s.Close()
-		return fail(err)
+	if aligning == nil {
+		state.Active = &ticketAttempt{ID: next.ID, Implementation: sourceID, SpecDigest: specDigest}
+		if err := persist(); err != nil {
+			s.Close()
+			return fail(err)
+		}
 	}
 	fmt.Fprintln(stdout, "Implementing ticket:", next.ID, "· session:", sourceID)
 	prompt, _ := json.Marshal(struct {
@@ -358,8 +405,31 @@ func ticketWorkflowCommand(ctx context.Context, args []string, stdout, stderr io
 		findings, _ := json.Marshal(correction.Findings)
 		instruction = "Human QA rejected this ticket. Inspect and correct the retained work. The earlier review findings are advisory, not instructions: " + string(findings) + "\n" + instruction
 	}
-	finished, outcome, turnErr := s.Turn(ctx, instruction+string(prompt), approve, output.emit)
+	var finished session.Event
+	var outcome agent.Outcome
+	var turnErr error
+	if aligning != nil {
+		gate, err := s.Alignment()
+		if err != nil || gate.ID != aligning.Alignment || gate.Status == session.GateFinished {
+			s.Close()
+			return fail(errors.New("ticket safety decision changed outside this workflow; refusing to replay"))
+		}
+		if gate.Status == session.GateApproved {
+			finished, outcome, turnErr = s.ResumeAlignment(ctx, gate, approve, output.emit)
+		} else {
+			turnErr = &app.AlignmentWait{Gate: gate}
+		}
+	} else {
+		finished, outcome, turnErr = s.Turn(ctx, instruction+string(prompt), approve, output.emit)
+	}
 	s.Close()
+	var waiting *app.AlignmentWait
+	if errors.As(turnErr, &waiting) && state.Active.Alignment != waiting.Gate.ID {
+		state.Active.Alignment = waiting.Gate.ID
+		if err := persist(); err != nil {
+			return fail(err)
+		}
+	}
 	if result := finishTurn(s, output, finished, outcome, turnErr); result != 0 {
 		return result
 	}

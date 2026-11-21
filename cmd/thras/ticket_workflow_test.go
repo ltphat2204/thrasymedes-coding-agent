@@ -206,7 +206,7 @@ func TestM6TicketWorkflowRejectionRequiresExplicitCorrection(t *testing.T) {
 	}
 }
 
-func TestM6TicketWorkflowRejectsCyclesAndGitBeforeDispatch(t *testing.T) {
+func TestM6TicketWorkflowRejectsCyclesAndInvalidGitBeforeDispatch(t *testing.T) {
 	for _, test := range []string{"cycle", "git"} {
 		t.Run(test, func(t *testing.T) {
 			c := ticketFixture(t)
@@ -215,7 +215,7 @@ func TestM6TicketWorkflowRejectsCyclesAndGitBeforeDispatch(t *testing.T) {
 				if err := os.Mkdir(filepath.Join(c.workspace, ".git"), 0700); err != nil {
 					t.Fatal(err)
 				}
-				want = "ticket commit boundary"
+				want = "commit proposals require a Git checkout root"
 			} else {
 				c.file("workflow.json", strings.Replace(twoTicketManifest, `"id":"first","spec"`, `"id":"first","depends_on":["second"],"spec"`, 1))
 			}

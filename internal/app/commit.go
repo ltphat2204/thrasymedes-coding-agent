@@ -200,6 +200,15 @@ func CommitProposal(ctx context.Context, req CommitRequest) (session.Gate, error
 	return log.Gate(gate.ID)
 }
 
+// CheckTicketCheckout refuses a Git workflow before its first writer if the
+// selected workspace cannot support the required per-ticket commit boundary.
+func CheckTicketCheckout(ctx context.Context, workspace string) error {
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	_, _, err := (commitGit{workspace: workspace}).inspect(ctx)
+	return err
+}
+
 // VerifyTicketCommit checks that a completed receipt still belongs to the
 // accepted review and that its commit is reachable from the approved checkout
 // and branch. It grants no approval and does not change Git state.
