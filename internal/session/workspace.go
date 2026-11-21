@@ -207,12 +207,25 @@ func InspectWorkspace(id string, workspace os.FileInfo) (Header, []Checkpoint, e
 }
 
 func openInspection(id string, workspace os.FileInfo) (*Log, error) {
-	if !validID.MatchString(id) {
+	if id == "" {
+		return nil, errors.New("provide a valid session ID")
+	}
+	return openLatestOrNamedInspection(id, workspace)
+}
+
+func openLatestOrNamedInspection(id string, workspace os.FileInfo) (*Log, error) {
+	if id != "" && !validID.MatchString(id) {
 		return nil, errors.New("provide a valid session ID")
 	}
 	dir, err := sessionDir(workspace, false)
 	if err != nil {
 		return nil, err
+	}
+	if id == "" {
+		id, err = latest(dir)
+		if err != nil {
+			return nil, err
+		}
 	}
 	dir = filepath.Join(dir, id)
 	if err := requireOutside(dir, workspace); err != nil {

@@ -41,6 +41,8 @@ func entrypointWithBrowser(args []string, stdout, stderr io.Writer, transport ht
 		return 0
 	}
 	switch args[0] {
+	case "workflow":
+		return workflowCommand(args[1:], stdout, stderr)
 	case "resources", "prefs":
 		return m5GuidanceCommand(args[0], args[1:], stdout, stderr)
 	case "memory":
@@ -167,6 +169,7 @@ const usage = `Usage: thras run [OPTIONS] 'question'
        thras resume [OPTIONS] [SESSION_ID]
        thras resources explain | resources skill NAME [REFERENCE]
        thras prefs explain [--session ID] | prefs edit user|project FILE
+       thras workflow explain [--session ID] [--task TASK_ID]
        thras memory add|update|inspect|review|forget|recall ...
        thras mcp list | mcp load NAME (--stdio COMMAND [ARGS...] | --http URL) | mcp revoke NAME
        thras context --explain SESSION_ID
@@ -187,7 +190,7 @@ const usage = `Usage: thras run [OPTIONS] 'question'
        thras accounts logout openai
        thras models list --provider chatgpt | --endpoint ENDPOINT
        thras models probe (--provider chatgpt | --endpoint ENDPOINT) --model MODEL
-Options: --provider openai|chatgpt, --endpoint ENDPOINT, --model MODEL_OR_ROUTE, --output text|json|jsonl, --non-interactive, --workspace direct|worktree (run/chat), --enable-lsp, --skill NAME, --docs-host HOST (repeatable), --pref-task KIND, --pref-language LANGUAGE, --pref-path PATH, --pref-task-file FILE`
+Options: --provider openai|chatgpt, --endpoint ENDPOINT, --model MODEL_OR_ROUTE, --output text|json|jsonl, --non-interactive, --workspace direct|worktree (run/chat), --workflow auto|direct, --enable-lsp, --skill NAME, --docs-host HOST (repeatable), --pref-task KIND, --pref-language LANGUAGE, --pref-path PATH, --pref-task-file FILE`
 
 const maxPrompt = 32768
 
@@ -199,6 +202,7 @@ func run(ctx context.Context, command string, args []string, stdout, stderr io.W
 	model := flags.String("model", "gpt-4.1-mini", "OpenAI Responses model ID")
 	providerName := flags.String("provider", "", "model provider")
 	endpoint := flags.String("endpoint", "", "named custom endpoint")
+	workflowMode := flags.String("workflow", "auto", "select phases automatically or skip optional phases")
 	var workspaceMode string
 	if command != "resume" {
 		flags.StringVar(&workspaceMode, "workspace", "", "direct (default) or worktree workspace")
@@ -225,6 +229,10 @@ func run(ctx context.Context, command string, args []string, stdout, stderr io.W
 			return 0
 		}
 		fmt.Fprintln(stderr, usage)
+		return 2
+	}
+	if *workflowMode != "auto" && *workflowMode != "direct" {
+		fmt.Fprintln(stderr, "--workflow must be auto or direct")
 		return 2
 	}
 	explicitModel, explicitHandoff, explicitWorkspace := false, false, false
@@ -283,7 +291,7 @@ func run(ctx context.Context, command string, args []string, stdout, stderr io.W
 		apiKey = os.Getenv("OPENAI_API_KEY")
 	}
 	s, err := app.Open(app.Config{
-		HandoffID: handoffID, WorkspaceMode: workspaceMode, DocsHosts: docsHosts, Skill: *skill,
+		HandoffID: handoffID, WorkspaceMode: workspaceMode, WorkflowMode: *workflowMode, DocsHosts: docsHosts, Skill: *skill,
 		PreferenceTask: *prefTask, PreferenceLanguage: *prefLanguage, PreferencePath: *prefPath, TaskPreferenceFile: *prefTaskFile,
 		Provider: *providerName, Endpoint: *endpoint, Model: *model, ExplicitModel: explicitModel, OpenAIKey: apiKey,
 		ProjectCheck: os.Getenv("THRAS_PROJECT_CHECK"), Resume: command == "resume", SessionID: sessionID, Transport: transport,

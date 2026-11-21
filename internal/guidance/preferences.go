@@ -18,6 +18,7 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"thrasymedes/internal/broker"
+	"thrasymedes/internal/workflow"
 )
 
 const (
@@ -44,6 +45,7 @@ type Preference struct {
 	AppliesTo       []string        `yaml:"applies_to" json:"applies_to,omitempty"`
 	Status          string          `yaml:"status" json:"declared_status,omitempty"`
 	Provenance      string          `yaml:"provenance" json:"provenance,omitempty"`
+	WorkflowPhase   workflow.Phase  `yaml:"workflow_phase" json:"workflow_phase,omitempty"`
 	CheckTimeout    time.Duration   `yaml:"check_timeout" json:"check_timeout_ns,omitempty"`
 	RequireApproval *bool           `yaml:"require_approval" json:"require_approval,omitempty"`
 	Layer           string          `yaml:"-" json:"layer"`
@@ -66,6 +68,9 @@ func parsePreferences(data []byte, layer, source string) ([]Preference, error) {
 		p := &file.Preferences[index]
 		if !preferenceID.MatchString(p.ID) || strings.TrimSpace(p.Text) == "" || len(p.Text) > 768 || (p.Status != "" && p.Status != "active" && p.Status != "inactive") || len(p.Provenance) > 256 || p.CheckTimeout < 0 {
 			return nil, fmt.Errorf("invalid %s preference at entry %d", layer, index+1)
+		}
+		if p.WorkflowPhase != "" && !workflow.OptionalPhase(p.WorkflowPhase) {
+			return nil, fmt.Errorf("invalid workflow phase at entry %d", index+1)
 		}
 		for _, scope := range [][]string{p.Scope.Repos, p.Scope.Languages, p.Scope.Paths, p.AppliesTo} {
 			if len(scope) > 16 {
@@ -250,6 +255,9 @@ func ResolvePreferences(entries []Preference, context PreferenceContext) Prefere
 			decision.Decision, decision.Reason = Unsatisfiable, "preferences cannot bypass broker approval"
 		default:
 			decision.Decision, decision.Reason = Active, "scope matches; advisory only"
+			if p.WorkflowPhase != "" {
+				decision.Reason = "scope matches; structured workflow phase available for routing"
+			}
 			groups[p.ID] = append(groups[p.ID], len(snapshot.Decisions))
 		}
 		snapshot.Decisions = append(snapshot.Decisions, decision)
@@ -262,7 +270,7 @@ func ResolvePreferences(entries []Preference, context PreferenceContext) Prefere
 
 func equivalent(a, b Preference) bool {
 	approval := func(v *bool) bool { return v == nil || *v }
-	return strings.TrimSpace(a.Text) == strings.TrimSpace(b.Text) && a.CheckTimeout == b.CheckTimeout && approval(a.RequireApproval) == approval(b.RequireApproval)
+	return strings.TrimSpace(a.Text) == strings.TrimSpace(b.Text) && a.WorkflowPhase == b.WorkflowPhase && a.CheckTimeout == b.CheckTimeout && approval(a.RequireApproval) == approval(b.RequireApproval)
 }
 
 func applyPreferenceConflicts(decisions []PreferenceDecision, indices []int) {

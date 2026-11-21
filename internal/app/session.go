@@ -15,6 +15,7 @@ import (
 	"thrasymedes/internal/projectmemory"
 	"thrasymedes/internal/session"
 	"thrasymedes/internal/textsafe"
+	"thrasymedes/internal/workflow"
 )
 
 var validModel = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}$`)
@@ -23,6 +24,7 @@ type Config struct {
 	Workspace, Model, OpenAIKey, ProjectCheck string
 	Provider, Endpoint                        string
 	WorkspaceMode                             string
+	WorkflowMode                              string
 	ExplicitModel, Resume                     bool
 	SessionID                                 string
 	HandoffID                                 string
@@ -36,17 +38,19 @@ type Config struct {
 }
 
 type Session struct {
-	log          *session.Log
-	tools        *broker.Workspace
-	model        agent.Provider
-	prepareModel func(context.Context, *Session) (agent.Provider, error)
-	secrets      []string
-	skippedNPM   []string
-	budget       agent.ContextBudget
-	hooks        agent.Hooks
-	observation  agent.SessionObservation
-	guidance     string
-	preferences  session.TaskPreferences
+	log                                      *session.Log
+	tools                                    *broker.Workspace
+	model                                    agent.Provider
+	prepareModel                             func(context.Context, *Session) (agent.Provider, error)
+	secrets                                  []string
+	skippedNPM                               []string
+	budget                                   agent.ContextBudget
+	hooks                                    agent.Hooks
+	observation                              agent.SessionObservation
+	guidance                                 string
+	preferences                              session.TaskPreferences
+	workflowPreferences                      []workflow.PreferenceInput
+	workflowMode, workflowTask, workflowPath string
 }
 
 func (s *Session) GitBacked() bool { return s.tools.GitBacked() }
@@ -55,11 +59,14 @@ func Open(cfg Config) (*Session, error) {
 	if cfg.WorkspaceMode != "" && cfg.WorkspaceMode != session.WorkspaceDirect && cfg.WorkspaceMode != session.WorkspaceWorktree {
 		return nil, errors.New("--workspace must be direct or worktree")
 	}
+	if cfg.WorkflowMode != "" && cfg.WorkflowMode != "auto" && cfg.WorkflowMode != "direct" {
+		return nil, errors.New("--workflow must be auto or direct")
+	}
 	workspace, err := canonicalWorkspace(cfg.Workspace)
 	if err != nil {
 		return nil, err
 	}
-	s := &Session{}
+	s := &Session{workflowMode: cfg.WorkflowMode, workflowTask: cfg.PreferenceTask, workflowPath: cfg.PreferencePath}
 	opened := false
 	var rollback func()
 	defer func() {
@@ -327,12 +334,14 @@ func (s *Session) Turn(ctx context.Context, prompt string, approve agent.Approve
 		return event.ID, nil
 	}
 	header := s.log.Header
+	decision := workflow.Select(prompt, s.workflowTask, s.workflowPath, s.workflowMode, s.workflowPreferences)
 	_, err = emit("task.started", "", struct {
 		Workspace string `json:"workspace"`
 		Provider  string `json:"provider"`
 		Model     string `json:"model"`
 		session.TaskPreferences
-	}{header.Workspace, header.Provider, header.Model, s.preferences})
+		WorkflowDecision workflow.Decision `json:"workflow_decision"`
+	}{header.Workspace, header.Provider, header.Model, s.preferences, decision})
 	var outcome agent.Outcome
 	if err != nil {
 		outcome = agent.Outcome{Status: "failed", Error: err.Error()}

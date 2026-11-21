@@ -86,6 +86,21 @@ Run `go test ./...` from the Thrasymedes checkout to verify the CLI without live
 
 `run` sends one instruction. `chat` starts a session and sends one turn per non-empty stdin line; EOF exits. `resume SESSION_ID` opens an existing session and waits for a new line before calling the model. Without an ID, `resume` selects the most recently written session in your state directory. Run it from the original workspace with the same `THRAS_PROJECT_CHECK` argv (or leave it unset if originally disabled). Omit `--provider` and `--model` to reuse the session’s pinned route. OpenAI API-key sessions require the original `OPENAI_API_KEY`; the header stores only an opaque fingerprint of that key. ChatGPT plan sessions require the original signed-in registration, not the original token. Both line commands stop on a failed, cancelled, or approval-blocked turn. They write prompts and the session ID to stderr. With `--output jsonl`, stdout streams task events; `--output json` returns an array of results for `chat` and `resume`, and one result for `run`. If `chat` or `resume` reaches EOF without a non-empty instruction, JSONL prints a `session.idle` status with the real session ID and JSON returns it as the sole array entry. No turn is created and no model is called. Structured setup and log failures are `cli.error` records with a `phase`, separate from task events.
 
+### Adaptive workflow selection
+
+New turns default to `--workflow auto`. A typo fix or an unclassified request starts with one implementation unit; routing does not call the model. Recognizable signals for scope or uncertainty can select additional phases. Posture (`focused`, `standard`, or `controlled`) is recorded separately. For example, a typo fix in a production credentials guide can still be `controlled`.
+
+```sh
+thras run 'Fix typo in README'
+thras run --workflow direct 'Fix typo in production credentials guide'
+thras workflow explain
+thras workflow explain --session SESSION_ID --task TASK_ID
+```
+
+`workflow explain` prints the saved decision as JSON from the original workspace. By default it selects the latest session (like `resume`) and its latest task; use `--session` and `--task` to inspect an earlier decision. It does not load current preferences or use a provider and works after compaction. `--workflow direct` removes only optional phases from the plan; it does not change posture, workspace mode, or broker permissions. It applies to new turns in that invocation, not to already recorded tasks.
+
+An active scoped preference can request an optional phase with `workflow_phase: review` (also accepts `code-investigation`, `grill`, `spec`, `tickets`, or `qa`). Use the existing `--pref-task`, `--pref-language`, and `--pref-path` inputs where a preference requires them. Preference prose remains advisory; conflicts and scope mismatches do not route. This routing increment records the plan, but still runs the existing single-unit loop. Selected optional phases and posture are not evidence of extra execution or new approvals.
+
 All three commands can read files and propose replacements of existing regular UTF-8 files. An edit shows the workspace, target and complete quoted before/after contents on stderr. Type `yes` and press Enter to approve just that proposal. Stdin and stderr must refer to the same terminal; stdout can be redirected independently. JSONL approval events identify the request, tool and decision without the rendered review or prompt. `--non-interactive` or unavailable approval records the blocked request and exits **3** (`approval_required`), including for nested edits. Denied or stale edits leave the file unchanged and return a refusal to the model. Cancellation exits **130** and does not undo published changes.
 
 ### Workspace review and TypeScript navigation

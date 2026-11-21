@@ -1,0 +1,40 @@
+package main
+
+import (
+	"encoding/json"
+	"flag"
+	"fmt"
+	"io"
+
+	"thrasymedes/internal/app"
+)
+
+func workflowCommand(args []string, stdout, stderr io.Writer) int {
+	const help = "Usage: thras workflow explain [--session ID] [--task TASK_ID]"
+	if len(args) == 0 || args[0] != "explain" {
+		fmt.Fprintln(stderr, help)
+		return 2
+	}
+	flags := flag.NewFlagSet("workflow explain", flag.ContinueOnError)
+	flags.SetOutput(io.Discard)
+	id := flags.String("session", "", "inspect a specific session")
+	task := flags.String("task", "", "inspect a specific task")
+	if err := flags.Parse(args[1:]); err == flag.ErrHelp {
+		fmt.Fprintln(stdout, help)
+		return 0
+	} else if err != nil || flags.NArg() != 0 {
+		fmt.Fprintln(stderr, help)
+		return 2
+	}
+	report, err := app.ExplainWorkflow("", *id, *task)
+	if err == nil {
+		encoder := json.NewEncoder(stdout)
+		encoder.SetIndent("", "  ")
+		err = encoder.Encode(report)
+	}
+	if err != nil {
+		fmt.Fprintln(stderr, err)
+		return 1
+	}
+	return 0
+}

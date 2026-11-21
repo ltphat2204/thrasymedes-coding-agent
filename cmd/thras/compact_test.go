@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -78,6 +79,8 @@ func TestManualCompactionUsesPinnedRouteWithoutStartingTurn(t *testing.T) {
 			}
 		}
 	}
+	workflowBefore := expectExit(t, cli.cmd("", "workflow", "explain", "--session", id), 0)
+	workflowReport(t, workflowBefore)
 	interrupted := cli.cmd(server.URL, "compact", id)
 	if err := interrupted.Start(); err != nil {
 		t.Fatal(err)
@@ -102,6 +105,9 @@ func TestManualCompactionUsesPinnedRouteWithoutStartingTurn(t *testing.T) {
 	output, err := cli.cmd(server.URL, "compact", id).CombinedOutput()
 	if err != nil || !strings.Contains(string(output), "Compaction checkpoint:") || !strings.Contains(string(output), "attempts at this boundary: 2") {
 		t.Fatalf("manual compaction: %v: %s", err, output)
+	}
+	if after := expectExit(t, cli.cmd("", "workflow", "explain", "--session", id), 0); !bytes.Equal(after, workflowBefore) {
+		t.Fatalf("compaction changed recorded workflow: %s", after)
 	}
 	sealed, _ := cli.session(id)
 	for _, kind := range []string{"task.started", "task.finished", "compaction.started", "compaction.checkpoint"} {

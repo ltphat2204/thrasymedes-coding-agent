@@ -3,6 +3,8 @@ package session
 import (
 	"encoding/json"
 	"os"
+
+	"thrasymedes/internal/workflow"
 )
 
 // PreferenceEvaluation stores only an allowlisted projection of the evaluation;
@@ -25,13 +27,14 @@ type PreferenceScope struct {
 }
 
 type PreferenceDecision struct {
-	ID        string          `json:"id"`
-	Layer     string          `json:"layer"`
-	Source    string          `json:"source"`
-	Scope     PreferenceScope `json:"scope"`
-	AppliesTo []string        `json:"applies_to,omitempty"`
-	Decision  string          `json:"decision"`
-	Reason    string          `json:"reason"`
+	ID            string          `json:"id"`
+	Layer         string          `json:"layer"`
+	Source        string          `json:"source"`
+	Scope         PreferenceScope `json:"scope"`
+	AppliesTo     []string        `json:"applies_to,omitempty"`
+	Decision      string          `json:"decision"`
+	Reason        string          `json:"reason"`
+	WorkflowPhase workflow.Phase  `json:"workflow_phase,omitempty"`
 }
 
 type PreferencePin struct {

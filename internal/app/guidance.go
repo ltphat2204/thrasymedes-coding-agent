@@ -9,6 +9,7 @@ import (
 	"thrasymedes/internal/guidance"
 	"thrasymedes/internal/session"
 	"thrasymedes/internal/textsafe"
+	"thrasymedes/internal/workflow"
 )
 
 func (s *Session) loadGuidance(workspace string, cfg Config) error {
@@ -28,6 +29,15 @@ func (s *Session) loadGuidance(workspace string, cfg Config) error {
 		preferences = append(preferences, task...)
 	}
 	snapshot := guidance.ResolvePreferences(preferences, guidance.PreferenceContext{Workspace: workspace, Task: cfg.PreferenceTask, Language: cfg.PreferenceLanguage, Path: cfg.PreferencePath})
+	// Routing is independent of the prose injection budget. Use the resolved
+	// snapshot, not the budgeted advisory prompt or its compiled decisions.
+	seen := map[string]bool{}
+	for _, d := range snapshot.Decisions {
+		if d.Decision == guidance.Active && d.WorkflowPhase != "" && !seen[d.ID] {
+			s.workflowPreferences = append(s.workflowPreferences, workflow.PreferenceInput{ID: s.redact(d.ID), Layer: d.Layer, Phase: d.WorkflowPhase})
+			seen[d.ID] = true
+		}
+	}
 	preferencesPrompt, pins, decisions := snapshot.Compile(s.redact)
 	s.preferences = s.journalPreferences(snapshot.Context, pins, decisions)
 	extra := instructions.Prompt() + preferencesPrompt
@@ -91,7 +101,7 @@ func (s *Session) journalPreferences(context guidance.PreferenceContext, pins []
 		eval.Decisions = append(eval.Decisions, session.PreferenceDecision{
 			ID: bounded(d.ID, 128), Layer: d.Layer, Source: sourceLabel[d.Layer],
 			Scope:     session.PreferenceScope{Repos: scope(d.Scope.Repos, true), Languages: scope(d.Scope.Languages, false), Paths: scope(d.Scope.Paths, true)},
-			AppliesTo: scope(d.AppliesTo, false), Decision: d.Decision, Reason: bounded(reason.Replace(d.Reason), 1024),
+			AppliesTo: scope(d.AppliesTo, false), Decision: d.Decision, Reason: bounded(reason.Replace(d.Reason), 1024), WorkflowPhase: d.WorkflowPhase,
 		})
 	}
 	result := session.TaskPreferences{Evaluation: eval}
