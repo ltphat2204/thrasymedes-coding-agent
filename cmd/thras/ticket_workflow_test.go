@@ -206,6 +206,32 @@ func TestM6TicketWorkflowRejectionRequiresExplicitCorrection(t *testing.T) {
 	}
 }
 
+func TestM6ReadOnlyGitTicketDoesNotRequireCommit(t *testing.T) {
+	c := ticketFixture(t)
+	c.file("workflow.json", `{"standards":["AGENTS.md"],"tickets":[{"id":"read-only","spec":"first.md","acceptance":["inspect without changes"]}]}`)
+	git := func(args ...string) string { return worktreeGit(t, c.workspace, args...) }
+	git("init", "-q")
+	git("add", ".")
+	git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.test", "commit", "-qm", "baseline")
+	head := git("rev-parse", "HEAD")
+	var rounds atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		readRequest(t, r)
+		if rounds.Add(1) == 1 {
+			answer(w, "Inspected without changes.", nil)
+		} else {
+			answer(w, `{"spec_compliance":"No writes.","code_quality":"No patch to review."}`, nil)
+		}
+	}))
+	defer server.Close()
+	id, gate := workflowGate(t, c, expectExit(t, c.cmd(server.URL, "workflow", "run", "--non-interactive", "workflow.json"), 3))
+	expectExit(t, c.cmd("", "gate", "approve", gate.ID, gate.Kind, gate.Fingerprint), 0)
+	out := expectExit(t, c.cmd(server.URL, "workflow", "resume", "--non-interactive", id), 0)
+	if !strings.Contains(string(out), "COMPLETED") || git("rev-parse", "HEAD") != head || git("status", "--porcelain") != "" || rounds.Load() != 2 {
+		t.Fatalf("read-only workflow did not complete without a commit: %s", out)
+	}
+}
+
 func TestM6TicketWorkflowRejectsCyclesAndInvalidGitBeforeDispatch(t *testing.T) {
 	for _, test := range []string{"cycle", "git"} {
 		t.Run(test, func(t *testing.T) {
