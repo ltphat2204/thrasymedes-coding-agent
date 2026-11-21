@@ -44,6 +44,8 @@ func entrypointWithBrowser(args []string, stdout, stderr io.Writer, transport ht
 	switch args[0] {
 	case "workflow":
 		return workflowCommand(ctx, args[1:], stdout, stderr, transport)
+	case "push":
+		return pushCommand(ctx, args[1:], stdout, stderr)
 	case "resources", "prefs":
 		return m5GuidanceCommand(args[0], args[1:], stdout, stderr)
 	case "memory":
@@ -181,6 +183,8 @@ const usage = `Usage: thras run [OPTIONS] 'question'
        thras workflow explain [--session ID] [--task TASK_ID]
        thras workflow run [--provider PROVIDER | --endpoint ENDPOINT] [--model MODEL] [--non-interactive] MANIFEST
        thras workflow resume [--correct] [--non-interactive] RUN_ID
+       thras push propose SESSION BRANCH COMMIT_SESSION...
+       thras push status ID | thras push execute ID FINGERPRINT
        thras memory add|update|inspect|review|forget|recall ...
        thras mcp list | mcp load NAME (--stdio COMMAND [ARGS...] | --http URL) | mcp revoke NAME
        thras context --explain SESSION_ID
