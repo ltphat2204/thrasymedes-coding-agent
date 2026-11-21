@@ -15,6 +15,7 @@ import (
 	"thrasymedes/internal/agent"
 	"thrasymedes/internal/app"
 	"thrasymedes/internal/codemode"
+	"thrasymedes/internal/projectintel"
 	"thrasymedes/internal/session"
 )
 
@@ -146,6 +147,23 @@ func entrypointWithBrowser(args []string, stdout, stderr io.Writer, transport ht
 		return listModels(ctx, args[1:], stdout, stderr, transport)
 	case "context":
 		return explainContext(args[1:], stdout, stderr)
+	case "project":
+		if len(args) != 1 {
+			fmt.Fprintln(stderr, "usage: thras project")
+			return 2
+		}
+		project, err := projectintel.Discover(".")
+		if err != nil {
+			fmt.Fprintln(stderr, err)
+			return 1
+		}
+		encoder := json.NewEncoder(stdout)
+		encoder.SetIndent("", "  ")
+		if err := encoder.Encode(project); err != nil {
+			fmt.Fprintln(stderr, "could not write project metadata")
+			return 1
+		}
+		return 0
 	case "run", "chat", "resume":
 		return run(ctx, args[0], args[1:], stdout, stderr, transport)
 	default:
