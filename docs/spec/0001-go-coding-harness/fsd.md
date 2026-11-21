@@ -1,6 +1,6 @@
 # FSD-0001 — Thrasymedes functional specification
 
-**Status:** Draft · **Revision:** 0.21
+**Status:** Draft · **Revision:** 0.22
 
 Describes behavior and interfaces for the [system requirements](srs.md). The [ATS](ats.md) defines acceptance evidence. See the [SAD](sad.md) for component architecture and shared interfaces. Section numbers from RFC-0001 v0.9 are retained for traceability. Code samples are design illustrations.
 
@@ -46,7 +46,8 @@ thras git propose                # bind exact diff/commit tree to a proposal
 thras git approve PROPOSAL_ID FINGERPRINT  # approve one exact Git action
 thras lsp --enable-lsp references PATH LINE CHARACTER # zero-based UTF-16 position
 thras memory recall 'auth decisions'
-thras delegate status            # inspect child coding agents and scopes
+thras run --delegate 'Inspect and fix the pagination bug' # opt into foreground child sessions (M7)
+thras delegate status SESSION_ID # inspect recorded child scopes, outcomes and usage (M7)
 thras prefs list                 # inspect explicit personal/project preferences
 thras prefs explain              # why each preference is active
 thras workflow explain           # selected path, posture and routing reasons
@@ -623,7 +624,7 @@ For trivial tasks, the system can auto-decline optional phases, and `HumanQA` ma
 
 #### Scheduler and explainability
 
-`workflow/selector` emits a `WorkflowPlan` snapshot: list of phase nodes, prerequisites, rationale, risk posture, budgets and user overrides. `workflow/runner` dispatches phases through the same Go agent loop, saves state after each phase, and stops at human gates. `workflow/tickets` maintains a local dependency graph. M6 runs one ready ticket at a time with a fresh implementation session and a separate read-only review. In a Git-backed multi-ticket workflow, if an edited ticket passes review but is not yet committed, pause before admitting another writer. The developer can pause or stop without committing; a read-only ticket or a plain-directory workflow has no Git commit gate. M7 introduces bounded concurrent read-only delegation. Target C later enables multiple writing ticket agents in separate worktrees.
+`workflow/selector` emits a `WorkflowPlan` snapshot: list of phase nodes, prerequisites, rationale, risk posture, budgets and user overrides. `workflow/runner` dispatches phases through the same Go agent loop, saves state after each phase, and stops at human gates. `workflow/tickets` maintains a local dependency graph. M6 runs one ready ticket at a time with a fresh implementation session and a separate read-only review. In a Git-backed multi-ticket workflow, if an edited ticket passes review but is not yet committed, pause before admitting another writer. The developer can pause or stop without committing; a read-only ticket or a plain-directory workflow has no Git commit gate. M7 adds opt-in delegation to one-shot CLI tasks without automatically adding children to the M6 workflow. Target C later enables multiple writing ticket agents in separate worktrees.
 
 Suggested CLI:
 
@@ -713,7 +714,7 @@ MVP requires **capture + inspect + explicit preference editing**. M5 owns prefer
 16. No behavior depends on an unverified universal 100k/140k token threshold.
 17. A child coding agent starts with an independent context/session and can never inherit broader rights than its parent.
 18. Concurrent read-only child sessions do not mutate the workspace, Git metadata or provider credentials.
-19. A delegated writer must acquire the workspace's exclusive write lease and is not allowed to spawn additional writers at the initial delegation depth.
+19. A delegated writer holds the workspace's exclusive writer lease for the full child run. No M7 child may delegate.
 20. A future task-writer in a separate worktree can reuse the current session/handoff/broker interfaces without requiring changes to the core turn loop.
 21. Fresh review summaries are supported by pinned source diffs/tests rather than assertions from the implementing agent.
 ## 14. macOS-first code intelligence, workspace, Git review and coding delegation (platform, workspace, Git and delegation decisions)
@@ -770,41 +771,19 @@ CLI: `thras diff`, `thras review`, `thras git propose`, `thras git approve PROPO
 
 ### 14.4 Lightweight coding subagents — Core B ([ADR-0006](../../adr/0006-stage-coding-delegation.md))
 
-**Purpose:** scoped software-engineering work only: find references/implementations, isolate likely bug causes, evaluate a migration's call sites, independently review a pinned patch, or perform a bounded coding ticket. Not general research, market analysis, autonomous browsing or a general-purpose agent platform.
+**Entry and context:** `thras run --delegate` exposes delegation for that task only. The parent submits a foreground batch of read-only children or one writer, waits, and receives bounded structured results with evidence links. Children use the same Go agent loop and exact pinned provider, account and model. Each gets a fresh session with its assignment and selected repository context or pinned artifacts, not the parent's transcript, mutable context, or approval decisions. There is no nesting, mixed batch, detached execution, or automatic delegation in chat or M6 workflows.
 
-**Mechanism:** a parent `AgentRun` invokes `delegation.Spawn(spec)`. The module starts the **same Go agent loop**, in a fresh child session using selected repository context and artifacts rather than the parent's full transcript. Children share model adapter contracts and broker, but not mutable context. Each child has an explicit budget, deadline, cancellation scope, allowed tools, workspace scope, and result/trace references. Parent receives a bounded structured summary with evidence links, never the child's complete raw tool history by default.
+**Child authority:** the Tool Broker intersects parent scope, task policy and child restrictions on every direct and nested dispatch, even if a tool was not advertised. Explorers read files in the selected workspace. Writers can only edit named workspace-relative files; existing file validation and stale-edit checks apply. Each edit is labeled as the child's action and individually approved through the normal approval mechanism; sensitive edits must go through the parent's existing workflow gate instead. Reviewers use only pinned inputs. Children cannot run project checks or shell, launch LSP or MCP, fetch docs, or perform Git actions. Code Mode is available only with its existing isolation check and cannot expand these permissions.
 
-**B concurrency invariant:** up to a configured number of read-only children may run simultaneously (initial proposed default: 2). Exactly **one writer lease per workspace** exists; writing delegation runs serially against that workspace. Child capabilities are the intersection of parent scope, task policy and child restrictions. Maximum delegation depth = 1 by default; no autonomous nested spawning. A read-only child may use code navigation/diagnostics but cannot edit files, run mutation-capable shell commands, modify Git metadata, create commits or leak credentials. Tests marked read-only must run in an environment where their filesystem writes cannot reach the shared workspace; otherwise they need a writer lease/isolation.
+**Workspace leases and attribution:** live explorers share read ownership. An exclusive writer lease waits for live readers and other writers, spans the entire child run, and excludes other Thrasymedes mutations in that checkout across processes. Existing normal edit, check, undo and Git approval paths do not bypass it. A pinned reviewer does not need a live read lease once its inputs are captured. Workspace mode, session IDs and path aliases must not create separate leases for the same checkout. A lease does not constrain outside editors or processes and does not grant authority. Completed edits and checkpoints belong to the writer child's session and are linked, not copied, to the parent. Existing review and Git proposal commands use that owning session and retain independent approvals and drift checks.
 
-**Independent review:** start a fresh *read-only* reviewer session with pinned patch, spec, relevant instructions and verification results, deliberately omitting implementer reasoning. Keep `spec compliance` and `standards/code quality` findings distinct. Reviewer opinions never replace deterministic tests or human acceptance.
+**Independent review:** delegated review accepts only a completed writer child from the same parent run. Pin the attributable patch, spec or ticket, standards, available acceptance criteria and verification evidence using the M6 review path. Reject incomplete or ambiguously attributed changes. Omit the implementation transcript and approvals; report separate spec-compliance and code-quality findings tied to the pinned input fingerprint. Historical checks, advisory model findings and independent verification are distinct. Use `thras review run` for other completed sessions.
 
-**Background execution is a separate concern:** durable handles for long-running builds/tests or a bounded coding task may be added without requiring parallel writing agents. A detached process must have resource limits, cancellation, logs, reattachment and clean shutdown behavior. Never assume a bare child process survives terminal closure safely; a managed local supervisor is a separate implementation commitment.
+**Limits and accounting:** M7 allows two concurrent readers and four admitted children per opted-in task. Each child is limited to three model requests, six tool calls including nested calls, and 45 seconds including lease wait. Observe the parent's input ceiling and send a smaller output cap where supported; for ChatGPT plan routes, enforce and report local limits without claiming a provider-side cap. Record provider-reported usage by request and session and roll it up once across parent and children. Missing usage remains unknown. Report monetary cost only from relevant usage and versioned trusted pricing; otherwise report unknown. M7 does not add a pricing service.
 
-**Subagent lifecycle:**
+**Cancellation and inspection:** record scope, parent and child IDs, wait/start/outcome and evidence references in private session journals. Parent cancellation stops waiting and active children and releases leases when they finish stopping; completed edits are not rolled back. `thras delegate status SESSION_ID` inspects locally without provider contact. After a crash, show unfinished children as interrupted and a started edit with no recorded result as an unknown tool outcome. Resuming the parent never recreates or replays a child, and children are not resumable top-level tasks.
 
-```mermaid
-stateDiagram-v2
-    [*] --> Requested
-    Requested --> Validating
-    Validating --> Rejected: out of scope / unsupported
-    Validating --> Queued: within scope and budget
-    Queued --> RunningReadOnly: read lease / bounded parallel
-    Queued --> WaitingWriterLease: writing child
-    WaitingWriterLease --> RunningWriter: exclusive workspace lease
-    RunningReadOnly --> Collecting
-    RunningWriter --> Collecting
-    RunningReadOnly --> Cancelled: parent cancellation
-    RunningWriter --> Cancelled: parent cancellation
-    Collecting --> Completed: result + evidence persisted
-    Collecting --> Failed: error / incomplete work
-    Queued --> Cancelled: parent cancellation
-    Completed --> [*]
-    Failed --> [*]
-    Rejected --> [*]
-    Cancelled --> [*]
-```
-
-**MVP-for-B acceptance:** two read-only children can concurrently inspect a TypeScript codebase without modifying it; a writer waits for the exclusive lease; a denied child tool request stays denied through Code Mode; cancellation propagates; child sessions and traces can be inspected after a crash; fresh reviewer has no implementer's full transcript; total provider usage/cost is attributed to parent and child IDs.
+See [ATS M7](ats.md#m7--lightweight-coding-delegation-b) for the scripted CLI exit gate on pinned TypeScript repositories.
 
 ### 14.5 Target C — Full parallel coding agents with isolated worktrees
 
@@ -880,13 +859,6 @@ git:
 review:
   cli_diff_review: true
   bind_approvals_to_snapshot: true
-delegation:
-  enabled: true
-  initial_depth_limit: 1
-  max_readonly_children: 2
-  single_writer_per_workspace: true
-  child_context: fresh
-  parallel_writing: false     # target C, not core B
 platform:
   primary_os: darwin
   primary_languages: [typescript, javascript]

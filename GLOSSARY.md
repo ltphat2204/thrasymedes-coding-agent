@@ -5,7 +5,13 @@ Thrasymedes helps developers complete and verify coding tasks in a local workspa
 ## Language
 
 **Session**:
-The record of a developer's conversation with Thrasymedes and the actions taken in one workspace. A session can span multiple turns and CLI invocations.
+The record of a conversation with Thrasymedes and the actions taken in one workspace. A developer's session can span multiple turns and CLI invocations.
+
+**Child session**:
+A fresh session that carries out a bounded part of a parent session's coding task in the same workspace. It has its own conversation and action record.
+
+**Writer lease**:
+Exclusive write ownership for a Thrasymedes run in one workspace. It prevents competing Thrasymedes writes but does not approve any edit or control changes made outside Thrasymedes.
 
 **Turn**:
 One user instruction and the agent activity in response to it, ending in a reply, a stop, or a failure.

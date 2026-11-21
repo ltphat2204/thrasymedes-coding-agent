@@ -1,6 +1,6 @@
 # ATS-0001 — Thrasymedes acceptance test specification
 
-**Status:** Draft · **Revision:** 0.19
+**Status:** Draft · **Revision:** 0.20
 
 Source requirements are in the [SRS](srs.md) and expected behavior is in the [FSD](fsd.md). Section numbers from RFC-0001 v0.9 are retained for traceability. The cases and phase gates below describe planned evidence.
 
@@ -100,8 +100,16 @@ M6 delivers [PR-07](prd.md#product-requirements) through [SR-07](srs.md#sr-07). 
 
 ### M7 — Lightweight coding delegation B
 
-- Same agent loop for fresh-context children, bounded child sessions/tools/budgets, concurrent read-only code-inspection/review, one writer per workspace, parent/child trace lineage, cancellation and provider cost attribution.
-- **Exit:** read-only child parallelism and exclusive writer lease are demonstrated on real TS repos; no child broadens parent privileges; independent code review references pinned evidence.
+M7 delivers [PR-08](prd.md#product-requirements) through [SR-08](srs.md#sr-08). See the [milestone scope](../../milestones/0008-lightweight-delegation.md) and [ADR-0006](../../adr/0006-stage-coding-delegation.md).
+
+| ID | Scenario and expected evidence | Requirements and behavior |
+|---|---|---|
+| M7-AC-01 | Compare an ordinary one-shot task with an opted-in task. Only the latter can delegate. Use a request barrier to show two explorers are active concurrently and verify they get scoped prompts without the parent transcript. Check the two-reader and four-child limits and exercise model-request, nested-tool, and deadline exhaustion. Verify the parent receives bounded evidence-linked results and that recursion and mixed read/write batches are refused. | [SR-08](srs.md#sr-08); [FSD §14.4: entry and limits](fsd.md#144-lightweight-coding-subagents--core-b-adr-0006) |
+| M7-AC-02 | Exercise denied direct and verified nested Code Mode calls, including unadvertised tools. An explorer cannot edit and no child can launch or reach excluded capabilities. A writer cannot edit an unnamed file, bypass the parent's sensitive-edit gate, or write with denied or unavailable approval. Verify that an individually approved, in-scope edit works. | [SR-08](srs.md#sr-08); [SR-03](srs.md#sr-03); [FSD §14.4: child authority](fsd.md#144-lightweight-coding-subagents--core-b-adr-0006) |
+| M7-AC-03 | Against one checkout, show that a writer holds exclusivity between edits and that a second CLI invocation's mutation waits; exercise the reverse order with simultaneous live explorers and a waiting writer. Verify reads did not change files or Git metadata. Verify the approved write appears only in the child's attributable diff and any Git proposal still needs separate M6 approval. | [SR-08](srs.md#sr-08); [SR-05](srs.md#sr-05); [SR-07](srs.md#sr-07); [FSD §14.4: leases and attribution](fsd.md#144-lightweight-coding-subagents--core-b-adr-0006) |
+| M7-AC-04 | Cancel active and waiting children; verify termination and lease release. In a separate run, interrupt after an approved edit starts and before its result is durable. `thras delegate status` links parent and child evidence, reports the interruption and unknown outcome, and sends no provider request. Reopen the parent without replay. Verify all child requests stay on the pinned route, reported usage rolls up once, and missing usage or price does not become zero cost. | [SR-08](srs.md#sr-08); [SR-04](srs.md#sr-04); [FSD §14.4: persistence and accounting](fsd.md#144-lightweight-coding-subagents--core-b-adr-0006) |
+| M7-AC-05 | Delegate a fresh review of a completed writer child in the same parent run. Verify the request contains the attributable pinned patch, spec, standards and verification evidence but not the implementation transcript or approval decisions. Refuse an unrelated or unfinished source. Persist separate spec and quality findings bound to the pinned input fingerprint; deterministic verification is independent. | [SR-08](srs.md#sr-08); [SR-07](srs.md#sr-07); [FSD §14.4: independent review](fsd.md#144-lightweight-coding-subagents--core-b-adr-0006) |
+| M7-AC-06 | Run the production CLI with scripted model responses on real disposable TypeScript repositories pinned to exact commits. Independently verify repository and test outcomes. Capture fixtures and provenance, deterministic results, elapsed time and overlap, lease and tool outcomes, changed paths, review fingerprint, per-session usage/cost status, and a failure review. A live model run is not required; the comparison against sequential runs belongs to M8. | [SR-10](srs.md#sr-10); [ATS §21.4](#214-quantitative-metrics--definitions-and-denominators), [§21.9](#219-human-review-rubric-and-failure-taxonomy) |
 
 ### M8 — Level 1 internal pre-pilot benchmark and core stabilization
 

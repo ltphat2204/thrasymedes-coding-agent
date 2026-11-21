@@ -22,7 +22,7 @@
 | Edit a dirty repo, navigate TS symbols and review only agent changes | SR-05 | FSD §14 | ATS M4 |
 | Use repository skills, MCP tools and scoped project memory | SR-06 | FSD §§11, 13, 15 | ATS M5 |
 | Choose a workflow and approve a reviewed Git proposal | SR-07 | FSD §§13–15 | ATS M6 |
-| Delegate independent investigation and review within one workspace | SR-08 | FSD §14 | ATS M7 |
+| Opt into independent investigation, scoped edits, and fresh review in one workspace | [SR-08](srs.md#sr-08) | [FSD §14.4](fsd.md#144-lightweight-coding-subagents--core-b-adr-0006) | [ATS M7](ats.md#m7--lightweight-coding-delegation-b) |
 | Decide whether the harness is ready for a small developer pilot | SR-10 | ATS §21 | ATS M8–M8.5 |
 | Inspect the same session and approval gates in the TUI | SR-09 | FSD §7 | ATS M9 |
 

@@ -1,6 +1,6 @@
 # SAD-0001 - Thrasymedes software architecture description
 
-**Status:** Draft · **Revision:** 0.15
+**Status:** Draft · **Revision:** 0.16
 
 This document describes the system structure, component boundaries, and shared interfaces that support the [SRS](srs.md). The [FSD](fsd.md) describes functional behavior, and the [ATS](ats.md) defines acceptance evidence. See the [RFC decision index](rfc.md#accepted-decisions) for the underlying ADRs.
 
@@ -148,15 +148,16 @@ In M0, `internal/app` opens or resumes a session and runs turns with output and 
 
 ```go
 type DelegationSpec struct {
-    ParentSessionID string
-    Task            string
-    ContextRefs     []string
-    AllowedTools    []string
-    WorkspaceID     string
-    Mode            string // read-only | exclusive-writer
-    MaxTurns        int
-    MaxTokens       int64
-    MaxDuration     time.Duration
+    ParentSessionID  string
+    Task             string
+    ContextRefs      []string
+    AllowedTools     []string
+    WorkspaceID      string
+    Mode             string // explore | review | exclusive-writer
+    EditPaths        []string
+    MaxModelRequests int
+    MaxToolCalls     int
+    MaxDuration      time.Duration
 }
 
 type ChildRun struct {
@@ -173,6 +174,8 @@ type WorkspaceLease interface {
 }
 ```
 
-These contracts are scoped **per coding task**. A child is instantiated by the existing Go agent loop; it receives a new session and an *intersection* of parent permissions with child-specific restrictions. The parent can never gain rights through a child. A default depth limit of 1 and bounded fan-out protect the minimal core. `WorkspaceLease` is only a concurrency coordinator; OS file/network isolation and broker authorizations are still required.
+These contracts are scoped **per opted-in coding task**. A foreground delegation coordinator starts the existing Go loop in fresh child sessions on the parent's pinned route. The broker intersects parent permissions with task and child restrictions, including nested dispatch. The coordinator bounds fan-out, results and budgets; no child may delegate in M7. Reuse the M6 pinned-review path rather than making it a second review engine.
+
+`WorkspaceLease` coordinates checkout identity across processes. Live readers share the lease; an exclusive writer holds it across the child run and all in-harness workspace mutations respect it. The lease is not isolation or authorization. The child session owns its approvals, checkpoints and tool events; parent links and per-session usage support inspection without copying attribution or sharing mutable conversation state. See [ADR-0006](../../adr/0006-stage-coding-delegation.md) and [FSD §14.4](fsd.md#144-lightweight-coding-subagents--core-b-adr-0006).
 
 Full parallel writing (target C) adds per-child worktree leases plus an integration queue, **without changing** model adapters, the agent loop, tool schemas, context format, evidence IDs or parent/child session relationships.

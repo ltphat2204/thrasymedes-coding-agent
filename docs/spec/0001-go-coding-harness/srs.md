@@ -1,6 +1,6 @@
 # SRS-0001 — Thrasymedes system requirements
 
-**Status:** Draft · **Revision:** 0.16
+**Status:** Draft · **Revision:** 0.17
 
 Derived from [PRD-0001](prd.md) and the [RFC proposal](rfc.md). Consult the [SAD](sad.md) for architecture, the [FSD](fsd.md) for behavior and the [ATS](ats.md) for evidence. The initial requirements apply to local macOS coding tasks.
 
@@ -13,7 +13,7 @@ Derived from [PRD-0001](prd.md) and the [RFC proposal](rfc.md). Consult the [SAD
 | <a id="sr-05"></a>SR-05 | PR-05 | Default to direct mode and allow explicit, session-bound managed worktrees. Preserve pre-existing staged and working-tree changes, review only attributed agent changes, and refuse unsafe or unknown restores. Discover Node workspace metadata without execution; expose opted-in TypeScript/JavaScript definitions, references, hover, symbols, and diagnostics. | [FSD §14](fsd.md#14-macos-first-code-intelligence-workspace-git-review-and-coding-delegation-platform-workspace-git-and-delegation-decisions) | [ATS M4](ats.md#m4--macosnode-coding-intelligence-and-safe-workspace) |
 | <a id="sr-06"></a>SR-06 | PR-06 | Load repository instructions and workspace skills, enforce reviewed MCP grants and scoped documentation fetches through the broker, support observational typed hooks, keep project memory inspectable and revocable, and support explicit preference editing, resolution and explanation. | FSD §§11, 13, 15 | ATS M5 |
 | <a id="sr-07"></a>SR-07 | PR-07 | Default to deterministic adaptive routing from task signals and active structured preferences. Persist workflow decisions and human gates. Run tickets serially with fresh implementation and read-only review; gate the next writer on the preceding edited ticket's approved commit in Git-backed workflows. Enforce Git protection from task start. Bind per-ticket commit and push to distinct reviewed proposals and reject stale or unknown actions. Prepare PR details read-only for manual creation ([ADR-0014](../../adr/0014-hand-off-github-pull-request-creation.md)). | [FSD §§13–14](fsd.md#adaptive-workflow) | [ATS M6](ats.md#m6--personalization-adaptive-engineering-workflow-and-git-approvals) |
-| SR-08 | PR-08 | Bound child privileges and budgets to parent delegation, record lineage and cost, propagate cancellation and enforce one writer per workspace. | FSD §14 | ATS M7 |
+| <a id="sr-08"></a>SR-08 | PR-08 | Require explicit CLI opt-in and run fresh children under the parent's pinned model route and narrower broker permissions and budgets. Permit bounded concurrent readers and enforce an exclusive writer lease across processes in the selected workspace. Preserve individual edit approvals and child-owned attribution; bind delegated review to pinned evidence from a completed writer child. Propagate cancellation, preserve inspectable lineage, usage and cost uncertainty, and never replay interrupted child actions. | [FSD §14.4](fsd.md#144-lightweight-coding-subagents--core-b-adr-0006) | [ATS M7](ats.md#m7--lightweight-coding-delegation-b) |
 | SR-09 | PR-09 | Provide a full-screen TUI on shared application services with CLI parity for sessions, permissions and approvals. | FSD §7 | ATS M9 |
 | <a id="sr-10"></a>SR-10 | Core evaluation | Produce deterministic milestone evidence and reproducible results for the internal benchmark, then gather opt-in pilot feedback. | ATS §21 | ATS M0–M8.5 |
 
@@ -70,7 +70,7 @@ Derived from [PRD-0001](prd.md) and the [RFC proposal](rfc.md). Consult the [SAD
 | Persistent project memory | Near-core | Better lexical ranking | Provenanced decisions, repo facts, retention/invalidation, explicit forget; not auto-approved preferences |
 | Documentation fetch | Near-core | Optional broader providers | Bounded allowlisted fetch for coding documentation, SSRF/network policy enforced |
 | Personalization (explicit/scoped) | **Near MVP (required)** | — | Layered preference sources, provenance, explain, no implicit learning |
-| Adaptive phase-aware coding workflow | **Near MVP (required)** | B subagent integration and target-C parallel tickets | Optional grill/spec/tickets/implement/review/QA + orthogonal focused/standard/controlled posture; deterministic selection, override + safety floor |
+| Adaptive phase-aware coding workflow | **Near MVP (required)** | Automatic delegation and target-C parallel tickets | Optional grill/spec/tickets/implement/review/QA + orthogonal focused/standard/controlled posture; deterministic selection, override + safety floor |
 | Feedback-driven learning | Foundation near MVP | P2 optimization | Observations → proposals → approval → scoped activation → regression; never silent policy edits |
 
 Near MVP = phase following the safe, functioning single-agent vertical slice. It is required for a mature daily driver but not for the first working prototype. **A daily-driver release is incomplete without scoped personalization, adaptive coding workflow and B lightweight coding delegation**, even if autonomous preference learning is deferred.
