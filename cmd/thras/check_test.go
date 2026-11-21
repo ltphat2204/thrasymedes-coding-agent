@@ -150,6 +150,10 @@ func TestRunShowsAndRecordsTheApprovedCheck(t *testing.T) {
 		}
 	}
 	c.content("check.marker", literal)
+	id := events[len(events)-1]["session_id"].(string)
+	if diff := expectExit(t, c.cmd("", "diff", "--session", id), 0); len(diff) != 0 {
+		t.Fatalf("project check side effects were attributed: %s", diff)
+	}
 	if _, err := os.Stat(filepath.Join(c.workspace, "not-an-argument")); !os.IsNotExist(err) {
 		t.Fatalf("argument was evaluated as shell code: %v", err)
 	}

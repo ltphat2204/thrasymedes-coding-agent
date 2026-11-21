@@ -14,7 +14,8 @@ type action struct {
 	title   string
 	review  string
 	warning string
-	run     func(ctx context.Context, start func() error) (agent.ToolResult, error)
+	lock    func(context.Context) (func(), error)
+	run     func(ctx context.Context, start func() (string, error)) (agent.ToolResult, error)
 }
 
 // Invoke owns the review, decision and durable tool trace around execution.
@@ -68,16 +69,26 @@ func execute(ctx context.Context, call agent.Call, parent string, approve agent.
 		if ctx.Err() != nil {
 			result.Error = "turn stopped before the tool started"
 		} else {
-			var err error
-			result, err = action.run(ctx, func() error {
-				id, err := emit("tool.started", parent, call)
-				if err == nil {
-					parent = id
+			if action.lock != nil {
+				unlock, err := action.lock(ctx)
+				if err != nil {
+					result.Error = err.Error()
+				} else {
+					defer unlock()
 				}
-				return err
-			})
-			if err != nil {
-				return agent.Message{}, false, err
+			}
+			if result.Error == "" {
+				var err error
+				result, err = action.run(ctx, func() (string, error) {
+					id, err := emit("tool.started", parent, call)
+					if err == nil {
+						parent = id
+					}
+					return id, err
+				})
+				if err != nil {
+					return agent.Message{}, false, err
+				}
 			}
 		}
 	}
@@ -92,8 +103,8 @@ func execute(ctx context.Context, call agent.Call, parent string, approve agent.
 func (b *Workspace) prepare(ctx context.Context, call agent.Call) (action, agent.ToolResult) {
 	switch call.Name {
 	case readTool:
-		return action{run: func(ctx context.Context, start func() error) (agent.ToolResult, error) {
-			if err := start(); err != nil {
+		return action{run: func(ctx context.Context, start func() (string, error)) (agent.ToolResult, error) {
+			if _, err := start(); err != nil {
 				return agent.ToolResult{}, err
 			}
 			return b.read(call.Arguments), nil
@@ -111,6 +122,8 @@ func (b *Workspace) prepare(ctx context.Context, call agent.Call) (action, agent
 		return b.prepareEdit(call.Arguments)
 	case checkTool:
 		return b.prepareCheck(call.Arguments)
+	case lspDefinition, lspReferences, lspHover, lspDocumentSymbols, lspWorkspaceSymbols, lspDiagnostics:
+		return b.prepareLSP(call)
 	default:
 		return action{}, agent.ToolResult{Error: "unknown tool"}
 	}

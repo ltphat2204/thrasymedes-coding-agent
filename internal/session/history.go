@@ -10,6 +10,7 @@ import (
 type Unknown struct {
 	ID   string
 	Name string
+	Path string
 }
 
 type attempt struct {
@@ -34,7 +35,20 @@ type reference struct {
 // History projects durable events to conversation context. Its return values
 // are data only; only a new provider response in agent.Turn can request tools.
 func (l *Log) History() ([]agent.Message, []Unknown, error) {
-	return l.replay(newCompactionState())
+	messages, unknown, err := l.replay(newCompactionState())
+	if err != nil {
+		return nil, nil, err
+	}
+	checkpoints, err := l.Checkpoints()
+	if err != nil {
+		return nil, nil, err
+	}
+	for _, cp := range checkpoints {
+		if cp.Status == "undo unknown" {
+			unknown = append(unknown, Unknown{ID: cp.ID, Name: "undo", Path: cp.Path})
+		}
+	}
+	return messages, unknown, nil
 }
 
 func (l *Log) replay(state *compactionState) ([]agent.Message, []Unknown, error) {
@@ -45,6 +59,9 @@ func (l *Log) replay(state *compactionState) ([]agent.Message, []Unknown, error)
 	var hasUser bool
 	for _, e := range l.events[1:] {
 		switch e.Type {
+		case editIntent, undoIntent, undoCompleted:
+			// Private snapshots are never projected into conversation or evidence.
+			continue
 		case handoffSaved:
 			if task != "" || e.TaskID != "" {
 				return nil, nil, invalidLog
@@ -168,7 +185,14 @@ func (l *Log) replay(state *compactionState) ([]agent.Message, []Unknown, error)
 	var unknown []Unknown
 	for _, a := range starts {
 		if a.result == nil {
-			unknown = append(unknown, Unknown{ID: a.start, Name: a.call.Name})
+			outcome := Unknown{ID: a.start, Name: a.call.Name}
+			if a.call.Name == "edit_file" {
+				var args struct{ Path string }
+				if json.Unmarshal([]byte(a.call.Arguments), &args) == nil {
+					outcome.Path = args.Path
+				}
+			}
+			unknown = append(unknown, outcome)
 		}
 	}
 	return state.messages(nil), unknown, nil

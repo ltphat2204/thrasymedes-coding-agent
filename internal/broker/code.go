@@ -179,7 +179,7 @@ func (b *Workspace) nestedCall(ctx context.Context, traceID string, number int, 
 	case name == readTool || name == editTool:
 		action, result = b.prepare(ctx, call)
 	case name == checkLogTool:
-		action.run = func(ctx context.Context, start func() error) (agent.ToolResult, error) {
+		action.run = func(ctx context.Context, start func() (string, error)) (agent.ToolResult, error) {
 			fields, err := stringArgs(call.Arguments, "run_id")
 			if err != nil {
 				return agent.ToolResult{Error: "read_check_log requires a run_id"}, nil
@@ -188,7 +188,7 @@ func (b *Workspace) nestedCall(ctx context.Context, traceID string, number int, 
 			if err != nil {
 				return agent.ToolResult{Error: err.Error()}, nil
 			}
-			if err := start(); err != nil {
+			if _, err := start(); err != nil {
 				return agent.ToolResult{}, err
 			}
 			var capped bool

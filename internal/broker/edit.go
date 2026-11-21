@@ -13,6 +13,7 @@ import (
 	"unicode/utf8"
 
 	"thrasymedes/internal/agent"
+	"thrasymedes/internal/session"
 	"thrasymedes/internal/textsafe"
 )
 
@@ -73,7 +74,7 @@ func (b *Workspace) prepareEdit(args string) (action, agent.ToolResult) {
 	if len(review) > reviewLimit {
 		return fail("edit review exceeds the display limit; no change applied")
 	}
-	return action{title: "Edit file", review: review, run: func(ctx context.Context, start func() error) (agent.ToolResult, error) {
+	return action{title: "Edit file", review: review, lock: b.lockMutations, run: func(ctx context.Context, start func() (string, error)) (agent.ToolResult, error) {
 		return b.applyEdit(ctx, proposal, start)
 	}}, agent.ToolResult{}
 }
@@ -121,48 +122,86 @@ func (b *Workspace) currentEdit(e edit) *os.Root {
 	return parent
 }
 
-func (b *Workspace) applyEdit(ctx context.Context, e edit, start func() error) (agent.ToolResult, error) {
-	fail := func(message string) (agent.ToolResult, error) { return agent.ToolResult{Error: message}, nil }
-	const stale = "edit is stale: the reviewed workspace path, identity, mode or contents changed"
+const staleEdit = "edit is stale: the reviewed workspace path, identity, mode or contents changed"
+
+func (b *Workspace) applyEdit(ctx context.Context, e edit, start func() (string, error)) (agent.ToolResult, error) {
 	parent := b.currentEdit(e)
 	if parent == nil {
-		return fail(stale)
+		return agent.ToolResult{Error: staleEdit}, nil
 	}
 	defer parent.Close()
-	if ctx.Err() != nil {
-		return fail("turn stopped before edit")
+	staged, err := b.stagedBaseline(ctx, e.path)
+	if err != nil {
+		return agent.ToolResult{Error: err.Error()}, nil
 	}
-	if err := start(); err != nil {
+	if ctx.Err() != nil {
+		return agent.ToolResult{Error: "turn stopped before edit"}, nil
+	}
+	id, err := start()
+	if err != nil {
 		return agent.ToolResult{}, err
 	}
+	problem, err := b.publish(ctx, parent, e, e.file.Mode().Perm(), func(change session.Transition) error {
+		change.Staged = staged
+		if b.log == nil {
+			return errors.New("approved edit requires a private session journal")
+		}
+		return b.log.RecordEdit(id, change)
+	})
+	if problem != "" || err != nil {
+		return agent.ToolResult{Error: problem}, err
+	}
+	return agent.ToolResult{Content: "approved edit applied"}, nil
+}
+
+// A refusal guarantees no publication; a persistence error after rename leaves
+// the durable intent unresolved. The caller holds the workspace mutation lock.
+func (b *Workspace) publish(ctx context.Context, parent *os.Root, e edit, mode os.FileMode, intent func(session.Transition) error) (refusal string, persistence error) {
 	if ctx.Err() != nil {
-		return fail("turn stopped before staging edit")
+		return "stopped before staging edit", nil
 	}
 	temp := ".thras-edit-" + rand.Text()
 	f, err := parent.OpenFile(temp, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
 	if err != nil {
-		return fail("could not stage the approved edit")
+		return "could not stage the approved edit", nil
 	}
 	defer parent.Remove(temp)
 	_, writeErr := f.WriteString(e.after)
-	modeErr := f.Chmod(e.file.Mode().Perm())
+	modeErr := f.Chmod(mode)
 	syncErr := f.Sync()
+	info, statErr := f.Stat()
 	closeErr := f.Close()
-	if writeErr != nil || modeErr != nil || syncErr != nil || closeErr != nil {
-		return fail("could not write the staged edit")
+	if writeErr != nil || modeErr != nil || syncErr != nil || statErr != nil || closeErr != nil {
+		return "could not write the staged edit", nil
 	}
+	change := session.Transition{Path: e.path, Parent: session.IdentifyFile(e.parent),
+		Before: session.Snapshot(e.before, e.file.Mode().Perm(), e.file), After: session.Snapshot(e.after, mode, info)}
+	if err := intent(change); err != nil {
+		return "", err
+	}
+	dir, err := parent.Open(".")
+	if err != nil {
+		return "could not open directory for edit publication", nil
+	}
+	defer dir.Close()
 	current := b.currentEdit(e)
 	if current == nil {
-		return fail(stale)
+		return staleEdit, nil
 	}
 	defer current.Close()
+	contents, staged, _, err := readPreimage(current, temp)
+	if err != nil || !os.SameFile(staged, info) || staged.Mode().Perm() != mode || contents != e.after {
+		return "staged edit was replaced or modified", nil
+	}
 	if ctx.Err() != nil {
-		return fail("turn stopped before publishing edit")
+		return "stopped before publishing edit", nil
 	}
-	// Rename publishes in one operation, but is not compare-and-swap. Use
-	// both paths from the selected root rather than a possibly moved parent.
+	// Rename is atomic, but not compare-and-swap against external processes.
 	if err := b.workspace.Rename(filepath.Join(filepath.Dir(e.path), temp), e.path); err != nil {
-		return fail("could not publish the approved edit")
+		return "could not publish the approved edit", nil
 	}
-	return agent.ToolResult{Content: "approved edit applied"}, nil
+	if dir.Sync() != nil {
+		return "", errors.New("could not sync the workspace directory; edit outcome is unknown")
+	}
+	return "", nil
 }

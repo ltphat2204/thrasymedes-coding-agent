@@ -1,8 +1,8 @@
-# Eval case specifications, not an executable suite. BUG-04 has a local fixture and verifier.
+# Eval case specifications, not an executable suite. BUG-04 and TS-01 have local fixtures and verifiers.
 schema: thras.eval.catalog/v0.9
 status: design_spec_only_not_executable
 last_updated: '2026-11-19'
-description: Proposed test cases for two-level evaluation, with a local fixture for BUG-04.
+description: Proposed test cases for two-level evaluation, with local fixtures for BUG-04 and TS-01.
   Verify scripts and pinned SHAs before any benchmark. Do not infer successful scores from this catalog.
 policy:
   levels:
@@ -130,9 +130,11 @@ coding_cases:
   task_instruction: Rename an exported TypeScript symbol and update all cross-package references
   fixture_design: pnpm workspace with re-exports, aliased imports and dependency graph
   independent_oracle: Project typecheck passes, imports updated, no string-literal false positives
-  fixture_repo: <CREATE_FIXTURE_REPO>
-  base_commit: <PIN_SHA>
-  oracle_script: <ADD_HIDDEN_VERIFIER>
+  fixture_repo: ts-01/baseline
+  fixture_prepare: ts-01/prepare.mjs
+  fixture_version: '1'
+  base_commit: 3ce51fcb1b6d7e52c44703ea330e39a706338e54
+  oracle_script: ts-01/verify.mjs
   expected_evidence:
   - tool_trace
   - final_patch

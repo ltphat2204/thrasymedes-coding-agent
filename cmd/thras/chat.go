@@ -22,7 +22,11 @@ func conversation(ctx context.Context, s *app.Session, input *os.File, output pr
 		return output.fail("output", id, "could not write session status")
 	}
 	for _, action := range unknown {
-		if _, err := fmt.Fprintf(stderr, "Unknown tool outcome: %q (start %s) has no recorded result.\n", action.Name, action.ID); err != nil {
+		path := ""
+		if action.Path != "" {
+			path = fmt.Sprintf(" Affected path: %q.", action.Path)
+		}
+		if _, err := fmt.Fprintf(stderr, "Unknown tool outcome: %q (start %s) has no recorded result.%s\n", action.Name, action.ID, path); err != nil {
 			return output.fail("output", id, "could not report unknown tool outcomes")
 		}
 	}

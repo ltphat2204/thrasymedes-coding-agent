@@ -188,6 +188,10 @@ throw "partial failure";`
 	assertEditTrace(t, inspectCodeTrace(t, c, firstReceipt), "completed", "denied")
 	c.content("first.txt", "one!")
 	c.content("second.txt", "two")
+	patch := string(expectExit(t, c.cmd("", "diff", "--session", id), 0))
+	if !strings.Contains(patch, "+one!\n") || strings.Contains(patch, "second.txt") {
+		t.Fatalf("failed script did not retain exactly its approved edit: %s", patch)
+	}
 
 	_, prior := c.session(id)
 	resume := c.cmd(srv.URL, "resume", "--output", "jsonl", "--non-interactive", id)

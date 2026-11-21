@@ -1,0 +1,6 @@
+{
+  "name": "@ts-01/facade",
+  "private": true,
+  "types": "./src/index.ts",
+  "dependencies": { "@ts-01/core": "workspace:*" }
+}

@@ -14,6 +14,7 @@ import (
 	"unicode/utf8"
 
 	"thrasymedes/internal/agent"
+	"thrasymedes/internal/codeintel"
 	"thrasymedes/internal/session"
 	"thrasymedes/internal/textsafe"
 )
@@ -28,9 +29,20 @@ type Workspace struct {
 	check          projectCheck
 	log            *session.Log
 	codeExecutable string
+	lsp            *codeintel.Client
+	managed        *session.Header
 }
 
 func Open(workspace, checkConfig string, secrets ...string) (*Workspace, error) {
+	return openWorkspace(workspace, checkConfig, nil, secrets...)
+}
+
+// OpenForSession is the only broker entry point that can open a managed worktree.
+func OpenForSession(workspace, checkConfig string, saved session.Header, secrets ...string) (*Workspace, error) {
+	return openWorkspace(workspace, checkConfig, &saved, secrets...)
+}
+
+func openWorkspace(workspace, checkConfig string, saved *session.Header, secrets ...string) (*Workspace, error) {
 	check, err := parseCheck(workspace, checkConfig, secrets)
 	if err != nil {
 		return nil, err
@@ -44,14 +56,31 @@ func Open(workspace, checkConfig string, secrets ...string) (*Workspace, error) 
 	if err != nil {
 		return nil, errors.New("could not open the workspace")
 	}
-	if unsupportedGit(root) || hasGitAncestor(workspace) {
+	var managed *session.Header
+	if saved != nil {
+		if err := session.VerifyWorkspace(root, *saved); err != nil {
+			root.Close()
+			return nil, err
+		}
+		if saved.WorkspaceMode == session.WorkspaceWorktree {
+			registration := *saved.ManagedWorktree
+			saved.ManagedWorktree = &registration
+			managed = saved
+		}
+	}
+	if (managed == nil && unsupportedGit(root)) || hasGitAncestor(workspace) {
 		root.Close()
 		return nil, errors.New("select a plain workspace or conventional Git checkout, not Git metadata or a linked checkout")
 	}
-	return &Workspace{workspace: root, secrets: secrets, check: check}, nil
+	return &Workspace{workspace: root, secrets: secrets, check: check, managed: managed}, nil
 }
 
-func (b *Workspace) Close() error { return b.workspace.Close() }
+func (b *Workspace) Close() error {
+	if b.lsp != nil {
+		return errors.Join(b.lsp.Close(), b.workspace.Close())
+	}
+	return b.workspace.Close()
+}
 
 func (b *Workspace) Identity() (os.FileInfo, error) { return b.workspace.Stat(".") }
 
@@ -71,6 +100,9 @@ func (b *Workspace) Tools() []agent.Tool {
 	}
 	if b.codeExecutable != "" {
 		tools = append(tools, codeDefinition())
+	}
+	if b.lsp != nil {
+		tools = append(tools, lspTools()...)
 	}
 	return tools
 }

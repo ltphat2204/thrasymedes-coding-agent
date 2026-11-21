@@ -9,10 +9,19 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"golang.org/x/sys/unix"
 )
 
-const manifestLimit = 1 << 20
-const resultLimit = 256
+const (
+	manifestLimit = 1 << 20
+	readLimit     = 16 << 20
+	entryLimit    = 4096
+	depthLimit    = 24
+	resultLimit   = 256
+	scriptLimit   = 128
+	labelLimit    = 256
+)
 
 type Package struct {
 	Path    string   `json:"path"`
@@ -28,142 +37,258 @@ type Project struct {
 	Truncated  bool      `json:"truncated,omitempty"`
 }
 
-// Discover reads only package manifests and conventional metadata files beneath root.
-// It never follows symlinks, invokes package managers, or runs workspace declarations.
+type discovery struct {
+	Project
+	entries int
+	bytes   int
+}
+
+// Discover reads only conventional Node metadata in the selected directory and
+// its declared workspace members. It never follows workspace links or launches code.
 func Discover(root string) (Project, error) {
 	abs, err := filepath.Abs(root)
 	if err != nil {
 		return Project{}, errors.New("could not resolve project directory")
 	}
-	info, err := os.Stat(abs)
-	if err != nil || !info.IsDir() {
+	fd, err := unix.Open(abs, unix.O_RDONLY|unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
+	if err != nil {
 		return Project{}, errors.New("project directory is unavailable")
 	}
-	p := Project{}
-	for _, name := range []string{"package-lock.json", "npm-shrinkwrap.json", "pnpm-lock.yaml", "yarn.lock", "bun.lock", "bun.lockb"} {
-		if regular(filepath.Join(abs, name)) {
-			p.Lockfiles = append(p.Lockfiles, name)
+	dir := os.NewFile(uintptr(fd), abs)
+	defer dir.Close()
+
+	d := discovery{entries: entryLimit, bytes: readLimit}
+	manifest := d.manifest(dir)
+	if manifest != nil {
+		d.addPackage(".", manifest)
+	}
+	var pm string
+	_ = json.Unmarshal(manifest["packageManager"], &pm)
+	d.Manager = strings.SplitN(pm, "@", 2)[0]
+	if len(d.Manager) > labelLimit {
+		d.Manager = ""
+		d.Truncated = true
+	}
+	pnpm := regularAt(dir, "pnpm-workspace.yaml")
+	lockManager, ambiguous := d.lockfiles(dir)
+	if d.Manager == "" {
+		switch {
+		case pnpm:
+			d.Manager = "pnpm"
+		case !ambiguous:
+			d.Manager = lockManager
 		}
 	}
-	rootManifest, _ := readManifest(filepath.Join(abs, "package.json"))
-	if pm, ok := rootManifest["packageManager"].(string); ok {
-		p.Manager = strings.SplitN(pm, "@", 2)[0]
-	}
-	if rootManifest != nil {
-		pkg := parsePackage(".", rootManifest)
-		p.Packages = append(p.Packages, pkg)
-	}
-	if patterns, ok := rootManifest["workspaces"].([]any); ok {
-		p.scanMembers(abs, patterns)
-	}
-	if workspaces, ok := rootManifest["workspaces"].(map[string]any); ok {
-		if patterns, ok := workspaces["packages"].([]any); ok {
-			p.scanMembers(abs, patterns)
+	var patterns []string
+	switch d.Manager {
+	case "pnpm":
+		if pnpm {
+			patterns = pnpmPatterns(d.readMetadata(dir, "pnpm-workspace.yaml"))
+		}
+	case "npm":
+		patterns = npmPatterns(manifest["workspaces"])
+	case "":
+		if !ambiguous {
+			patterns = npmPatterns(manifest["workspaces"])
+			if len(patterns) != 0 {
+				d.Manager = "npm"
+			}
 		}
 	}
-	walkErr := filepath.WalkDir(abs, func(path string, d os.DirEntry, err error) error {
-		if err != nil {
-			return nil
-		}
-		rel, _ := filepath.Rel(abs, path)
-		if d.IsDir() && rel != "." && (d.Type()&os.ModeSymlink != 0 || d.Name() == "node_modules" || d.Name() == ".git") {
-			return filepath.SkipDir
-		}
-		if d.IsDir() {
-			return nil
-		}
-		if d.Type()&os.ModeSymlink != 0 {
-			return nil
-		}
-		rel = filepath.ToSlash(rel)
-		if strings.HasSuffix(rel, ".json") && (filepath.Base(rel) == "tsconfig.json" || strings.HasPrefix(filepath.Base(rel), "tsconfig.") && strings.HasSuffix(rel, ".json")) {
-			p.TypeScript = append(p.TypeScript, rel)
-		}
-		return nil
-	})
-	if walkErr != nil {
-		return Project{}, errors.New("could not inspect project metadata")
+	d.scan(dir, ".", 0, true, d.compilePatterns(patterns))
+	firstMember := 0
+	if manifest != nil {
+		firstMember = 1
 	}
-	sort.Strings(p.Lockfiles)
-	sort.Strings(p.TypeScript)
-	if len(p.Packages) > resultLimit {
-		p.Packages = p.Packages[:resultLimit]
-		p.Truncated = true
-	}
-	if len(p.TypeScript) > resultLimit {
-		p.TypeScript = p.TypeScript[:resultLimit]
-		p.Truncated = true
-	}
-	return p, nil
+	members := d.Packages[firstMember:]
+	sort.Slice(members, func(i, j int) bool { return members[i].Path < members[j].Path })
+	sort.Strings(d.TypeScript)
+	return d.Project, nil
 }
 
-func (p *Project) scanMembers(root string, patterns []any) {
-	for _, raw := range patterns {
-		pattern, ok := raw.(string)
-		if !ok || strings.Contains(pattern, "..") || strings.HasPrefix(pattern, "/") {
+func (d *discovery) lockfiles(dir *os.File) (manager string, ambiguous bool) {
+	for _, lock := range []struct{ name, manager string }{
+		{"bun.lock", "bun"}, {"bun.lockb", "bun"}, {"npm-shrinkwrap.json", "npm"},
+		{"package-lock.json", "npm"}, {"pnpm-lock.yaml", "pnpm"}, {"yarn.lock", "yarn"},
+	} {
+		if regularAt(dir, lock.name) {
+			d.Lockfiles = append(d.Lockfiles, lock.name)
+			ambiguous = ambiguous || manager != "" && manager != lock.manager
+			manager = lock.manager
+		}
+	}
+	return manager, ambiguous
+}
+
+func (d *discovery) scan(dir *os.File, relative string, depth int, configDir bool, globs []workspaceGlob) {
+	if configDir && regularAt(dir, "tsconfig.json") {
+		d.addConfig(relative, "tsconfig.json")
+	}
+	if !configDir && !canDescend(globs) {
+		return
+	}
+	if d.entries == 0 {
+		d.Truncated = true
+		return
+	}
+	entries, err := dir.Readdirnames(d.entries + 1)
+	if len(entries) > d.entries {
+		// Do not return an arbitrary filesystem-order subset of the directory.
+		d.entries = 0
+		d.Truncated = true
+		return
+	}
+	d.entries -= len(entries)
+	if err != nil && !errors.Is(err, io.EOF) {
+		return
+	}
+	sort.Strings(entries)
+	if configDir {
+		for _, name := range entries {
+			if name != "tsconfig.json" && strings.HasPrefix(name, "tsconfig.") &&
+				strings.HasSuffix(name, ".json") && regularAt(dir, name) {
+				d.addConfig(relative, name)
+			}
+		}
+	}
+	if !canDescend(globs) {
+		return
+	}
+	for _, name := range entries {
+		if excludedDir(name) {
 			continue
 		}
-		matches, _ := filepath.Glob(filepath.Join(root, filepath.FromSlash(pattern), "package.json"))
-		for _, path := range matches {
-			if !regular(path) {
-				continue
-			}
-			data, err := readManifest(path)
-			if err != nil {
-				continue
-			}
-			rel, err := filepath.Rel(root, filepath.Dir(path))
-			if err != nil {
-				continue
-			}
-			name := filepath.ToSlash(rel)
-			if name == "." {
-				continue
-			}
-			p.Packages = append(p.Packages, parsePackage(name, data))
-			if len(p.Packages) >= resultLimit+1 {
-				p.Truncated = true
-				return
+		next := advanceGlobs(globs, name)
+		member, descend := includesDir(next), canDescend(next)
+		if !member && !descend {
+			continue
+		}
+		child := openAt(dir, name, unix.O_DIRECTORY)
+		if child == nil {
+			continue
+		}
+		if depth >= depthLimit || d.entries == 0 {
+			child.Close()
+			d.Truncated = true
+			continue
+		}
+		if member {
+			if manifest := d.manifest(child); manifest != nil {
+				if len(d.Packages) == resultLimit {
+					child.Close()
+					d.Truncated = true
+					return
+				}
+				d.addPackage(join(relative, name), manifest)
+			} else {
+				member = false
 			}
 		}
+		d.scan(child, join(relative, name), depth+1, member, next)
+		child.Close()
 	}
-	sort.Slice(p.Packages, func(i, j int) bool { return p.Packages[i].Path < p.Packages[j].Path })
 }
 
-func parsePackage(path string, data map[string]any) Package {
+func excludedDir(name string) bool {
+	name = strings.ToLower(strings.TrimRight(name, ". "))
+	return name == ".git" || name == "git~1" || name == "node_modules"
+}
+
+func join(dir, name string) string {
+	if dir == "." {
+		return name
+	}
+	return dir + "/" + name
+}
+
+func (d *discovery) addConfig(relative, name string) {
+	if len(d.TypeScript) >= resultLimit {
+		d.Truncated = true
+		return
+	}
+	d.TypeScript = append(d.TypeScript, join(relative, name))
+}
+
+func (d *discovery) addPackage(path string, manifest map[string]json.RawMessage) {
 	pkg := Package{Path: path}
-	pkg.Name, _ = data["name"].(string)
-	if scripts, ok := data["scripts"].(map[string]any); ok {
-		for name := range scripts {
-			pkg.Scripts = append(pkg.Scripts, name)
-		}
-		sort.Strings(pkg.Scripts)
+	_ = json.Unmarshal(manifest["name"], &pkg.Name)
+	if len(pkg.Name) > labelLimit {
+		pkg.Name = ""
+		d.Truncated = true
 	}
-	return pkg
+	var scripts map[string]json.RawMessage
+	_ = json.Unmarshal(manifest["scripts"], &scripts)
+	for name, body := range scripts {
+		if len(body) == 0 || body[0] != '"' {
+			continue
+		}
+		if len(name) > labelLimit {
+			d.Truncated = true
+			continue
+		}
+		pkg.Scripts = append(pkg.Scripts, name)
+	}
+	sort.Strings(pkg.Scripts)
+	if len(pkg.Scripts) > scriptLimit {
+		pkg.Scripts = pkg.Scripts[:scriptLimit]
+		d.Truncated = true
+	}
+	d.Packages = append(d.Packages, pkg)
 }
 
-func readManifest(path string) (map[string]any, error) {
-	f, err := os.Open(path)
-	if err != nil {
-		return nil, err
+func (d *discovery) manifest(dir *os.File) map[string]json.RawMessage {
+	var manifest map[string]json.RawMessage
+	if json.Unmarshal(d.readMetadata(dir, "package.json"), &manifest) != nil {
+		return nil
+	}
+	return manifest
+}
+
+func (d *discovery) readMetadata(dir *os.File, name string) []byte {
+	if !regularAt(dir, name) {
+		return nil
+	}
+	f := openAt(dir, name, unix.O_NONBLOCK)
+	if f == nil {
+		return nil
 	}
 	defer f.Close()
-	info, err := f.Stat()
-	if err != nil || !info.Mode().IsRegular() || info.Size() > manifestLimit {
-		return nil, errors.New("invalid package manifest")
+	var info unix.Stat_t
+	if unix.Fstat(int(f.Fd()), &info) != nil || !regularSingleLink(info) {
+		return nil
 	}
-	b, err := io.ReadAll(io.LimitReader(f, manifestLimit+1))
-	if err != nil || len(b) > manifestLimit {
-		return nil, errors.New("package manifest too large")
+	limit := min(manifestLimit, d.bytes)
+	if info.Size > int64(limit) || d.bytes == 0 {
+		d.Truncated = true
+		return nil
 	}
-	var result map[string]any
-	if json.Unmarshal(b, &result) != nil {
-		return nil, errors.New("invalid package manifest")
+	data, err := io.ReadAll(io.LimitReader(f, int64(limit)+1))
+	d.bytes = max(0, d.bytes-len(data))
+	if len(data) > limit {
+		d.Truncated = true
+		return nil
 	}
-	return result, nil
+	if err != nil {
+		return nil
+	}
+	return data
 }
 
-func regular(path string) bool {
-	info, err := os.Lstat(path)
-	return err == nil && info.Mode().IsRegular()
+// All workspace opens address a single component relative to an already-open
+// directory, so a linked intermediate path cannot redirect the inspection.
+func openAt(dir *os.File, name string, flags int) *os.File {
+	fd, err := unix.Openat(int(dir.Fd()), name, unix.O_RDONLY|unix.O_NOFOLLOW|unix.O_CLOEXEC|flags, 0)
+	if err != nil {
+		return nil
+	}
+	return os.NewFile(uintptr(fd), name)
+}
+
+func regularAt(dir *os.File, name string) bool {
+	var info unix.Stat_t
+	return unix.Fstatat(int(dir.Fd()), name, &info, unix.AT_SYMLINK_NOFOLLOW) == nil && regularSingleLink(info)
+}
+
+func regularSingleLink(info unix.Stat_t) bool {
+	return info.Mode&unix.S_IFMT == unix.S_IFREG && info.Nlink == 1
 }

@@ -43,16 +43,18 @@ type Event struct {
 }
 
 type Header struct {
-	Workspace             string     `json:"workspace"`
-	Device                uint64     `json:"device"`
-	Inode                 uint64     `json:"inode"`
-	Provider              string     `json:"provider"`
-	Endpoint              string     `json:"endpoint,omitempty"`
-	Account               string     `json:"account,omitempty"`
-	Model                 string     `json:"model"`
-	CheckDigest           string     `json:"project_check_digest,omitempty"`
-	NPMChecks             []NPMCheck `json:"npm_checks,omitempty"`
-	CredentialFingerprint string     `json:"credential_fingerprint,omitempty"`
+	Workspace             string           `json:"workspace"`
+	WorkspaceMode         string           `json:"workspace_mode,omitempty"`
+	ManagedWorktree       *ManagedWorktree `json:"managed_worktree,omitempty"`
+	Device                uint64           `json:"device"`
+	Inode                 uint64           `json:"inode"`
+	Provider              string           `json:"provider"`
+	Endpoint              string           `json:"endpoint,omitempty"`
+	Account               string           `json:"account,omitempty"`
+	Model                 string           `json:"model"`
+	CheckDigest           string           `json:"project_check_digest,omitempty"`
+	NPMChecks             []NPMCheck       `json:"npm_checks,omitempty"`
+	CredentialFingerprint string           `json:"credential_fingerprint,omitempty"`
 }
 
 type Log struct {

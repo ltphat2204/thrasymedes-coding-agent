@@ -160,13 +160,14 @@ func (b *Workspace) prepareCheck(args string) (action, agent.ToolResult) {
 		title:   "Run project check",
 		review:  review,
 		warning: "This runs with the developer's privileges and is not OS-sandboxed. Approve only in a trusted disposable workspace.",
-		run: func(ctx context.Context, start func() error) (agent.ToolResult, error) {
+		lock:    b.lockMutations,
+		run: func(ctx context.Context, start func() (string, error)) (agent.ToolResult, error) {
 			return b.runCheck(ctx, start, argv, env, verify)
 		},
 	}, agent.ToolResult{}
 }
 
-func (b *Workspace) runCheck(turn context.Context, start func() error, argv, env []string, verify func() error) (agent.ToolResult, error) {
+func (b *Workspace) runCheck(turn context.Context, start func() (string, error), argv, env []string, verify func() error) (agent.ToolResult, error) {
 	const stale = "project check not started: the reviewed workspace moved or changed identity"
 	if turn.Err() != nil {
 		return agent.ToolResult{Error: "turn stopped before project check started"}, nil
@@ -179,7 +180,7 @@ func (b *Workspace) runCheck(turn context.Context, start func() error, argv, env
 			return agent.ToolResult{Error: err.Error()}, nil
 		}
 	}
-	if err := start(); err != nil {
+	if _, err := start(); err != nil {
 		return agent.ToolResult{}, err
 	}
 	if !b.workspaceStillSelected() {

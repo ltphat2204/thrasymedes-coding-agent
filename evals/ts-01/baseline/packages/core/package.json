@@ -1,0 +1,5 @@
+{
+  "name": "@ts-01/core",
+  "private": true,
+  "types": "./src/index.ts"
+}

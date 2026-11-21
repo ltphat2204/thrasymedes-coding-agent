@@ -6,7 +6,6 @@ import (
 	"errors"
 	"net/http"
 	"os"
-	"path/filepath"
 	"regexp"
 	"strings"
 	"syscall"
@@ -22,6 +21,7 @@ var validModel = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}$`)
 type Config struct {
 	Workspace, Model, OpenAIKey, ProjectCheck string
 	Provider, Endpoint                        string
+	WorkspaceMode                             string
 	ExplicitModel, Resume                     bool
 	SessionID                                 string
 	HandoffID                                 string
@@ -40,30 +40,26 @@ type Session struct {
 }
 
 func Open(cfg Config) (*Session, error) {
-	workspace := cfg.Workspace
-	var err error
-	if workspace == "" {
-		workspace, err = os.Getwd()
+	if cfg.WorkspaceMode != "" && cfg.WorkspaceMode != session.WorkspaceDirect && cfg.WorkspaceMode != session.WorkspaceWorktree {
+		return nil, errors.New("--workspace must be direct or worktree")
 	}
-	if err == nil {
-		workspace, err = filepath.Abs(workspace)
-	}
-	if err == nil {
-		workspace, err = filepath.EvalSymlinks(workspace)
-	}
+	workspace, err := canonicalWorkspace(cfg.Workspace)
 	if err != nil {
-		return nil, errors.New("could not determine the workspace directory")
+		return nil, err
 	}
 	s := &Session{}
 	opened := false
+	var rollback func()
 	defer func() {
 		if !opened {
 			s.Close()
+			if rollback != nil {
+				rollback()
+			}
 		}
 	}()
-	var workspaceInfo os.FileInfo
 	if cfg.Resume {
-		workspaceInfo, err = os.Stat(workspace)
+		workspaceInfo, err := os.Stat(workspace)
 		if err != nil {
 			return nil, errors.New("could not identify the workspace directory")
 		}
@@ -74,6 +70,9 @@ func Open(cfg Config) (*Session, error) {
 		saved := &s.log.Header
 		if err := checkWorkspace(*saved, workspace, workspaceInfo); err != nil {
 			return nil, err
+		}
+		if cfg.WorkspaceMode != "" && cfg.WorkspaceMode != headerMode(*saved) {
+			return nil, errors.New("cannot change the workspace mode of a session")
 		}
 		if (cfg.Provider != "" && cfg.Provider != saved.Provider) || cfg.Endpoint != "" ||
 			(cfg.ExplicitModel && cfg.Model != saved.Model) {
@@ -90,13 +89,24 @@ func Open(cfg Config) (*Session, error) {
 		if err != nil {
 			return nil, err
 		}
+		if cfg.WorkspaceMode != "" && cfg.WorkspaceMode != headerMode(*cfg.saved) {
+			return nil, errors.New("a handoff must use its original workspace mode")
+		}
 		handoff = &h
+	}
+	selected := cfg.saved
+	if selected == nil && cfg.WorkspaceMode == session.WorkspaceWorktree {
+		managed, cleanup, err := createWorktree(workspace)
+		if err != nil {
+			return nil, err
+		}
+		workspace, selected, rollback = managed.Workspace, &managed, cleanup
 	}
 	route, err := resolveRoute(cfg, workspace)
 	if err != nil {
 		return nil, err
 	}
-	err = s.openRoute(cfg, workspace, route, handoff)
+	err = s.openRoute(cfg, workspace, selected, route, handoff)
 	if err != nil {
 		return nil, err
 	}
@@ -104,14 +114,26 @@ func Open(cfg Config) (*Session, error) {
 	return s, nil
 }
 
-func (s *Session) openRoute(cfg Config, workspace string, route resolvedRoute, handoff *session.Handoff) error {
+func (s *Session) openRoute(cfg Config, workspace string, selected *session.Header, route resolvedRoute, handoff *session.Handoff) error {
 	if route.model != "" {
 		cfg.Model = route.model
 	}
 	if textsafe.ContainsSecret(workspace, route.secrets...) {
 		return errors.New("could not determine the workspace directory")
 	}
-	tools, err := broker.Open(workspace, cfg.ProjectCheck, route.secrets...)
+	var tools *broker.Workspace
+	var err error
+	mode := session.WorkspaceDirect
+	var registration *session.ManagedWorktree
+	if selected == nil {
+		tools, err = broker.Open(workspace, cfg.ProjectCheck, route.secrets...)
+	} else {
+		mode, registration = headerMode(*selected), selected.ManagedWorktree
+		if registration != nil && textsafe.ContainsSecret(registration.GitDir, route.secrets...) {
+			return errors.New("could not determine the workspace directory")
+		}
+		tools, err = broker.OpenForSession(workspace, cfg.ProjectCheck, *selected, route.secrets...)
+	}
 	if err != nil {
 		return err
 	}
@@ -120,7 +142,10 @@ func (s *Session) openRoute(cfg Config, workspace string, route resolvedRoute, h
 	if err != nil {
 		return errors.New("could not identify the workspace directory")
 	}
-	st := identity.Sys().(*syscall.Stat_t)
+	device, inode, err := identityNumbers(identity)
+	if err != nil {
+		return err
+	}
 	var npmChecks []session.NPMCheck
 	if cfg.Resume {
 		npmChecks = cfg.saved.NPMChecks
@@ -130,9 +155,9 @@ func (s *Session) openRoute(cfg Config, workspace string, route resolvedRoute, h
 	if err := tools.SetNPMChecks(npmChecks); err != nil {
 		return err
 	}
-	header := session.Header{Workspace: workspace, Device: uint64(st.Dev), Inode: uint64(st.Ino),
-		NPMChecks: npmChecks,
-		Provider:  route.provider, Endpoint: route.endpoint, Account: route.account, Model: cfg.Model,
+	header := session.Header{Workspace: workspace, Device: device, Inode: inode,
+		WorkspaceMode: mode, ManagedWorktree: registration, NPMChecks: npmChecks,
+		Provider: route.provider, Endpoint: route.endpoint, Account: route.account, Model: cfg.Model,
 		CheckDigest: tools.CheckDigest(), CredentialFingerprint: route.credentialFingerprint}
 	if cfg.Resume {
 		if err := checkWorkspace(*cfg.saved, workspace, identity); err != nil {
@@ -177,11 +202,27 @@ func (s *Session) openRoute(cfg Config, workspace string, route resolvedRoute, h
 var errModelRoute = errors.New("session model route differs; omit --provider and --model or use the original route")
 
 func checkWorkspace(saved session.Header, workspace string, identity os.FileInfo) error {
-	st := identity.Sys().(*syscall.Stat_t)
-	if workspace != saved.Workspace || uint64(st.Dev) != saved.Device || uint64(st.Ino) != saved.Inode {
-		return errors.New("session workspace differs; resume from the original workspace directory")
+	device, inode, err := identityNumbers(identity)
+	if err != nil || workspace != saved.Workspace || device != saved.Device || inode != saved.Inode {
+		return errors.New("session workspace differs; use the original workspace directory")
 	}
-	return nil
+	if headerMode(saved) == session.WorkspaceDirect && saved.ManagedWorktree == nil {
+		return nil
+	}
+	root, err := os.OpenRoot(workspace)
+	if err != nil {
+		return errors.New("could not open the original session workspace")
+	}
+	defer root.Close()
+	return session.VerifyWorkspace(root, saved)
+}
+
+func identityNumbers(info os.FileInfo) (device, inode uint64, err error) {
+	st, ok := info.Sys().(*syscall.Stat_t)
+	if !ok || !info.IsDir() {
+		return 0, 0, errors.New("could not identify the workspace directory")
+	}
+	return uint64(st.Dev), uint64(st.Ino), nil
 }
 
 func checkResume(saved, selected session.Header, secrets []string) error {
@@ -215,6 +256,10 @@ func (s *Session) Close() {
 }
 
 func (s *Session) ID() string { return s.log.ID }
+
+func (s *Session) WorkspacePath() string { return s.log.Header.Workspace }
+
+func (s *Session) WorkspaceMode() string { return headerMode(s.log.Header) }
 
 func (s *Session) SkippedNPMChecks() []string { return s.skippedNPM }
 

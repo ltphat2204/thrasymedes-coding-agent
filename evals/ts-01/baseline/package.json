@@ -1,0 +1,6 @@
+{
+  "name": "ts-01",
+  "private": true,
+  "packageManager": "pnpm@10.22.0",
+  "scripts": { "typecheck": "tsc --project tsconfig.json" }
+}

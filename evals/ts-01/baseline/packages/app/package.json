@@ -1,0 +1,5 @@
+{
+  "name": "@ts-01/app",
+  "private": true,
+  "dependencies": { "@ts-01/facade": "workspace:*" }
+}

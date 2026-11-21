@@ -58,7 +58,7 @@ func (b *Workspace) checkedParent(path string) (*os.Root, string, error) {
 	}()
 	parts := strings.Split(path, "/")
 	for _, part := range parts[:len(parts)-1] {
-		if unsupportedGit(root) {
+		if b.unsupportedPathRoot(root) {
 			return nil, "", errors.New("Git metadata or unsupported Git checkout layout")
 		}
 		info, err := checkedComponent(root, part)
@@ -80,7 +80,7 @@ func (b *Workspace) checkedParent(path string) (*os.Root, string, error) {
 		root.Close()
 		root = child
 	}
-	if unsupportedGit(root) {
+	if b.unsupportedPathRoot(root) {
 		return nil, "", errors.New("Git metadata or unsupported Git checkout layout")
 	}
 	parent := root

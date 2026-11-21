@@ -10,8 +10,8 @@ The M0 CLI is implemented and [verified with a scripted provider](evals/bug-04/m
 
 - The Go agent loop streams OpenAI Responses and records private session events for inspection and resume.
 - The Tool Broker scopes file access and requires explicit approval for edits and project checks. [Code Mode](docs/milestones/0003-code-mode.md) uses the same broker for each nested action.
-- Routine edits will use checkpoints in the current workspace. Managed Git worktrees will isolate tasks that need separation. Commit, push, and pull request actions will each require explicit approval.
-- The coding core will add context compaction, TypeScript language intelligence, project skills and memory, and bounded coding delegation. A full-screen TUI will follow core stabilization and share the CLI's session and approval rules.
+- Approved edits record private workspace checkpoints. Optional managed Git worktrees isolate tasks on separate branches. Commit, push, and pull request workflows remain future work.
+- Context compaction and opt-in TypeScript navigation are available. Project skills, memory, bounded coding delegation, and a full-screen TUI are future work.
 
 Model requests will go to the configured provider. Workspace and session operations are designed to run locally.
 
@@ -87,6 +87,23 @@ Run `go test ./...` from the Thrasymedes checkout to verify the CLI without live
 `run` sends one instruction. `chat` starts a session and sends one turn per non-empty stdin line; EOF exits. `resume SESSION_ID` opens an existing session and waits for a new line before calling the model. Without an ID, `resume` selects the most recently written session in your state directory. Run it from the original workspace with the same `THRAS_PROJECT_CHECK` argv (or leave it unset if originally disabled). Omit `--provider` and `--model` to reuse the session’s pinned route. OpenAI API-key sessions require the original `OPENAI_API_KEY`; the header stores only an opaque fingerprint of that key. ChatGPT plan sessions require the original signed-in registration, not the original token. Both line commands stop on a failed, cancelled, or approval-blocked turn. They write prompts and the session ID to stderr. With `--output jsonl`, stdout streams task events; `--output json` returns an array of results for `chat` and `resume`, and one result for `run`. If `chat` or `resume` reaches EOF without a non-empty instruction, JSONL prints a `session.idle` status with the real session ID and JSON returns it as the sole array entry. No turn is created and no model is called. Structured setup and log failures are `cli.error` records with a `phase`, separate from task events.
 
 All three commands can read files and propose replacements of existing regular UTF-8 files. An edit shows the workspace, target and complete quoted before/after contents on stderr. Type `yes` and press Enter to approve just that proposal. Stdin and stderr must refer to the same terminal; stdout can be redirected independently. JSONL approval events identify the request, tool and decision without the rendered review or prompt. `--non-interactive` or unavailable approval records the blocked request and exits **3** (`approval_required`), including for nested edits. Denied or stale edits leave the file unchanged and return a refusal to the model. Cancellation exits **130** and does not undo published changes.
+
+### Workspace review and TypeScript navigation
+
+```sh
+thras git status                    # live checkout, including your changes
+thras diff --session SESSION_ID     # this session's attributable approved edits
+thras checkpoint list --session SESSION_ID
+thras undo --checkpoint CHECKPOINT_ID
+thras project                       # read-only Node metadata, not runnable checks
+thras lsp --enable-lsp references packages/app/src/index.ts 0 10
+```
+
+Run session-scoped commands from the original checkout. Undo is direct-mode only and restores one matching checkpoint; it never resets Git or updates the index. If a file differs from the recorded postimage or an operation has an unknown outcome, inspect the file manually. Resume never retries interrupted writes.
+
+`thras run --workspace worktree 'Fix the bug'` and `thras chat --workspace worktree` create a separate branch and checkout at the current commit. The CLI reports the retained path on stderr. `cd` there to resume or review. Use `--session SESSION_ID` with `git status`, `project`, or `lsp` there. Local dependencies, ignored files, and uncommitted changes are not copied.
+
+Pass `--enable-lsp` again on each `run`, `chat`, `resume`, or standalone `lsp` invocation that needs it. Use a trusted installed `typescript-language-server` on `PATH` outside the checkout; the CLI installs nothing. The server can load the project's TypeScript toolchain and is not sandboxed. Positions are zero-based UTF-16. Standalone operations are `definition`, `references`, `hover`, `document-symbols`, `workspace-symbols`, and `diagnostics`. LSP is not available inside Code Mode. See [TS-01 and its gate evidence](evals/ts-01/README.md).
 
 ### Context budgets
 

@@ -29,6 +29,14 @@ const m3CrashCall = "bug04-edit"
 // whole process before append; there is no switch or hook in the shipped CLI.
 func buildM3CrashCLI(t *testing.T) string {
 	t.Helper()
+	return buildPreAppendCrashCLI(t, fmt.Sprintf(`if kind == "tool.completed" {
+		var result struct { CallID string %s }
+		if json.Unmarshal(encoded, &result) == nil && result.CallID == %q { stop() }
+	}`, "`json:\"call_id\"`", m3CrashCall))
+}
+
+func buildPreAppendCrashCLI(t *testing.T, condition string) string {
+	t.Helper()
 	source, err := filepath.Abs("../../internal/session/log.go")
 	if err != nil {
 		t.Fatal(err)
@@ -41,16 +49,11 @@ func buildM3CrashCLI(t *testing.T) string {
 	if bytes.Count(original, anchor) != 1 {
 		t.Fatal("session.Record changed; locate its pre-append crash boundary explicitly")
 	}
-	hook := fmt.Sprintf(`	if kind == "tool.completed" {
-		var result struct { CallID string %s }
-		if json.Unmarshal(encoded, &result) == nil && result.CallID == %q {
-			if err := syscall.Kill(os.Getpid(), syscall.SIGSTOP); err != nil {
-				panic(err)
-			}
-			panic("test must kill the stopped process, not continue it")
-		}
+	hook := `	stop := func() {
+		if err := syscall.Kill(os.Getpid(), syscall.SIGSTOP); err != nil { panic(err) }
+		panic("test must kill the stopped process, not continue it")
 	}
-`, "`json:\"call_id\"`", m3CrashCall)
+	` + condition + "\n"
 	tmp := t.TempDir()
 	replacement := filepath.Join(tmp, "log.go")
 	overlay := filepath.Join(tmp, "overlay.json")
@@ -345,7 +348,7 @@ context_limits:
 	if !strings.HasPrefix(beforeSummary, seedJournal) || !strings.HasPrefix(beforeEdit, beforeSummary) || !strings.HasPrefix(crashJournal, beforeEdit) {
 		t.Fatal("compaction or edit rewrote journal history")
 	}
-	var checkpoint, editStart, decision, reviewID string
+	var checkpoint, editStart, editIntent, decision, reviewID string
 	var checkpointTask, editTask string
 	var attempts, checkpoints int
 	var beforeEstimate, afterEstimate, summaryEstimate, hard, soft float64
@@ -374,14 +377,18 @@ context_limits:
 			if d["id"] == m3CrashCall && d["name"] == "edit_file" && e["parent"] == decision {
 				editStart, editTask = e["id"].(string), e["task_id"].(string)
 			}
+		case "workspace.edit.intent":
+			if e["parent"] == editStart {
+				editIntent = e["id"].(string)
+			}
 		case "tool.completed":
 			if d["call_id"] == m3CrashCall {
 				t.Fatal("edit result was recorded despite the pre-append stop")
 			}
 		}
 	}
-	if attempts != 1 || checkpoints != 1 || checkpointTask != editTask || decision == "" || editStart == "" || crashEvents[len(crashEvents)-1]["id"] != editStart {
-		t.Fatalf("expected one in-turn checkpoint and a final durable approved edit start, got %d attempts, %d checkpoints and start %q", attempts, checkpoints, editStart)
+	if attempts != 1 || checkpoints != 1 || checkpointTask != editTask || decision == "" || editStart == "" || crashEvents[len(crashEvents)-1]["id"] != editIntent {
+		t.Fatalf("expected one in-turn checkpoint and a final durable edit intent, got %d attempts, %d checkpoints, start %q and intent %q", attempts, checkpoints, editStart, editIntent)
 	}
 	if hard != 12464 || soft != 9348 || beforeEstimate <= soft || afterEstimate <= 0 || afterEstimate > soft || summaryEstimate <= 0 || summaryEstimate > hard {
 		t.Fatalf("unexpected compaction estimates: before %g, after %g, summary %g, soft %g, hard %g", beforeEstimate, afterEstimate, summaryEstimate, soft, hard)

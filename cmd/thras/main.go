@@ -15,7 +15,6 @@ import (
 	"thrasymedes/internal/agent"
 	"thrasymedes/internal/app"
 	"thrasymedes/internal/codemode"
-	"thrasymedes/internal/projectintel"
 	"thrasymedes/internal/session"
 )
 
@@ -147,23 +146,8 @@ func entrypointWithBrowser(args []string, stdout, stderr io.Writer, transport ht
 		return listModels(ctx, args[1:], stdout, stderr, transport)
 	case "context":
 		return explainContext(args[1:], stdout, stderr)
-	case "project":
-		if len(args) != 1 {
-			fmt.Fprintln(stderr, "usage: thras project")
-			return 2
-		}
-		project, err := projectintel.Discover(".")
-		if err != nil {
-			fmt.Fprintln(stderr, err)
-			return 1
-		}
-		encoder := json.NewEncoder(stdout)
-		encoder.SetIndent("", "  ")
-		if err := encoder.Encode(project); err != nil {
-			fmt.Fprintln(stderr, "could not write project metadata")
-			return 1
-		}
-		return 0
+	case "project", "git", "diff", "checkpoint", "undo", "lsp":
+		return workspaceCommand(ctx, args[0], args[1:], stdout, stderr)
 	case "run", "chat", "resume":
 		return run(ctx, args[0], args[1:], stdout, stderr, transport)
 	default:
@@ -178,6 +162,12 @@ const usage = `Usage: thras run [OPTIONS] 'question'
        thras context --explain SESSION_ID
        thras compact SESSION_ID
        thras trace show TRACE_ID
+       thras project [--session ID]
+       thras git status [--session ID]
+       thras diff --session ID
+       thras checkpoint list --session ID
+       thras undo --checkpoint ID
+       thras lsp --enable-lsp [--session ID] OPERATION [ARGUMENTS]
        thras handoff save --decisions TEXT --next TEXT [--check RUN_ID ...] SESSION_ID
        thras handoff show HANDOFF_ID
        thras run --handoff HANDOFF_ID [OPTIONS] 'question'
@@ -187,7 +177,7 @@ const usage = `Usage: thras run [OPTIONS] 'question'
        thras accounts logout openai
        thras models list --provider chatgpt | --endpoint ENDPOINT
        thras models probe (--provider chatgpt | --endpoint ENDPOINT) --model MODEL
-Options: --provider openai|chatgpt, --endpoint ENDPOINT, --model MODEL_OR_ROUTE, --output text|json|jsonl, --non-interactive`
+Options: --provider openai|chatgpt, --endpoint ENDPOINT, --model MODEL_OR_ROUTE, --output text|json|jsonl, --non-interactive, --workspace direct|worktree (run/chat), --enable-lsp`
 
 const maxPrompt = 32768
 
@@ -199,6 +189,11 @@ func run(ctx context.Context, command string, args []string, stdout, stderr io.W
 	model := flags.String("model", "gpt-4.1-mini", "OpenAI Responses model ID")
 	providerName := flags.String("provider", "", "model provider")
 	endpoint := flags.String("endpoint", "", "named custom endpoint")
+	var workspaceMode string
+	if command != "resume" {
+		flags.StringVar(&workspaceMode, "workspace", "", "direct (default) or worktree workspace")
+	}
+	enableLSP := flags.Bool("enable-lsp", false, "trust and use the installed TypeScript language server")
 	var handoffID string
 	if command == "run" {
 		flags.StringVar(&handoffID, "handoff", "", "start a fresh session from a saved handoff")
@@ -212,11 +207,16 @@ func run(ctx context.Context, command string, args []string, stdout, stderr io.W
 		fmt.Fprintln(stderr, usage)
 		return 2
 	}
-	explicitModel, explicitHandoff := false, false
+	explicitModel, explicitHandoff, explicitWorkspace := false, false, false
 	flags.Visit(func(f *flag.Flag) {
 		explicitModel = explicitModel || f.Name == "model"
 		explicitHandoff = explicitHandoff || f.Name == "handoff"
+		explicitWorkspace = explicitWorkspace || f.Name == "workspace"
 	})
+	if explicitWorkspace && workspaceMode != session.WorkspaceDirect && workspaceMode != session.WorkspaceWorktree {
+		fmt.Fprintln(stderr, "--workspace must be direct or worktree")
+		return 2
+	}
 	if explicitHandoff && handoffID == "" {
 		fmt.Fprintln(stderr, "provide a handoff ID with --handoff")
 		return 2
@@ -263,14 +263,23 @@ func run(ctx context.Context, command string, args []string, stdout, stderr io.W
 		apiKey = os.Getenv("OPENAI_API_KEY")
 	}
 	s, err := app.Open(app.Config{
-		HandoffID: handoffID,
-		Provider:  *providerName, Endpoint: *endpoint, Model: *model, ExplicitModel: explicitModel, OpenAIKey: apiKey,
+		HandoffID: handoffID, WorkspaceMode: workspaceMode,
+		Provider: *providerName, Endpoint: *endpoint, Model: *model, ExplicitModel: explicitModel, OpenAIKey: apiKey,
 		ProjectCheck: os.Getenv("THRAS_PROJECT_CHECK"), Resume: command == "resume", SessionID: sessionID, Transport: transport,
 	})
 	if err != nil {
 		return output.fail("setup", "", err.Error())
 	}
 	defer s.Close()
+	if s.WorkspaceMode() == session.WorkspaceWorktree {
+		fmt.Fprintf(stderr, "Managed worktree: %s\n", terminalText(s.WorkspacePath()))
+	}
+	if *enableLSP {
+		fmt.Fprintln(stderr, lspTrustNotice)
+		if err := s.EnableLSP(); err != nil {
+			fmt.Fprintf(stderr, "LSP unavailable: %s. Ordinary tools remain available.\n", err)
+		}
+	}
 	for _, name := range s.SkippedNPMChecks() {
 		fmt.Fprintf(stderr, "npm check %q was skipped: its definition cannot be safely previewed.\n", name)
 	}
