@@ -56,6 +56,8 @@ func entrypointWithBrowser(args []string, stdout, stderr io.Writer, transport ht
 		return compactSession(ctx, args[1:], stdout, stderr, transport)
 	case "gate":
 		return gateCommand(args[1:], stdout, stderr)
+	case "pr":
+		return pullRequestCommand(ctx, args[1:], stdout, stderr, app.GHAdapter{})
 	case "trace":
 		if len(args) != 3 || args[1] != "show" {
 			fmt.Fprintln(stderr, usage)
@@ -180,6 +182,7 @@ const usage = `Usage: thras run [OPTIONS] 'question'
        thras context --explain SESSION_ID
        thras compact SESSION_ID
        thras gate show ID | thras gate approve|reject ID ACTION FINGERPRINT
+       thras pr --help
        thras trace show TRACE_ID
        thras project [--session ID]
        thras git status [--session ID]
