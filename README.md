@@ -165,7 +165,9 @@ Save after a completed turn. Use `--check RUN_ID` (repeatable) to attach selecte
 
 ### Alignment decisions
 
-When workflow routing selects alignment, the task stops before contacting the model. `WAITING_APPROVAL` exits with code `3` and shows the gate ID, action, and fingerprint. From the same workspace, use `thras gate show ID` to inspect it and `thras gate approve ID alignment FINGERPRINT` or `thras gate reject ID alignment FINGERPRINT` to decide. `thras resume SESSION_ID` does not decide a pending gate. After explicit approval, resume starts the pinned task at most once. A gate with a recorded start but no outcome is reported as `UNKNOWN` and is not replayed.
+When workflow routing selects alignment, the task stops before contacting the model. `WAITING_APPROVAL` exits with code `3` and shows the gate ID, action, and fingerprint. From the same workspace, use `thras gate show ID` to inspect it and `thras gate approve ID alignment FINGERPRINT` or `thras gate reject ID alignment FINGERPRINT` to decide. `thras resume SESSION_ID` does not decide a pending gate. After explicit approval, resume starts the pinned task at most once. A gate with a recorded start but no outcome is reported as `UNKNOWN` and is not replayed. A newly discovered sensitive edit may raise posture to `controlled` and stop at a `sensitive_edit` gate, even with `--workflow direct`. Approving that gate does not authorize any edit; the ordinary diff approval is still required.
+
+Run `thras review run --spec TICKET_FILE [--standards AGENTS.md] SESSION_ID` to review a completed work unit in a fresh, read-only session. The reviewer receives the attributable patch, spec, standards, and historical check receipts, not the implementation conversation. `thras review show REVIEW_SESSION_ID` displays the pinned inputs and separate advisory findings for spec compliance and code quality.
 
 ### Code Mode and project checks
 

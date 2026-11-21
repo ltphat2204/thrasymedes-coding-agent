@@ -330,6 +330,14 @@ func (s *Session) UnknownOutcomes() ([]session.Unknown, error) {
 // error instead of a finish event if the session could not be read or written.
 func (s *Session) Turn(ctx context.Context, prompt string, approve agent.Approve,
 	present func(session.Event, any) error) (session.Event, agent.Outcome, error) {
+	gate, err := s.Alignment()
+	if err != nil {
+		return session.Event{}, agent.Outcome{}, err
+	}
+	switch gate.Status {
+	case session.GatePending, session.GateApproved, session.GateRejected, session.GateExpired, session.GateUnknown:
+		return session.Event{}, agent.Outcome{}, &AlignmentWait{Gate: gate}
+	}
 	return s.turn(ctx, prompt, approve, present, nil)
 }
 
