@@ -1,6 +1,6 @@
 # SRS-0001 — Thrasymedes system requirements
 
-**Status:** Draft · **Revision:** 0.15
+**Status:** Draft · **Revision:** 0.16
 
 Derived from [PRD-0001](prd.md) and the [RFC proposal](rfc.md). Consult the [SAD](sad.md) for architecture, the [FSD](fsd.md) for behavior and the [ATS](ats.md) for evidence. The initial requirements apply to local macOS coding tasks.
 
@@ -12,7 +12,7 @@ Derived from [PRD-0001](prd.md) and the [RFC proposal](rfc.md). Consult the [SAD
 | <a id="sr-04"></a>SR-04 | PR-04 | Budget context per model, bound compaction attempts, and report context exhaustion with actionable guidance. Preserve access to historical evidence, resume without replaying recorded actions or approvals, and support explicit handoffs into fresh sessions. | [FSD §§9](fsd.md#9-context-management-and-compaction), [12](fsd.md#12-persistence-resume-and-safety) | [ATS M3](ats.md#m3--context-compaction-and-persistence) |
 | <a id="sr-05"></a>SR-05 | PR-05 | Default to direct mode and allow explicit, session-bound managed worktrees. Preserve pre-existing staged and working-tree changes, review only attributed agent changes, and refuse unsafe or unknown restores. Discover Node workspace metadata without execution; expose opted-in TypeScript/JavaScript definitions, references, hover, symbols, and diagnostics. | [FSD §14](fsd.md#14-macos-first-code-intelligence-workspace-git-review-and-coding-delegation-platform-workspace-git-and-delegation-decisions) | [ATS M4](ats.md#m4--macosnode-coding-intelligence-and-safe-workspace) |
 | <a id="sr-06"></a>SR-06 | PR-06 | Load repository instructions and workspace skills, enforce reviewed MCP grants and scoped documentation fetches through the broker, support observational typed hooks, keep project memory inspectable and revocable, and support explicit preference editing, resolution and explanation. | FSD §§11, 13, 15 | ATS M5 |
-| SR-07 | PR-07 | Consume resolved scoped preferences and explain the selected workflow, persist human gates, and require separate approvals for commit, push and PR bound to reviewed content. | FSD §§13–15 | ATS M6 |
+| <a id="sr-07"></a>SR-07 | PR-07 | Default to deterministic adaptive routing from task signals and active structured preferences. Persist workflow decisions and human gates. Run tickets serially with fresh implementation and read-only review; gate the next writer on the preceding edited ticket's approved commit in Git-backed workflows. Enforce Git protection from task start. Bind per-ticket commit and push to distinct reviewed proposals and reject stale or unknown actions. Prepare PR details read-only for manual creation ([ADR-0014](../../adr/0014-hand-off-github-pull-request-creation.md)). | [FSD §§13–14](fsd.md#adaptive-workflow) | [ATS M6](ats.md#m6--personalization-adaptive-engineering-workflow-and-git-approvals) |
 | SR-08 | PR-08 | Bound child privileges and budgets to parent delegation, record lineage and cost, propagate cancellation and enforce one writer per workspace. | FSD §14 | ATS M7 |
 | SR-09 | PR-09 | Provide a full-screen TUI on shared application services with CLI parity for sessions, permissions and approvals. | FSD §7 | ATS M9 |
 | <a id="sr-10"></a>SR-10 | Core evaluation | Produce deterministic milestone evidence and reproducible results for the internal benchmark, then gather opt-in pilot feedback. | ATS §21 | ATS M0–M8.5 |

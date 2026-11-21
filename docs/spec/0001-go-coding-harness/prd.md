@@ -1,7 +1,7 @@
 # PRD-0001 — Thrasymedes
 
 - **Status**: Draft
-- **Revision**: 0.13
+- **Revision**: 0.14
 - **Source**: [RFC-0001 v0.9](rfc.md)
 - **Evaluation input**: [Evaluation case catalog](../../../evals/case-catalog.yaml)
 
@@ -29,7 +29,7 @@ Thrasymedes targets the author and a small group of opt-in developers working on
 | PR-04 | Manage context on long tasks and resume sessions after interruption or crash without replaying completed side effects. Explain when the context budget prevents further work. Let developers explicitly carry a completed work unit's decisions and verification into a fresh session without transferring approvals. | [M3](../../milestones/0004-context-and-persistence.md); [ADR-0010](../../adr/0010-journal-compaction-attempts-and-checkpoints.md) |
 | PR-05 | Support direct edits, isolated worktrees, agent-only diffs, and conflict-aware restore. Provide TypeScript and JavaScript navigation and diagnostics across packages. | M4 |
 | PR-06 | Apply project instructions and workspace skills, let developers approve reviewed MCP tools once, support observational hooks and bounded coding docs, and let developers manage project memory and explain scoped preferences. See [MCP approval ADR](../../adr/0012-pin-mcp-approval-to-reviewed-tools.md). | [M5](../../milestones/0006-skills-mcp-hooks-and-memory.md) |
-| PR-07 | Consume M5’s scoped preference snapshot for task workflows. Persist human approval gates and bind Git approval to the exact proposal. Require separate approval for commit, push, and PR actions. | M6 |
+| PR-07 | Select an explainable workflow by default using the M5 preference snapshot, keeping trivial work direct. Use fresh contexts for tickets and review. Persist human gates, protect Git-backed tasks from unapproved actions, and require separate approval for per-ticket commits, pushes, and PR creation. | [M6](../../milestones/0007-workflow-and-git-approvals.md); [ADR-0013](../../adr/0013-enforce-git-approvals-from-task-start.md) |
 | PR-08 | Delegate bounded coding tasks to child agents with inspectable scopes, traces, and cost. Permit concurrent read-only work and enforce one writer per workspace. | M7 |
 | PR-09 | Deliver a full-screen TUI after CLI and core stabilization. Preserve the same permissions, sessions, and approval semantics as the CLI. | M9 |
 

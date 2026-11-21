@@ -1,6 +1,6 @@
 # FSD-0001 — Thrasymedes functional specification
 
-**Status:** Draft · **Revision:** 0.20
+**Status:** Draft · **Revision:** 0.21
 
 Describes behavior and interfaces for the [system requirements](srs.md). The [ATS](ats.md) defines acceptance evidence. See the [SAD](sad.md) for component architecture and shared interfaces. Section numbers from RFC-0001 v0.9 are retained for traceability. Code samples are design illustrations.
 
@@ -43,14 +43,14 @@ thras undo --checkpoint ID      # direct, conflict-aware restore; never reset --
 thras run --workspace worktree 'Refactor a module'
 thras project [--session ID]    # read-only Node workspace discovery
 thras git propose                # bind exact diff/commit tree to a proposal
-thras git approve <proposal-id>  # commit requires separate approval
+thras git approve PROPOSAL_ID FINGERPRINT  # approve one exact Git action
 thras lsp --enable-lsp references PATH LINE CHARACTER # zero-based UTF-16 position
 thras memory recall 'auth decisions'
 thras delegate status            # inspect child coding agents and scopes
 thras prefs list                 # inspect explicit personal/project preferences
 thras prefs explain              # why each preference is active
-thras workflow explain           # active task profile and routing reasons
-thras run --profile focused "Fix flaky tests"
+thras workflow explain           # selected path, posture and routing reasons
+thras run --workflow direct "Fix flaky tests"  # skip optional phases only
 thras tui                     # future full-screen UI, only after core stabilization
 ```
 
@@ -549,6 +549,8 @@ preferences:
 
 Resolution order: hard policy is evaluated independently; within stylistic instructions, choose active entries matching task, repo, language and path, remove duplicates, exclude genuinely conflicting applicable entries and explain the competing sources, cap injected tokens, and snapshot resolved IDs/hashes for the session. `thras prefs explain` lists **why** each current entry was included or excluded. `thras prefs explain --session SESSION_ID` reads the latest recorded turn’s bounded, redacted explanation and applied hashes from the original workspace. It does not read live preference files or contact a provider; sessions without a recorded explanation report that history is unavailable. Preference text from untrusted repo files is never allowed to reconfigure security policy.
 
+<a id="adaptive-workflow"></a>
+
 ### 13.2 Adaptive Engineering Workflow: task phases + orthogonal safety/effort profiles
 
 **Revision based on Matt Pocock's April 2026 AI Engineer workshop and July 2026 Skills walkthrough.** The adaptive part is not simply "how much should the agent think?" but **which engineering activities should this task perform and when should control return to a human?** Phases are *optional, composable and inspectable*, not a universal waterfall. Current upstream skill implementations may evolve independently of the videos.
@@ -621,12 +623,12 @@ For trivial tasks, the system can auto-decline optional phases, and `HumanQA` ma
 
 #### Scheduler and explainability
 
-`workflow/selector` emits a `WorkflowPlan` snapshot: list of phase nodes, prerequisites, rationale, risk posture, budgets and user overrides. `workflow/runner` dispatches phases through the same Go agent loop, saves state after each phase, and stops at human gates. `workflow/tickets` maintains a *local* dependency DAG; GitHub/Linear integrations can be added through connectors, not reimplemented. In core B, one writing task per workspace executes at a time; bounded read-only subagents may work concurrently. **Target C** later enables multiple writing ticket agents in **separate** worktrees with dependency scheduling and explicit integration gates.
+`workflow/selector` emits a `WorkflowPlan` snapshot: list of phase nodes, prerequisites, rationale, risk posture, budgets and user overrides. `workflow/runner` dispatches phases through the same Go agent loop, saves state after each phase, and stops at human gates. `workflow/tickets` maintains a local dependency graph. M6 runs one ready ticket at a time with a fresh implementation session and a separate read-only review. In a Git-backed multi-ticket workflow, if an edited ticket passes review but is not yet committed, pause before admitting another writer. The developer can pause or stop without committing; a read-only ticket or a plain-directory workflow has no Git commit gate. M7 introduces bounded concurrent read-only delegation. Target C later enables multiple writing ticket agents in separate worktrees.
 
 Suggested CLI:
 
 ```sh
-thras run --workflow auto "Add payment reconciliation"
+thras run "Add payment reconciliation"  # adaptive workflow is implicit
 thras run --workflow direct "Fix typo in README"
 thras workflow explain
 thras workflow plan
@@ -651,7 +653,7 @@ Example persisted decision:
 }
 ```
 
-The routing algorithm starts with deterministic signals and an inspectable proposal. A language-model-assisted proposal may be introduced later **only as a non-authoritative suggestion**, with measured accuracy against a fixed baseline. The user always has a simple manual override for soft workflow choices. Hard safety policies are enforced by `tools/broker` regardless of workflow path or model choice.
+Adaptive routing is the engine default and does not make an extra model request. It uses deterministic task signals and active structured workflow choices from the resolved M5 preference snapshot, not prose interpreted as engine instructions. Clearly small requests stay direct; an unclassified request without a reason to block starts as a single work unit. Record the selected phases, independent execution posture, reasons, and matched preference inputs for local explanation after resume or compaction. `--workflow direct` is a soft phase override and cannot suppress required safety gates or lower enforced posture. A later model-assisted suggestion may be non-authoritative only.
 
 **Reuse without duplication:** The implementation of interview questions, spec text structure, TDD guidance, code-review rubrics and retrospectives can be loaded from compatible Agent Skills (including `mattpocock/skills` with appropriate installation/version controls). Thrasymedes owns the lifecycle, phase selection, DAG, session boundaries, trace, access policy and evidence. Do not fork those skill contents into the Go source code. The official skills repository is MIT licensed as of the checked revision; record license/version/provenance for installed assets.
 
@@ -756,9 +758,15 @@ Git actions are separate authorities:
 | Prepare PR (`thras pr prepare`) | Read-only GitHub query; developer verifies the observed head and creates the PR manually ([ADR-0014](../../adr/0014-hand-off-github-pull-request-creation.md)) |
 | Destructive reset, forced push, editing Git internals outside broker | Deny by default |
 
-**Commit proposal** holds `task_id`, `workspace_id`, `base_commit`, `branch`, `agent_patch_hash`, `proposed_tree_hash`, `commit_message`, `verification_receipt_id` and expiry. On approval, revalidate content/tree/index state. Changed content invalidates approval. A direct dirty tree requires staging *exactly approved changes* (e.g., controlled temporary index) rather than `git add .` or blindly committing whole paths; if attribution is ambiguous, stop and request manual resolution. A tool script or child agent cannot bypass this policy by invoking `git` indirectly through shell.
+**Commit proposal:** review a single ticket's attributed edits, or the single task for work without tickets. Bind the review, task and workspace, base commit, branch, agent patch and proposed tree fingerprints, index state, commit message, verification evidence, and expiry. Reject mixed paths, ambiguous attribution and unknown edits. Revalidate the reviewed diff, base, branch, index and tree before publication. Stage exactly approved changes and preserve unrelated staged, unstaged and untracked work. A passing check is evidence of the exact proposed tree only if it ran against that tree; label checks run in a different or dirty checkout as historical and say when no check ran.
 
-CLI: `thras diff`, `thras review`, `thras git propose`, `thras git approve <proposal>`, `thras git push`, `thras git pr create`. Approval states persist across process exit. Noninteractive mode returns `WAITING_APPROVAL` and a documented exit code; no unbounded hang and no auto-approval on timeout.
+**Push proposal:** support an ordinary non-force GitHub HTTPS branch update only. Display the exact destination and every outgoing commit; several separately approved ticket commits may share one push. Refuse unreviewed outgoing commits, destination or outgoing-set drift, and unsupported transports or custom helpers.
+
+**PR preparation:** use `gh` only to read published refs. Show the repository, base and head branches, observed commits, title and body. The developer verifies the head and opens the PR in GitHub. Neither an existing PR approval nor a commit or push authorizes the CLI to create a PR.
+
+**Broker boundary:** protection starts before any model tool runs in a Git-backed task, in direct mode and in a managed worktree. Refuse subprocess or MCP capabilities when the broker cannot enforce the Git boundary, even with an ordinary check approval or existing MCP grant. Preserve ordinary brokered reads and edits; the developer can run unconfined verification independently. Plain-directory tasks retain their existing tool rules and cannot make Git proposals. See [ADR-0013](../../adr/0013-enforce-git-approvals-from-task-start.md).
+
+CLI: `thras diff`, `thras review`, `thras git propose`, `thras git approve PROPOSAL_ID FINGERPRINT`, `thras git push`, `thras pr prepare`. Creating a proposal has no Git write effect. See [human gates](#146-human-gates-preferences-and-long-term-memory) for the wait and resume contract.
 
 ### 14.4 Lightweight coding subagents — Core B ([ADR-0006](../../adr/0006-stage-coding-delegation.md))
 
@@ -813,7 +821,7 @@ Target C is an **explicit final capability**, not a prerequisite for the minimal
 
 ### 14.6 Human gates, preferences and long-term memory
 
-- A human gate is persisted as `PENDING_APPROVAL`, `APPROVED`, `REJECTED`, `EXPIRED`, or `PAUSED`, with action digest, deadline and resumability. Noninteractive clients never keep a process waiting forever; resuming must revalidate action and workspace fingerprints.
+- M6 persists alignment, QA, and Git human gates with an ID, action fingerprint, owning task/workspace, and any expiry. A noninteractive wait outputs `WAITING_APPROVAL`, the ID and fingerprint, and exits with code `3`. Inspection or plain resume does not approve anything. An explicit matching decision is required; revalidate the action and workspace before advancing or executing. Refuse expired, stale, or cross-action approvals. Record a side-effecting action's start and result separately. If the result is missing, report an unknown outcome and do not automatically retry. Ordinary approval prompts for individual edits and checks are not converted to durable gates.
 - Compile user/project/task preferences into a scoped snapshot; check each against hard security/tool policy and mark `ACTIVE`, `INAPPLICABLE`, `CONFLICTING` or `UNSATISFIABLE`. `thras prefs explain` shows why a rule was omitted. A preference to run tests longer than a policy cap is reported as infeasible or addressed by an approved alternative; it never silently overrides a timeout.
 - Persistent **project memory** is separate from agent session transcripts and preferences: scoped facts, decisions and resolved codebase patterns with provenance, timestamp and invalidation/review state. Retrieval starts with lexical/BM25-style indexing or another small deterministic mechanism; avoid a vector database until measured need. A remembered project fact is evidence/context, **not a hard instruction**. Allow inspect and forget; only explicit developer action creates or updates a durable record. Changes to the referenced code/ADR mark the record stale and exclude it from retrieval until reviewed.
 ## 15. Configuration

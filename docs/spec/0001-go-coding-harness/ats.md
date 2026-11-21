@@ -1,6 +1,6 @@
 # ATS-0001 — Thrasymedes acceptance test specification
 
-**Status:** Draft · **Revision:** 0.18
+**Status:** Draft · **Revision:** 0.19
 
 Source requirements are in the [SRS](srs.md) and expected behavior is in the [FSD](fsd.md). Section numbers from RFC-0001 v0.9 are retained for traceability. The cases and phase gates below describe planned evidence.
 
@@ -84,8 +84,17 @@ M4 delivers PR-05 through [SR-05](srs.md#sr-05), with milestone evidence under [
 
 ### M6 — Personalization, adaptive engineering workflow and Git approvals
 
-- Consume the M5 preference snapshot for workflow choices; inspectable `focused|standard|controlled` posture plus optional code engineering phases (grill/spec/tickets/implement/review/QA); fresh ticket/reviewer contexts; two review axes; durable human gates; review/commit proposals, separate push approval and manual PR preparation.
-- **Exit:** trivial task remains direct; multi-ticket feature has clear handoffs; commit cannot include unapproved user changes or proceed after diff drift; noninteractive human gate is resumable.
+M6 delivers [PR-07](prd.md#product-requirements) through [SR-07](srs.md#sr-07). See the [milestone scope](../../milestones/0007-workflow-and-git-approvals.md) and [Git boundary decision](../../adr/0013-enforce-git-approvals-from-task-start.md). Evidence is pending.
+
+| ID | Scenario and expected evidence | Requirements and behavior |
+|---|---|---|
+| M6-AC-01 | Run a trivial task without a workflow flag: it stays direct with no extra routing model call or mandatory planning phase. Verify the saved reasoning, posture, and active structured M5 preference inputs survive restart and compaction. Inapplicable, conflicting and prose-only entries do not select phases. The explicit direct override does not weaken the broker or suppress required safety gates. | [SR-07](srs.md#sr-07); [FSD §13.2](fsd.md#adaptive-workflow) |
+| M6-AC-02 | Use a Git-backed fixture with two tickets that edit the same file in sequence. The reviewer has pinned inputs but no implementation transcript or write tools, and reports both review axes. After the first ticket passes review, verify the second cannot write until the first has a separately approved commit. No commit runs automatically. The next session receives handoff evidence, not approvals; each commit contains only its own ticket. Plain-directory and read-only tickets have no Git commit gate. | [SR-07](srs.md#sr-07); [FSD §13.2](fsd.md#adaptive-workflow) |
+| M6-AC-03 | Stop at alignment, QA and Git gates without a TTY. Observe `WAITING_APPROVAL`, exit `3`, and the ID and fingerprint. Inspect and restart without advancing; only a matching explicit decision can resolve the live gate. Refuse stale, expired, or cross-action approvals. After interruption between action start and outcome, report unknown and do not replay. Ordinary edit and check prompts do not become durable gates. | [SR-07](srs.md#sr-07); [FSD §14.6](fsd.md#146-human-gates-preferences-and-long-term-memory) |
+| M6-AC-04 | In a dirty checkout, commit the reviewed per-ticket tree while preserving unrelated staged, unstaged and untracked content. Refuse user changes on affected paths, ambiguous or unknown edits, and changes to the reviewed diff, base, branch or index before execution. A check run in a different or dirty workspace is historical evidence, not proof the exact candidate tree passed; report when no check ran. | [SR-07](srs.md#sr-07); [FSD §14.3](fsd.md#143-review-gated-git-operations-adr-0005) |
+| M6-AC-05 | Before any Git proposal, in both a direct checkout and a managed worktree, request a model-driven subprocess or MCP operation with no verified Git confinement. Refuse before launch or connection, even with an ordinary check approval, an existing MCP inventory grant or a direct workflow override. Cover direct and nested broker paths and verify ordinary brokered coding remains usable. Plain-directory operations retain their existing rules and cannot create Git proposals. | [SR-07](srs.md#sr-07); [ADR-0013](../../adr/0013-enforce-git-approvals-from-task-start.md) |
+| M6-AC-06 | Against controlled fixtures, review a non-force GitHub HTTPS push containing two approved ticket commits; display the exact destination and full outgoing list. Refuse unrelated unreviewed commits or drift. Prepare a manual PR handoff using a read-only GitHub query. Show the repository, branches, observed head commit, title and body. Confirm that an already approved legacy request cannot cause a remote write. No real push or PR is needed for this gate. | [SR-07](srs.md#sr-07); [FSD §14.3](fsd.md#143-review-gated-git-operations-adr-0005) |
+| M6-AC-07 | Run an independently verified, scripted end-to-end CLI coding fixture and record deterministic results, elapsed time, phase and gate outcomes, changed paths and commits, and a failure review. | [SR-10](srs.md#sr-10); [ATS §21.4](#214-quantitative-metrics--definitions-and-denominators), [§21.9](#219-human-review-rubric-and-failure-taxonomy) |
 
 **Updated PR acceptance ([ADR-0014](../../adr/0014-hand-off-github-pull-request-creation.md)):** Prepare a read-only PR handoff and prove that even a previously approved request cannot write to GitHub. The developer checks the observed head and creates the PR manually. Push retains its separate approval.
 

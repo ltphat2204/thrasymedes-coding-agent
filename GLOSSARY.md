@@ -31,6 +31,24 @@ A record of a completed, approved edit and the before-and-after state needed to 
 **Handoff**:
 A durable record of a completed work unit's decisions, recorded verification evidence, and next work that a developer can carry into a fresh session in the same workspace. It does not transfer approvals.
 
+**Adaptive workflow**:
+Thrasymedes' default selection of engineering phases for a coding task. A direct change can skip optional phases without waiving approval requirements.
+
+**Execution posture**:
+The level of safety and verification appropriate to the task's risk, separate from which engineering phases it needs.
+
+**Ticket**:
+A verifiable slice of a coding task with its own acceptance criteria and, when committed, its own Git commit. A ticket is ready only when its dependencies have cleared their gates.
+
+**Fresh review**:
+An independent assessment of pinned changes against the specification and project standards in a new read-only session. The reviewer receives verification evidence, not the implementer's conversation.
+
+**Human gate**:
+A recorded decision only a developer can make before a workflow advances or a proposed Git action can run. Leaving and reopening the task does not resolve the decision.
+
+**Git proposal**:
+One specific commit, push, or pull request action presented for developer approval. Approval applies only to the reviewed action and content, and does not authorize another action.
+
 **Trusted disposable workspace**:
 A workspace whose code the developer trusts to run with their privileges and whose contents can be discarded without losing work they need to keep.
 

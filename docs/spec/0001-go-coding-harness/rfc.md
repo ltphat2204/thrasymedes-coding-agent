@@ -19,6 +19,7 @@ See the [feature index](README.md) for the product scope, requirements, architec
 - [ADR-0008](../../adr/0008-use-chatgpt-plan-for-openai-inference.md) · Use the official ChatGPT plan flow for OpenAI inference
 - [ADR-0009](../../adr/0009-require-verified-isolation-for-code-mode.md) · Require verified isolation for Code Mode
 - [ADR-0010](../../adr/0010-journal-compaction-attempts-and-checkpoints.md) · Journal compaction attempts and checkpoints
+- [ADR-0013](../../adr/0013-enforce-git-approvals-from-task-start.md) · Enforce Git approvals from task start and commit by ticket
 
 The four interview decisions referenced as ADR-011 through ADR-014 in RFC v0.9 are recorded here as ADR-0003 through ADR-0006 in repository order.
 
