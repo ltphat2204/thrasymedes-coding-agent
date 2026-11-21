@@ -43,6 +43,7 @@ type Event struct {
 }
 
 type Header struct {
+	PinnedReview          bool             `json:"pinned_review,omitempty"`
 	Workspace             string           `json:"workspace"`
 	WorkspaceMode         string           `json:"workspace_mode,omitempty"`
 	ManagedWorktree       *ManagedWorktree `json:"managed_worktree,omitempty"`

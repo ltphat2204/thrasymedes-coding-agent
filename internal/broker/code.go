@@ -178,8 +178,8 @@ func (b *Workspace) nestedCall(ctx context.Context, traceID string, number int, 
 	case textsafe.ContainsSecret(name, b.secrets...) || b.privateArguments(call.Arguments):
 		call.Name, call.Arguments = "[redacted]", "{}"
 		result.Error = "nested request contains private credential data"
-	case b.gitToolDenied(name):
-		result.Error = gitBoundaryRefusal
+	case b.toolRefusal(name, true) != "":
+		result.Error = b.toolRefusal(name, true)
 	case refusal != "":
 		result.Error = refusal
 	case name == readTool || name == editTool:

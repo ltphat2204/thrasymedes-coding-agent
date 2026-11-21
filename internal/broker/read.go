@@ -32,6 +32,7 @@ type Workspace struct {
 	lsp            *codeintel.Client
 	managed        *session.Header
 	gitBacked      bool
+	pinnedReview   bool
 	hooks          agent.Hooks
 	docs           *docsFetcher
 	mcp            *MCP
@@ -114,7 +115,7 @@ func (b *Workspace) Tools() []agent.Tool {
 	if b.mcp != nil {
 		tools = append(tools, b.mcp.Tools()...)
 	}
-	return slices.DeleteFunc(tools, func(tool agent.Tool) bool { return b.gitToolDenied(tool.Name) })
+	return slices.DeleteFunc(tools, func(tool agent.Tool) bool { return b.toolRefusal(tool.Name, false) != "" })
 }
 
 func (b *Workspace) read(args string) agent.ToolResult {
@@ -123,7 +124,20 @@ func (b *Workspace) read(args string) agent.ToolResult {
 	if err != nil {
 		return fail("invalid read_file arguments: expected one string path")
 	}
-	parent, name, err := b.checkedParent(fields["path"])
+	return b.readText(fields["path"], false)
+}
+
+// PinReviewArtifact is used by the harness before any reviewer tool calls.
+// Do not silently redact or truncate an artifact that will be fingerprinted.
+func (b *Workspace) PinReviewArtifact(path string) agent.ToolResult {
+	return b.readText(path, true)
+}
+
+func (b *Workspace) RestrictToPinnedReview() { b.pinnedReview = true }
+
+func (b *Workspace) readText(path string, pin bool) agent.ToolResult {
+	fail := func(err string) agent.ToolResult { return agent.ToolResult{Error: err} }
+	parent, name, err := b.checkedParent(path)
 	if err != nil {
 		return fail(err.Error())
 	}
@@ -152,6 +166,12 @@ func (b *Workspace) read(args string) agent.ToolResult {
 	}
 	if !utf8.Valid(data) || strings.IndexByte(string(data), 0) >= 0 {
 		return fail("read_file requires a UTF-8 text file")
+	}
+	if pin {
+		if truncated || textsafe.ContainsSecret(path, b.secrets...) || textsafe.ContainsSecret(string(data), b.secrets...) {
+			return fail("review artifact is too large or contains private credential data")
+		}
+		return agent.ToolResult{Content: string(data)}
 	}
 	content, capped := textsafe.CapUTF8(textsafe.Redact(string(data), b.secrets...), readLimit)
 	return agent.ToolResult{Content: content, Truncated: truncated || capped}

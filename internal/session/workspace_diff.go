@@ -17,6 +17,10 @@ import (
 // WriteWorkspaceDiff attributes only uninterrupted recorded transitions. Live
 // contents cannot turn an edit into an attributed change (or vice versa).
 func WriteWorkspaceDiff(ctx context.Context, w io.Writer, checkpoints []Checkpoint) error {
+	return writeWorkspaceDiff(ctx, w, checkpoints, true)
+}
+
+func writeWorkspaceDiff(ctx context.Context, w io.Writer, checkpoints []Checkpoint, terminalSafe bool) error {
 	paths := WorkspaceChanges(checkpoints)
 	names := make([]string, 0, len(paths))
 	for path := range paths {
@@ -30,7 +34,7 @@ func WriteWorkspaceDiff(ctx context.Context, w io.Writer, checkpoints []Checkpoi
 				return err
 			}
 		} else if before, after := p.First.Edit.Before.Bytes, p.Latest.Edit.After.Bytes; before != after {
-			if err := writePatch(ctx, w, path, before, after); err != nil {
+			if err := writePatch(ctx, w, path, before, after, terminalSafe); err != nil {
 				return err
 			}
 		}
@@ -38,7 +42,7 @@ func WriteWorkspaceDiff(ctx context.Context, w io.Writer, checkpoints []Checkpoi
 	return nil
 }
 
-func writePatch(ctx context.Context, w io.Writer, path, before, after string) error {
+func writePatch(ctx context.Context, w io.Writer, path, before, after string, terminalSafe bool) error {
 	var readers []*os.File
 	var writers []*os.File
 	for range 2 {
@@ -76,6 +80,10 @@ func writePatch(ctx context.Context, w io.Writer, path, before, after string) er
 		if !errors.As(err, &exit) || exit.ExitCode() != 1 {
 			return errors.New("could not render the agent-only diff")
 		}
+	}
+	if !terminalSafe {
+		_, err := w.Write(diff.Bytes())
+		return err
 	}
 	// Keep ordinary patch text intact without interpreting workspace terminal control sequences.
 	safe := strings.Map(func(r rune) rune {

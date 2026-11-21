@@ -26,8 +26,8 @@ type action struct {
 func (b *Workspace) Invoke(ctx context.Context, call agent.Call, modelResponseEventID string, approve agent.Approve, emit agent.Emit) (message agent.Message, blocked bool, err error) {
 	emit, done := b.observeTool(call, false, emit)
 	defer func() { done(ctx, message, err) }()
-	if b.gitToolDenied(call.Name) {
-		return execute(ctx, call, modelResponseEventID, approve, emit, action{}, agent.ToolResult{Error: gitBoundaryRefusal})
+	if refusal := b.toolRefusal(call.Name, false); refusal != "" {
+		return execute(ctx, call, modelResponseEventID, approve, emit, action{}, agent.ToolResult{Error: refusal})
 	}
 	if call.Name == codeTool {
 		return b.invokeCode(ctx, call, modelResponseEventID, approve, emit)
@@ -37,6 +37,18 @@ func (b *Workspace) Invoke(ctx context.Context, call agent.Call, modelResponseEv
 	}
 	action, result := b.prepare(ctx, call)
 	return execute(ctx, call, modelResponseEventID, approve, emit, action, result)
+}
+
+// Review tools are default-deny, including calls not advertised to the model.
+// The isolated Code Mode worker may compute, but cannot reach workspace tools.
+func (b *Workspace) toolRefusal(name string, nested bool) string {
+	if b.pinnedReview && (nested || name != codeTool) {
+		return "tool denied: pinned review is read-only and uses only its recorded inputs"
+	}
+	if b.gitToolDenied(name) {
+		return gitBoundaryRefusal
+	}
+	return ""
 }
 
 func execute(ctx context.Context, call agent.Call, parent string, approve agent.Approve, emit agent.Emit, action action, result agent.ToolResult) (agent.Message, bool, error) {

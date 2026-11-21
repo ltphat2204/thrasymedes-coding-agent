@@ -43,6 +43,9 @@ type HandoffCheck struct {
 }
 
 func (l *Log) SaveHandoff(decisions, next string, runIDs []string) (string, error) {
+	if l.Header.PinnedReview {
+		return "", errors.New("pinned reviews cannot create implementation handoffs")
+	}
 	decisions, next = strings.TrimSpace(decisions), strings.TrimSpace(next)
 	if decisions == "" || next == "" || len(decisions) > HandoffTextLimit || len(next) > HandoffTextLimit {
 		return "", errors.New("provide decisions and next work, each between 1 and 4096 bytes")

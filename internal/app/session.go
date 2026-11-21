@@ -36,6 +36,7 @@ type Config struct {
 	PreferencePath, TaskPreferenceFile        string
 	Hooks                                     agent.Hooks
 	saved                                     *session.Header
+	reviewSource                              *session.Header
 }
 
 type Session struct {
@@ -88,6 +89,9 @@ func Open(cfg Config) (*Session, error) {
 			return nil, err
 		}
 		saved := &s.log.Header
+		if saved.PinnedReview {
+			return nil, errors.New("pinned reviews cannot be resumed; start a fresh review")
+		}
 		if err := checkWorkspace(*saved, workspace, workspaceInfo); err != nil {
 			return nil, err
 		}
@@ -115,6 +119,9 @@ func Open(cfg Config) (*Session, error) {
 		handoff = &h
 	}
 	selected := cfg.saved
+	if cfg.reviewSource != nil {
+		selected = cfg.reviewSource
+	}
 	if selected == nil && cfg.WorkspaceMode == session.WorkspaceWorktree {
 		managed, cleanup, err := createWorktree(workspace)
 		if err != nil {
@@ -162,14 +169,18 @@ func (s *Session) openRoute(cfg Config, workspace string, selected *session.Head
 		return err
 	}
 	s.tools, s.secrets = tools, route.secrets
-	if err := tools.ConfigureDocs(cfg.DocsHosts); err != nil {
-		return err
-	}
-	if err := tools.EnableMCP(workspace); err != nil {
-		return err
-	}
-	if err := s.loadGuidance(workspace, cfg); err != nil {
-		return err
+	if cfg.reviewSource != nil {
+		tools.RestrictToPinnedReview()
+	} else {
+		if err := tools.ConfigureDocs(cfg.DocsHosts); err != nil {
+			return err
+		}
+		if err := tools.EnableMCP(workspace); err != nil {
+			return err
+		}
+		if err := s.loadGuidance(workspace, cfg); err != nil {
+			return err
+		}
 	}
 	identity, err := tools.Identity()
 	if err != nil {
@@ -182,13 +193,13 @@ func (s *Session) openRoute(cfg Config, workspace string, selected *session.Head
 	var npmChecks []session.NPMCheck
 	if cfg.Resume {
 		npmChecks = cfg.saved.NPMChecks
-	} else {
+	} else if cfg.reviewSource == nil {
 		npmChecks, s.skippedNPM = tools.DiscoverNPMChecks()
 	}
 	if err := tools.SetNPMChecks(npmChecks); err != nil {
 		return err
 	}
-	header := session.Header{Workspace: workspace, Device: device, Inode: inode,
+	header := session.Header{Workspace: workspace, Device: device, Inode: inode, PinnedReview: cfg.reviewSource != nil,
 		WorkspaceMode: mode, ManagedWorktree: registration, NPMChecks: npmChecks,
 		Provider: route.provider, Endpoint: route.endpoint, Account: route.account, Model: cfg.Model,
 		CheckDigest: tools.CheckDigest(), CredentialFingerprint: route.credentialFingerprint}
@@ -378,16 +389,18 @@ func (s *Session) turn(ctx context.Context, prompt string, approve agent.Approve
 		case err != nil:
 			outcome = agent.Outcome{Status: "failed", Error: err.Error()}
 		default:
-			evidence, _ := projectmemory.Evidence(s.WorkspacePath(), s.redact(prompt))
-			outcome = agent.Turn(ctx, model, s.tools, approve, history, s.redact(prompt), taskID, emit, agent.TurnContext{
-				Budget: s.budget, PriorCalls: priorCalls, Guidance: s.guidance, Evidence: s.redact(evidence),
-				Compact: func(ctx context.Context, request agent.ModelRequest) ([]agent.Message, int, error) {
+			window := agent.TurnContext{Budget: s.budget, PriorCalls: priorCalls, Guidance: s.guidance}
+			if !header.PinnedReview {
+				evidence, _ := projectmemory.Evidence(s.WorkspacePath(), s.redact(prompt))
+				window.Evidence = s.redact(evidence)
+				window.Compact = func(ctx context.Context, request agent.ModelRequest) ([]agent.Message, int, error) {
 					result, err := s.compact(ctx, model, request, session.CompactionOptions{
 						Budget: s.budget, Emit: emit, Parent: taskID, Redact: s.redact,
 					})
 					return result.History, result.Attempts, err
-				},
-			})
+				}
+			}
+			outcome = agent.Turn(ctx, model, s.tools, approve, history, s.redact(prompt), taskID, emit, window)
 		}
 	}
 	finished, err := s.log.Record(taskID, "task.finished", taskID, outcome)

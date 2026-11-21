@@ -65,6 +65,11 @@ func (l *Log) replay(state *compactionState) ([]agent.Message, []Unknown, error)
 		case editIntent, undoIntent, undoCompleted:
 			// Private snapshots are never projected into conversation or evidence.
 			continue
+		case reviewInputs, reviewFindings:
+			if !l.Header.PinnedReview || task != "" || e.TaskID != "" {
+				return nil, nil, invalidLog
+			}
+			continue
 		case handoffSaved:
 			if task != "" || e.TaskID != "" {
 				return nil, nil, invalidLog
