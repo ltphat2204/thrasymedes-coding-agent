@@ -1,0 +1,18 @@
+# Drive only the real CLI's offline approval prompt.
+set timeout 15
+set decision [lindex $argv 0]
+log_file [lindex $argv 1]
+spawn -noecho /bin/sh -c {output=$1; shift; exec "$@" > "$output"} sh {*}[lrange $argv 2 end]
+expect {
+  -exact "Type yes to approve this action, or no to deny: " { send -- "$decision\r" }
+  timeout { close; exit 124 }
+  eof { exit 1 }
+}
+expect {
+  timeout { close; exit 124 }
+  eof {}
+}
+set result [wait]
+lassign $result pid spawn_id os_error status
+if {$os_error != 0 || [llength $result] != 4} { exit 1 }
+exit $status
