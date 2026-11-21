@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -53,6 +54,8 @@ func entrypointWithBrowser(args []string, stdout, stderr io.Writer, transport ht
 		return handoffCommand(args[1:], stdout, stderr)
 	case "compact":
 		return compactSession(ctx, args[1:], stdout, stderr, transport)
+	case "gate":
+		return gateCommand(args[1:], stdout, stderr)
 	case "trace":
 		if len(args) != 3 || args[1] != "show" {
 			fmt.Fprintln(stderr, usage)
@@ -174,6 +177,7 @@ const usage = `Usage: thras run [OPTIONS] 'question'
        thras mcp list | mcp load NAME (--stdio COMMAND [ARGS...] | --http URL) | mcp revoke NAME
        thras context --explain SESSION_ID
        thras compact SESSION_ID
+       thras gate show ID | thras gate approve|reject ID ACTION FINGERPRINT
        thras trace show TRACE_ID
        thras project [--session ID]
        thras git status [--session ID]
@@ -334,6 +338,19 @@ func run(ctx context.Context, command string, args []string, stdout, stderr io.W
 	if !*nonInteractive {
 		approve = terminalApproval(os.Stdin, stderr)
 	}
+	if command == "resume" {
+		gate, err := s.Alignment()
+		if err != nil {
+			return output.fail("persistence", s.ID(), err.Error())
+		}
+		switch gate.Status {
+		case session.GateApproved:
+			finished, outcome, err := s.ResumeAlignment(ctx, gate, approve, output.emit)
+			return finishTurn(s, output, finished, outcome, err)
+		case session.GatePending, session.GateRejected, session.GateExpired, session.GateUnknown:
+			return output.alignment(gate)
+		}
+	}
 	turn := func(prompt string) int { return runTurn(ctx, s, output, approve, prompt) }
 	if command == "run" {
 		return turn(prompt)
@@ -343,6 +360,14 @@ func run(ctx context.Context, command string, args []string, stdout, stderr io.W
 
 func runTurn(ctx context.Context, s *app.Session, output presentation, approve agent.Approve, prompt string) int {
 	finished, outcome, err := s.Turn(ctx, prompt, approve, output.emit)
+	return finishTurn(s, output, finished, outcome, err)
+}
+
+func finishTurn(s *app.Session, output presentation, finished session.Event, outcome agent.Outcome, err error) int {
+	var waiting *app.AlignmentWait
+	if errors.As(err, &waiting) {
+		return output.alignment(waiting.Gate)
+	}
 	if err != nil {
 		return output.fail("persistence", s.ID(), err.Error())
 	}

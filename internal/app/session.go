@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"strings"
 	"syscall"
+	"time"
 
 	"thrasymedes/internal/agent"
 	"thrasymedes/internal/broker"
@@ -318,6 +319,11 @@ func (s *Session) UnknownOutcomes() ([]session.Unknown, error) {
 // error instead of a finish event if the session could not be read or written.
 func (s *Session) Turn(ctx context.Context, prompt string, approve agent.Approve,
 	present func(session.Event, any) error) (session.Event, agent.Outcome, error) {
+	return s.turn(ctx, prompt, approve, present, nil)
+}
+
+func (s *Session) turn(ctx context.Context, prompt string, approve agent.Approve,
+	present func(session.Event, any) error, aligned *workflow.Decision) (session.Event, agent.Outcome, error) {
 	history, priorCalls, err := s.log.ContextHistory()
 	if err != nil {
 		return session.Event{}, agent.Outcome{}, err
@@ -335,6 +341,9 @@ func (s *Session) Turn(ctx context.Context, prompt string, approve agent.Approve
 	}
 	header := s.log.Header
 	decision := workflow.Select(prompt, s.workflowTask, s.workflowPath, s.workflowMode, s.workflowPreferences)
+	if aligned != nil {
+		decision = *aligned
+	}
 	_, err = emit("task.started", "", struct {
 		Workspace string `json:"workspace"`
 		Provider  string `json:"provider"`
@@ -342,6 +351,22 @@ func (s *Session) Turn(ctx context.Context, prompt string, approve agent.Approve
 		session.TaskPreferences
 		WorkflowDecision workflow.Decision `json:"workflow_decision"`
 	}{header.Workspace, header.Provider, header.Model, s.preferences, decision})
+	if err == nil && aligned == nil {
+		for _, phase := range decision.Phases {
+			if phase.Phase != workflow.Align {
+				continue
+			}
+			gate, err := s.log.RequestGate(taskID, AlignmentGate, alignmentAction{s.redact(prompt), decision}, time.Now().Add(24*time.Hour))
+			if err != nil {
+				return session.Event{}, agent.Outcome{}, err
+			}
+			out := agent.Outcome{Status: string(session.GatePending)}
+			if _, err := s.log.Record(taskID, "task.finished", taskID, out); err != nil {
+				return session.Event{}, agent.Outcome{}, err
+			}
+			return session.Event{}, out, &AlignmentWait{Gate: gate}
+		}
+	}
 	var outcome agent.Outcome
 	if err != nil {
 		outcome = agent.Outcome{Status: "failed", Error: err.Error()}

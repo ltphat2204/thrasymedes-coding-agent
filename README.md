@@ -163,6 +163,10 @@ thras run --handoff HANDOFF_ID 'Continue with the regression test'
 
 Save after a completed turn. Use `--check RUN_ID` (repeatable) to attach selected historical check receipts. Import starts a new session in the original workspace on the original route. It carries the handoff, not the source conversation, prior approvals, or a claim that the checks still pass.
 
+### Alignment decisions
+
+When workflow routing selects alignment, the task stops before contacting the model. `WAITING_APPROVAL` exits with code `3` and shows the gate ID, action, and fingerprint. From the same workspace, use `thras gate show ID` to inspect it and `thras gate approve ID alignment FINGERPRINT` or `thras gate reject ID alignment FINGERPRINT` to decide. `thras resume SESSION_ID` does not decide a pending gate. After explicit approval, resume starts the pinned task at most once. A gate with a recorded start but no outcome is reported as `UNKNOWN` and is not replayed.
+
 ### Code Mode and project checks
 
 `run`, `chat`, and `resume` automatically offer Code Mode when a macOS cgo build verifies its Seatbelt worker. The agent can batch reads, propose individually approved edits, and summarize completed same-session check logs. It cannot run shell, Git commands, or project checks from the worker. Each run is limited to 25 nested calls, 60 seconds (including approvals), and an 8 KiB model-facing result. If verification fails, the CLI explains why, withdraws Code Mode for the rest of that invocation, and keeps direct tools available. A new invocation can verify again. The worker has a soft heap target, not a hard memory quota. A stalled host filesystem operation can delay the final receipt past the worker deadline.
