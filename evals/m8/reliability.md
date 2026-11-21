@@ -35,3 +35,5 @@ The map identifies regression checks for the catalog. Final-build evidence must 
 On macOS 26.6.2 arm64, Go 1.25.5 and Node.js 26.9.0, targeted checks on the M7-based development checkout passed for bounded provider cooldown, interrupted provider streams, account isolation, compaction and crash recovery, Code Mode worker verification and cancellation, memory, writer leases, interrupted child edits, worktree creation, and workspace restore. The BUG-04 and TS-01 independent gates passed. TS-01 used pnpm 10.22.0, TypeScript 5.8.3, and TypeScript Language Server 4.4.1.
 
 The opt-in Code Mode approval deadline expired after 60.14 seconds without applying the edit. The opt-in delegated explorer deadline completed after 45.09 seconds. These runs are development evidence. The final-build evidence and separate-account grader isolation remain open.
+
+A follow-up run passed 25 named provider, session, Git, memory, and delegation checks. The private test output is under `thras-m8-reliability.yuzVDF/tests.log`. A separate targeted run passed the mapped Code Mode, workspace, and LSP lifecycle regressions on the same development host.

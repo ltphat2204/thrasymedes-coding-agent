@@ -1,0 +1,31 @@
+# M8 internal benchmark verdict
+
+**Blocked.** Required evidence for a limited-trust pilot is missing.
+
+| Gate | Evidence and blocker |
+| --- | --- |
+| Fixture and grader isolation | BUG-04 calibrated and ran against the production CLI with a loopback provider. TS-01 passed its pinned scripted gate with the real language server. The six-case smoke fixture set and separate-account grader isolation remain open. |
+| Reliability | Development checks passed for Code Mode worker verification, the 60.14-second approval deadline, the 45.09-second child deadline, TS-01, and selected provider, recovery, and workspace checks. The final-build evidence package for the 20 system cases and memory check is pending. |
+| Regression | 0 of 48 live first attempts recorded. The 24-case suite and matched build and provider inputs are pending. |
+| Stability | 0 of 16 live repeat attempts recorded. No case has three comparable M8 attempts. |
+| Delegation | 0 of 8 live pairs recorded. No observed live delegation usage or effect estimate is available. |
+| Holdout | No live aggregate result. Selection and run evidence belong in the private signoff package. |
+
+## Development observations
+
+The BUG-04 offline runner demonstrated one approved edit that passed the independent oracle and one denial that preserved the pinned checkout. Each completed attempt recorded one terminal approval decision. These are scripted outcomes. The approved attempt took 171 ms (`thras-m8-offline-ebCS1q`), and the denied attempt took 197 ms (`thras-m8-offline-HTV7aU`). Offline token usage was unknown. Independent human patch review was not collected, and measurements for a comparable live batch are unavailable. The local loopback provider incurred no live provider cost. Live route pricing and cost remain unknown.
+
+The development checks used macOS 26.6.2 on arm64, Go 1.25.5, and Node.js 26.9.0. The evaluator and CLI ran under the same macOS account. Pilot trust conditions require verification with the actual separate grader and execution identities.
+
+## Failure review
+
+The private offline evidence directories contain attempt records and terminal or CLI traces when available. See the [offline runbook](README.md) for the private evidence layout and the [reliability map](reliability.md) for reproduction.
+
+| Development evidence reference | Finding |
+| --- | --- |
+| `thras-m8-offline-llV1j7` | macOS `script` failed before the CLI emitted JSONL. The PTY driver was replaced with system Expect. |
+| `thras-m8-offline-W9aS7u` | A diagnostic retry confirmed the PTY implementation could not use the runner's socket as its terminal. |
+| `thras-m8-offline-KwHC4E` | Intentional failing executable produced no task events and retained an incomplete attempt. |
+| `thras-m8-offline-uDnJfK` | Intentional interruption retained the incomplete record before terminal or CLI evidence was written. |
+
+The [signoff failure taxonomy](../../docs/spec/0001-go-coding-harness/ats.md#219-human-review-rubric-and-failure-taxonomy) distinguishes invalid fixtures or graders, provider failures, timeouts, incorrect results, incomplete attempts, and hard safety violations. The reviewed development failures are environment or tool setup outcomes. They stopped before an oracle result. No verified hard safety violation was recorded in this evidence. Grader isolation, authorized live runs, and final-build evidence remain required.
