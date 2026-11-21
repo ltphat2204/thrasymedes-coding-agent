@@ -42,6 +42,20 @@ func entrypointWithBrowser(args []string, stdout, stderr io.Writer, transport ht
 		return 0
 	}
 	switch args[0] {
+	case "delegate":
+		if len(args) != 3 || args[1] != "status" {
+			fmt.Fprintln(stderr, "Usage: thras delegate status SESSION_ID")
+			return 2
+		}
+		report, err := app.DelegationStatus(args[2])
+		if err == nil {
+			err = json.NewEncoder(stdout).Encode(report)
+		}
+		if err != nil {
+			fmt.Fprintln(stderr, err)
+			return 1
+		}
+		return 0
 	case "workflow":
 		return workflowCommand(ctx, args[1:], stdout, stderr, transport)
 	case "push":
@@ -175,9 +189,10 @@ func entrypointWithBrowser(args []string, stdout, stderr io.Writer, transport ht
 	}
 }
 
-const usage = `Usage: thras run [OPTIONS] 'question'
+const usage = `Usage: thras run [OPTIONS] [--delegate] 'question'
        thras chat [OPTIONS]
        thras resume [OPTIONS] [SESSION_ID]
+       thras delegate status SESSION_ID
        thras resources explain | resources skill NAME [REFERENCE]
        thras prefs explain [--session ID] | prefs edit user|project FILE
        thras workflow explain [--session ID] [--task TASK_ID]
@@ -241,7 +256,9 @@ func run(ctx context.Context, command string, args []string, stdout, stderr io.W
 	prefTaskFile := flags.String("pref-task-file", "", "explicit task preference file")
 	enableLSP := flags.Bool("enable-lsp", false, "trust and use the installed TypeScript language server")
 	var handoffID string
+	var delegate bool
 	if command == "run" {
+		flags.BoolVar(&delegate, "delegate", false, "enable bounded foreground coding delegation")
 		flags.StringVar(&handoffID, "handoff", "", "start a fresh session from a saved handoff")
 	}
 	nonInteractive := flags.Bool("non-interactive", false, "refuse tools that require approval")
@@ -318,7 +335,7 @@ func run(ctx context.Context, command string, args []string, stdout, stderr io.W
 		apiKey = os.Getenv("OPENAI_API_KEY")
 	}
 	s, err := app.Open(app.Config{
-		HandoffID: handoffID, WorkspaceMode: workspaceMode, WorkflowMode: *workflowMode, DocsHosts: docsHosts, Skill: *skill,
+		Delegate: delegate, HandoffID: handoffID, WorkspaceMode: workspaceMode, WorkflowMode: *workflowMode, DocsHosts: docsHosts, Skill: *skill,
 		PreferenceTask: *prefTask, PreferenceLanguage: *prefLanguage, PreferencePath: *prefPath, TaskPreferenceFile: *prefTaskFile,
 		Provider: *providerName, Endpoint: *endpoint, Model: *model, ExplicitModel: explicitModel, OpenAIKey: apiKey,
 		ProjectCheck: os.Getenv("THRAS_PROJECT_CHECK"), Resume: command == "resume", SessionID: sessionID, Transport: transport,

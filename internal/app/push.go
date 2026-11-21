@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"thrasymedes/internal/broker"
 	"thrasymedes/internal/session"
 )
 
@@ -134,6 +135,13 @@ func pushProposal(ctx context.Context, req PushRequest, lookup CommitReceiptLook
 
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()
+	if req.Operation == "execute" {
+		release, err := broker.LockWorkspaceMutation(ctx, workspace, info)
+		if err != nil {
+			return stored, err
+		}
+		defer release()
+	}
 	git, err := newPushGit(ctx)
 	if err != nil {
 		return stored, err

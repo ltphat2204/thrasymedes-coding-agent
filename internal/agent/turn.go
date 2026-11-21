@@ -157,11 +157,16 @@ type Outcome struct {
 }
 
 type TurnContext struct {
-	Budget     ContextBudget
-	PriorCalls map[string]bool
-	Guidance   string
-	Evidence   string
-	Compact    func(context.Context, ModelRequest) (history []Message, attempts int, err error)
+	Budget         ContextBudget
+	PriorCalls     map[string]bool
+	Guidance       string
+	Evidence       string
+	ModelLimit     int
+	RecordRequests bool
+	ToolBudget     *int // Shared with nested broker dispatch when set.
+	OutputBytes    int
+	ResponseBytes  int
+	Compact        func(context.Context, ModelRequest) (history []Message, attempts int, err error)
 }
 
 func Turn(ctx context.Context, provider Provider, broker Broker, approve Approve, history []Message, prompt, taskID string, emit Emit, options ...TurnContext) Outcome {
@@ -205,8 +210,14 @@ func Turn(ctx context.Context, provider Provider, broker Broker, approve Approve
 			}
 		}
 	}
-	toolCount := 0
-	for round := 0; round < maxModels; round++ {
+	remaining, models := maxTools, maxModels
+	if window.ToolBudget != nil {
+		remaining = *window.ToolBudget
+	}
+	if window.ModelLimit > 0 {
+		models = window.ModelLimit
+	}
+	for round := 0; round < models; round++ {
 		if err := ctx.Err(); err != nil {
 			return end(err)
 		}
@@ -231,9 +242,17 @@ func Turn(ctx context.Context, provider Provider, broker Broker, approve Approve
 		if estimatedInput > budget.HardLimit() {
 			return end(budget.Exhausted(request, attempts, "the protected or original context exceeds the input limit", emit, taskID))
 		}
+		if window.RecordRequests {
+			if _, err := emit("model.requested", taskID, struct{}{}); err != nil {
+				return end(err)
+			}
+		}
 		response, streamErr := provider.Stream(ctx, request, func(delta string) error {
 			if err := ctx.Err(); err != nil {
 				return err
+			}
+			if window.OutputBytes > 0 && len(delta) > window.OutputBytes-text.Len() {
+				return errors.New("local output limit reached")
 			}
 			text.WriteString(delta)
 			_, err := emit("model.delta", taskID, struct {
@@ -245,6 +264,11 @@ func Turn(ctx context.Context, provider Provider, broker Broker, approve Approve
 			return end(streamErr)
 		}
 		response.Context = &ContextDecision{EstimatedInput: estimatedInput, HardLimit: budget.HardLimit(), SoftLimit: budget.SoftLimit(), Attempts: attempts, Budget: budget}
+		if window.ResponseBytes > 0 && jsonSize(response.Message) > window.ResponseBytes {
+			response.Message = Message{Role: "assistant"}
+			response.StopReason, response.ErrorCode = "incomplete", "local_output_limit"
+			streamErr = errors.New("local response envelope limit reached")
+		}
 		contextRejected := IsContextRejection(response.ErrorCode)
 		if contextRejected {
 			response.StopReason = "error"
@@ -294,9 +318,15 @@ func Turn(ctx context.Context, provider Provider, broker Broker, approve Approve
 			return end(nil)
 		}
 		// Don't start work when no next model round can consume its results.
-		toolCount += len(calls)
-		if round == maxModels-1 || toolCount > maxTools {
+		if window.ToolBudget != nil {
+			remaining = *window.ToolBudget
+		}
+		remaining -= len(calls)
+		if round == models-1 || remaining < 0 {
 			return end(errors.New("turn model or tool call limit reached"))
+		}
+		if window.ToolBudget != nil {
+			*window.ToolBudget = remaining
 		}
 		for _, call := range calls {
 			if err := ctx.Err(); err != nil {

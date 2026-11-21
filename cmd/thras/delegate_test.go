@@ -1,0 +1,119 @@
+package main
+
+import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strconv"
+	"strings"
+	"sync/atomic"
+	"testing"
+)
+
+func TestDelegatedChildModelAndToolLimits(t *testing.T) {
+	for _, tc := range []struct {
+		name                   string
+		batch, requests, tools int
+	}{
+		{"oversized batch", 7, 1, 0},
+		{"last round cannot start tools", 3, 3, 6},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c := newCLI(t)
+			c.file("fixture.txt", "fixture")
+			var rounds atomic.Int32
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				body := readRequest(t, r)
+				if strings.Contains(body, "parent budget test") {
+					if strings.Contains(body, "dispatch_limits") {
+						if !strings.Contains(body, "turn model or tool call limit reached") {
+							t.Errorf("missing budget refusal: %s", body)
+						}
+						answer(w, "limit test done", nil)
+					} else {
+						complete(w, []obj{toolCall("dispatch_limits", "delegate", `{"explorers":[{"assignment":"try repeated reads"}]}`)}, nil)
+					}
+					return
+				}
+				n := int(rounds.Add(1))
+				if n > tc.requests {
+					t.Error("child exceeded model budget")
+					w.WriteHeader(400)
+					return
+				}
+				calls := make([]obj, tc.batch)
+				for i := range calls {
+					calls[i] = toolCall("read"+strconv.Itoa(n*tc.batch+i), "read_file", `{"path":"fixture.txt"}`)
+				}
+				complete(w, calls, nil)
+			}))
+			defer server.Close()
+			parent := finishedSession(t, expectExit(t, c.cmd(server.URL, "run", "--delegate", "--output", "jsonl", "parent budget test"), 0), "limit test done")
+			status := expectExit(t, c.cmd("", "delegate", "status", parent), 0)
+			var report struct {
+				Children []struct {
+					ID string `json:"session_id"`
+				}
+			}
+			if err := json.Unmarshal(status, &report); err != nil || len(report.Children) != 1 || int(rounds.Load()) != tc.requests {
+				t.Fatalf("wrong request count: %v %s", err, status)
+			}
+			journal, _ := c.session(report.Children[0].ID)
+			starts := 0
+			for _, e := range journal {
+				if e["type"] == "tool.started" {
+					starts++
+				}
+			}
+			if starts != tc.tools {
+				t.Fatalf("started %d tools, want %d", starts, tc.tools)
+			}
+		})
+	}
+}
+
+func TestOneShotDelegation(t *testing.T) {
+	c := newCLI(t)
+	c.file("fixture.txt", "fixture evidence")
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body := readRequest(t, r)
+		switch {
+		case strings.Contains(body, "child-only assignment") && !strings.Contains(body, "parent-only prompt"):
+			if !strings.Contains(body, `"max_output_tokens":512`) || !strings.Contains(body, `"name":"read_file"`) || strings.Contains(body, `"name":"delegate"`) {
+				t.Errorf("unexpected child request: %s", body)
+			}
+			if strings.Contains(body, "tool denied") {
+				answer(w, "child finished", obj{"usage": obj{"input_tokens": 42, "output_tokens": 9, "total_tokens": 51}})
+			} else {
+				complete(w, []obj{toolCall("forbidden", "run_check", "{}")}, nil)
+			}
+		case strings.Contains(body, "child finished"):
+			answer(w, "parent finished", nil)
+		case strings.Contains(body, `"name":"delegate"`):
+			complete(w, []obj{toolCall("dispatch", "delegate", `{"explorers":[{"assignment":"child-only assignment"}]}`)}, nil)
+		default:
+			answer(w, "no delegation", nil)
+		}
+	}))
+	defer server.Close()
+	ordinary, err := c.cmd(server.URL, "run", "parent-only prompt").Output()
+	if err != nil || !strings.Contains(string(ordinary), "no delegation") {
+		t.Fatalf("ordinary: %s (%v)", ordinary, err)
+	}
+	run, err := c.cmd(server.URL, "run", "--delegate", "--output", "json", "parent-only prompt").Output()
+	if err != nil || !strings.Contains(string(run), "parent finished") {
+		t.Fatalf("delegated: %s (%v)", run, err)
+	}
+	var result struct {
+		SessionID string `json:"session_id"`
+	}
+	if err := json.Unmarshal(run, &result); err != nil || result.SessionID == "" {
+		t.Fatalf("missing session: %s (%v)", run, err)
+	}
+	status, err := c.cmd("", "delegate", "status", result.SessionID).CombinedOutput()
+	for _, want := range []string{result.SessionID, "child-only assignment", "completed", `"usage":null`, `"total_tokens":51`, `"cost":"unknown"`} {
+		if err != nil || !strings.Contains(string(status), want) {
+			t.Fatalf("status missing %q: %s (%v)", want, status, err)
+		}
+	}
+}

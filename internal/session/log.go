@@ -43,6 +43,8 @@ type Event struct {
 }
 
 type Header struct {
+	DelegationEnabled      bool             `json:"delegation_enabled,omitempty"`
+	Delegated              *DelegationScope `json:"delegated,omitempty"`
 	AdaptiveTicketWorkflow bool             `json:"adaptive_ticket_workflow,omitempty"`
 	TicketWorkflowOwner    string           `json:"ticket_workflow_owner,omitempty"`
 	TicketWorkflow         bool             `json:"ticket_workflow,omitempty"`
@@ -203,6 +205,17 @@ func latest(dir string) (string, error) {
 		}
 		info, err := os.Lstat(filepath.Join(dir, entry.Name(), logName))
 		if err == nil && (id == "" || !info.ModTime().Before(newest)) {
+			log, err := openLogFile(filepath.Join(dir, entry.Name()), entry.Name(), unix.O_RDONLY, false)
+			if err == nil {
+				line, err := bufio.NewReaderSize(log.file, maxRecord).ReadSlice('\n')
+				log.Close()
+				var start Event
+				var header Header
+				if err == nil && json.Unmarshal(line, &start) == nil && start.Type == "session.started" &&
+					json.Unmarshal(start.Data, &header) == nil && header.Delegated != nil {
+					continue
+				}
+			}
 			id, newest = entry.Name(), info.ModTime()
 		}
 	}

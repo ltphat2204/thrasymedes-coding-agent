@@ -29,9 +29,10 @@ const (
 )
 
 type MCP struct {
-	workspace string
-	store     string
-	secrets   []string
+	workspace     string
+	store         string
+	secrets       []string
+	lockWorkspace func(context.Context) (func(), error)
 }
 
 type MCPConfig struct {
@@ -49,6 +50,7 @@ type MCPGrant struct {
 func (b *Workspace) EnableMCP(scope string) error {
 	mcp, err := OpenMCP(scope, b.secrets...)
 	if err == nil {
+		mcp.lockWorkspace = b.lockMutations
 		b.mcp = mcp
 	}
 	return err
@@ -180,7 +182,7 @@ func (b *MCP) prepare(call agent.Call, traceConnection func(string) error) (acti
 	if b.containsSecret(call.Arguments) {
 		return action{}, mcpError("MCP arguments contain a protected credential")
 	}
-	return action{run: func(ctx context.Context, start func() (string, error)) (agent.ToolResult, error) {
+	return action{lock: b.lockWorkspace, run: func(ctx context.Context, start func() (string, error)) (agent.ToolResult, error) {
 		grant, err := b.read(q.Server)
 		reviewed := grant.Tools[q.Tool]
 		if err != nil || len(reviewed) == 0 {

@@ -59,6 +59,11 @@ func createWorktree(source string) (saved session.Header, rollback func(), err e
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
+	release, err := broker.LockWorkspaceMutation(ctx, source, sourceInfo)
+	if err != nil {
+		return saved, nil, err
+	}
+	defer release()
 	git := worktreeGit{dir: source}
 	layout, err := git.command(ctx, "rev-parse", "--show-toplevel", "--absolute-git-dir").Output()
 	if err != nil || string(layout) != source+"\n"+gitDir+"\n" {
@@ -135,7 +140,15 @@ func createWorktree(source string) (saved session.Header, rollback func(), err e
 	if err := session.VerifyWorktree(root, saved); err != nil {
 		return session.Header{}, nil, err
 	}
-	return saved, rollback, nil
+	return saved, func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		release, err := broker.LockWorkspaceMutation(ctx, source, sourceInfo)
+		if err == nil {
+			defer release()
+			cleanup()
+		}
+	}, nil
 }
 
 type worktreeGit struct{ dir string }

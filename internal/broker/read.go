@@ -24,6 +24,10 @@ const readLimit = 8192
 const readTool = "read_file"
 
 type Workspace struct {
+	parentPolicy   *Workspace
+	writePaths     map[string]bool
+	writerLease    bool
+	childBudget    *int
 	workspace      *os.Root
 	secrets        []string
 	check          projectCheck

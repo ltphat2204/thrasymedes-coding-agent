@@ -132,6 +132,12 @@ An active scoped preference can request an optional phase with `workflow_phase: 
 
 All three commands can read files and propose replacements of existing regular UTF-8 files. An edit shows the workspace, target and complete quoted before/after contents on stderr. Type `yes` and press Enter to approve just that proposal. Stdin and stderr must refer to the same terminal; stdout can be redirected independently. JSONL approval events identify the request, tool and decision without the rendered review or prompt. `--non-interactive` or unavailable approval records the blocked request and exits **3** (`approval_required`), including for nested edits. Denied or stale edits leave the file unchanged and return a refusal to the model. Cancellation exits **130** and does not undo published changes.
 
+### Lightweight delegation
+
+Use `thras run --delegate 'Inspect the parser and its tests independently, then report what you found'` to let a one-shot coding task delegate. The parent waits for up to two read-only jobs (explorers or one reviewer), or one scoped writer. A writer needs a fresh terminal approval for each edit; noninteractive runs cannot approve writes. Reviewers see pinned evidence from a completed writer under that parent, not its transcript. The writer owns the patch and its checkpoints.
+
+From the same checkout, run `thras delegate status SESSION_ID` with a parent or child ID to inspect lineage, outcomes, evidence references, and provider usage without contacting a provider. A missing usage field (or `null`) means unknown, not zero. Cost is unknown without trustworthy pricing. Children cannot be resumed; an interrupted edit without a recorded result has an unknown outcome and is never replayed automatically. Checkout leases coordinate Thrasymedes processes, not independent editors or commands. See the [M7 scripted gate](evals/m7/README.md) for reproduction and evidence.
+
 ### Workspace review and TypeScript navigation
 
 ```sh

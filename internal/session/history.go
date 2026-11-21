@@ -130,6 +130,18 @@ func (l *Log) replay(state *compactionState) ([]agent.Message, []Unknown, error)
 			state.boundary = e.ID
 			state.attempts = nil
 			state.rounds = append(state.rounds, &round{id: e.ID, message: msg})
+		case "compaction.usage":
+			if !l.Header.DelegationEnabled {
+				return nil, nil, invalidLog
+			}
+		case "model.requested":
+			if (!l.Header.DelegationEnabled && l.Header.Delegated == nil) || e.Parent != task || !hasUser {
+				return nil, nil, invalidLog
+			}
+		case "delegation.admitted":
+			if !l.Header.DelegationEnabled || parent.attempt == nil || parent.attempt.start != e.Parent || parent.attempt.call.Name != "delegate" {
+				return nil, nil, invalidLog
+			}
 		case "model.response":
 			var response agent.ModelResponse
 			if e.Parent != task || !hasUser || json.Unmarshal(e.Data, &response) != nil || response.Message.Role != "assistant" {

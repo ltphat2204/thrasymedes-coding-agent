@@ -29,6 +29,7 @@ type ReviewInputs struct {
 	Standards     []ReviewArtifact `json:"standards"`
 	Verification  string           `json:"verification"`
 	Checks        []HandoffCheck   `json:"checks,omitempty"`
+	ParentChecks  []HandoffCheck   `json:"parent_historical_checks,omitempty"`
 }
 
 type ReviewFindings struct {
@@ -70,12 +71,25 @@ func PinReviewSource(ctx context.Context, id string, workspace os.FileInfo) (Hea
 	if err := writeWorkspaceDiff(ctx, &patch, checkpoints, false); err != nil {
 		return Header{}, ReviewInputs{}, err
 	}
+	verification, checks, err := l.reviewChecks("", finish.Sequence)
+	if err != nil {
+		return Header{}, ReviewInputs{}, err
+	}
+	return l.Header, ReviewInputs{SourceSession: id, SourceFinish: finish.ID, Patch: patch.String(), Verification: verification, Checks: checks}, nil
+}
+
+func (l *Log) HistoricalTaskChecks(task string) ([]HandoffCheck, error) {
+	_, checks, err := l.reviewChecks(task, l.seq+1)
+	return checks, err
+}
+
+func (l *Log) reviewChecks(task string, before uint64) (string, []HandoffCheck, error) {
 	var ids []string
 	for _, e := range l.events {
-		if e.Sequence >= finish.Sequence {
+		if e.Sequence >= before {
 			break
 		}
-		if e.Type == "tool.started" {
+		if e.Type == "tool.started" && (task == "" || task == e.TaskID) {
 			var call agent.Call
 			if json.Unmarshal(e.Data, &call) == nil && call.Name == "run_project_check" {
 				ids = append(ids, e.ID)
@@ -83,14 +97,14 @@ func PinReviewSource(ctx context.Context, id string, workspace os.FileInfo) (Hea
 		}
 	}
 	omitted := max(0, len(ids)-HandoffCheckLimit)
-	verification, checks, err := l.handoffChecks(ids[omitted:], finish.Sequence)
+	verification, checks, err := l.handoffChecks(ids[omitted:], before)
 	if err != nil {
-		return Header{}, ReviewInputs{}, err
+		return "", nil, err
 	}
 	if omitted > 0 {
 		verification += fmt.Sprintf("; %d older check receipts omitted", omitted)
 	}
-	return l.Header, ReviewInputs{SourceSession: id, SourceFinish: finish.ID, Patch: patch.String(), Verification: verification, Checks: checks}, nil
+	return verification, checks, nil
 }
 
 type reviewPatch struct{ bytes.Buffer }

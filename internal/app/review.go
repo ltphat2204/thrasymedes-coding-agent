@@ -9,6 +9,7 @@ import (
 	"os"
 	"strings"
 
+	"thrasymedes/internal/broker"
 	"thrasymedes/internal/session"
 )
 
@@ -51,51 +52,7 @@ func Review(ctx context.Context, req ReviewRequest) (id string, report session.R
 	}
 	defer s.Close()
 	id = s.ID()
-	artifact := func(path string) (session.ReviewArtifact, error) {
-		result := s.tools.PinReviewArtifact(path)
-		if result.Error != "" {
-			return session.ReviewArtifact{}, errors.New(result.Error)
-		}
-		if strings.TrimSpace(result.Content) == "" {
-			return session.ReviewArtifact{}, errors.New("review artifacts must not be empty")
-		}
-		return session.ReviewArtifact{Path: path, Text: result.Content}, nil
-	}
-	inputs.Acceptance = req.Acceptance
-	if req.PlanSpec != "" {
-		inputs.Spec = session.ReviewArtifact{Path: "approved-plan", Text: req.PlanSpec}
-	}
-	if req.Spec != "" {
-		spec, err := artifact(req.Spec)
-		if err != nil {
-			return id, report, err
-		}
-		if req.PlanSpec == "" {
-			inputs.Spec = spec
-		} else {
-			inputs.Spec.Text += "\n\nReferenced spec (" + spec.Path + "):\n" + spec.Text
-		}
-	}
-	for _, path := range req.Standards {
-		standard, err := artifact(path)
-		if err != nil {
-			return id, report, err
-		}
-		inputs.Standards = append(inputs.Standards, standard)
-	}
-	// Check the raw patch before JSON escaping, and verify that the regular
-	// turn's redaction will not change the exact snapshot sent to the model.
-	if s.redact(inputs.Patch) != inputs.Patch {
-		return id, report, errors.New("pinned patch contains private credential data")
-	}
-	encoded, err := json.Marshal(inputs)
-	if err != nil {
-		return id, report, err
-	}
-	if s.redact(string(encoded)) != string(encoded) {
-		return id, report, errors.New("review inputs contain private credential data")
-	}
-	pinned, err := s.log.RecordReviewInputs(inputs)
+	pinned, err := pinReview(s.log, s.tools, req, inputs, s.redact)
 	if err != nil {
 		return id, report, err
 	}
@@ -111,15 +68,71 @@ func Review(ctx context.Context, req ReviewRequest) (id string, report session.R
 	if outcome.Status != "completed" {
 		return id, report, errors.New(outcome.Error)
 	}
-	var findings session.ReviewFindings
-	decoder := json.NewDecoder(strings.NewReader(s.redact(outcome.Text)))
-	decoder.DisallowUnknownFields()
-	if decoder.Decode(&findings) != nil || decoder.Decode(new(any)) != io.EOF ||
-		strings.TrimSpace(findings.SpecCompliance) == "" || strings.TrimSpace(findings.CodeQuality) == "" {
-		return id, report, errors.New("reviewer did not return both advisory findings in the required format")
+	findings, err := parseReview(s.redact(outcome.Text))
+	if err != nil {
+		return id, report, err
 	}
 	report, err = s.log.RecordReviewFindings(pinned, findings)
 	return id, report, err
+}
+
+func pinReview(log *session.Log, tools *broker.Workspace, req ReviewRequest, inputs session.ReviewInputs, redact func(string) string) (session.Event, error) {
+	artifact := func(path string) (session.ReviewArtifact, error) {
+		result := tools.PinReviewArtifact(path)
+		if result.Error != "" {
+			return session.ReviewArtifact{}, errors.New(result.Error)
+		}
+		if strings.TrimSpace(result.Content) == "" {
+			return session.ReviewArtifact{}, errors.New("review artifacts must not be empty")
+		}
+		return session.ReviewArtifact{Path: path, Text: result.Content}, nil
+	}
+	inputs.Acceptance = req.Acceptance
+	if req.PlanSpec != "" {
+		inputs.Spec = session.ReviewArtifact{Path: "approved-plan", Text: req.PlanSpec}
+	}
+	if req.Spec != "" {
+		spec, err := artifact(req.Spec)
+		if err != nil {
+			return session.Event{}, err
+		}
+		if req.PlanSpec == "" {
+			inputs.Spec = spec
+		} else {
+			inputs.Spec.Text += "\n\nReferenced spec (" + spec.Path + "):\n" + spec.Text
+		}
+	}
+	for _, path := range req.Standards {
+		standard, err := artifact(path)
+		if err != nil {
+			return session.Event{}, err
+		}
+		inputs.Standards = append(inputs.Standards, standard)
+	}
+	// Check the raw patch before JSON escaping, and verify that the regular
+	// turn's redaction will not change the exact snapshot sent to the model.
+	if redact(inputs.Patch) != inputs.Patch {
+		return session.Event{}, errors.New("pinned patch contains private credential data")
+	}
+	encoded, err := json.Marshal(inputs)
+	if err != nil {
+		return session.Event{}, err
+	}
+	if redact(string(encoded)) != string(encoded) {
+		return session.Event{}, errors.New("review inputs contain private credential data")
+	}
+	return log.RecordReviewInputs(inputs)
+}
+
+func parseReview(text string) (session.ReviewFindings, error) {
+	var findings session.ReviewFindings
+	decoder := json.NewDecoder(strings.NewReader(text))
+	decoder.DisallowUnknownFields()
+	if decoder.Decode(&findings) != nil || decoder.Decode(new(any)) != io.EOF ||
+		strings.TrimSpace(findings.SpecCompliance) == "" || strings.TrimSpace(findings.CodeQuality) == "" {
+		return session.ReviewFindings{}, errors.New("reviewer did not return both advisory findings in the required format")
+	}
+	return findings, nil
 }
 
 func ShowReview(id string) (session.ReviewReport, error) {

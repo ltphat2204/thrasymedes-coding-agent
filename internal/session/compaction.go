@@ -323,6 +323,11 @@ func (l *Log) Compact(ctx context.Context, model agent.Provider, request agent.M
 				})
 				attemptErr := attemptCtx.Err()
 				cancel()
+				if l.Header.DelegationEnabled && response != nil && opts.Emit != nil {
+					if _, err := emit("compaction.usage", id, agent.ModelResponse{Usage: response.Usage, UsageSource: response.UsageSource}); err != nil {
+						return result, err
+					}
+				}
 				if err := ctx.Err(); err != nil {
 					return result, err
 				}

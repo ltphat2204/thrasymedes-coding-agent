@@ -61,7 +61,11 @@ func newCLI(t *testing.T) cliFixture {
 }
 
 func (c cliFixture) cmd(server string, args ...string) *exec.Cmd {
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	return c.cmdFor(15*time.Second, server, args...)
+}
+
+func (c cliFixture) cmdFor(timeout time.Duration, server string, args ...string) *exec.Cmd {
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	c.t.Cleanup(cancel)
 	cmd := exec.CommandContext(ctx, os.Args[0], append([]string{"-test.run=^TestCLIProcess$", "--"}, args...)...)
 	cmd.Dir = c.workspace

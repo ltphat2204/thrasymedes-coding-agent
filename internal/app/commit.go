@@ -12,6 +12,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"thrasymedes/internal/broker"
 	"thrasymedes/internal/session"
 )
 
@@ -125,6 +126,13 @@ func CommitProposal(ctx context.Context, req CommitRequest) (session.Gate, error
 
 	ctx, cancel := context.WithTimeout(ctx, 45*time.Second)
 	defer cancel()
+	if req.Operation == "approve" {
+		release, err := broker.LockWorkspaceMutation(ctx, workspace, info)
+		if err != nil {
+			return gate, err
+		}
+		defer release()
+	}
 	source, inputs, err := session.PinReviewSource(ctx, req.SessionID, info)
 	if err != nil {
 		return gate, err

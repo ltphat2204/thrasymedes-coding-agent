@@ -43,6 +43,14 @@ func (b *Workspace) Invoke(ctx context.Context, call agent.Call, modelResponseEv
 // Review tools are default-deny, including calls not advertised to the model.
 // The isolated Code Mode worker may compute, but cannot reach workspace tools.
 func (b *Workspace) toolRefusal(name string, nested bool) string {
+	if b.parentPolicy != nil {
+		if name != readTool && !(name == editTool && len(b.writePaths) > 0) && !(name == codeTool && !nested && b.codeExecutable != "") {
+			return "tool denied by delegated scope"
+		}
+		if refusal := b.parentPolicy.toolRefusal(name, nested); refusal != "" {
+			return refusal
+		}
+	}
 	if b.pinnedReview && (nested || name != codeTool) {
 		return "tool denied: pinned review is read-only and uses only its recorded inputs"
 	}

@@ -109,6 +109,9 @@ func (b *Workspace) runCode(ctx context.Context, source, traceID, scriptID strin
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
+		if !b.takeNestedCall() {
+			return nil, errors.New("delegated tool call limit reached")
+		}
 		calls++
 		result, err := b.nestedCall(ctx, traceID, calls, name, args, approve, emit, "")
 		if err != nil {
@@ -123,7 +126,7 @@ func (b *Workspace) runCode(ctx context.Context, source, traceID, scriptID strin
 		return agent.ToolResult{}, traceErr
 	}
 	var rejected *codemode.RejectedCall
-	if errors.As(runErr, &rejected) {
+	if errors.As(runErr, &rejected) && b.takeNestedCall() {
 		if _, err := b.nestedCall(ctx, traceID, calls+1, rejected.Name, rejected.Args, nil, emit, runErr.Error()); err != nil {
 			return agent.ToolResult{}, err
 		}
@@ -164,6 +167,17 @@ func (b *Workspace) runCode(ctx context.Context, source, traceID, scriptID strin
 	result.BoundCodeResult()
 	_, err = emit("code.finished", traceID, result)
 	return result, err
+}
+
+func (b *Workspace) takeNestedCall() bool {
+	if b.childBudget == nil {
+		return true
+	}
+	if *b.childBudget <= 0 {
+		return false
+	}
+	*b.childBudget--
+	return true
 }
 
 func (b *Workspace) nestedCall(ctx context.Context, traceID string, number int, name string, args json.RawMessage, approve agent.Approve, emit agent.Emit, refusal string) (result agent.ToolResult, err error) {
