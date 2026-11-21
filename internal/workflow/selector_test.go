@@ -11,7 +11,9 @@ func TestSelectScopeAndRiskIndependently(t *testing.T) {
 		phases                []Phase
 	}{
 		{"Add a feature", "", "standard", []Phase{Align, Spec, Tickets, Implement, Review, QA}},
-		{"Investigate unclear behavior", "", "standard", []Phase{Investigation, Align, Implement, Review}},
+		{"Investigate unclear behavior", "", "standard", []Phase{Investigation, Align, Review}},
+		{"Investigate feasibility of a feature", "", "standard", []Phase{Investigation}},
+		{"Investigate and fix a bug", "", "standard", []Phase{Investigation, Implement}},
 		{"Fix typo", "db/migrations/01.sql", "controlled", []Phase{Implement}},
 	} {
 		t.Run(tc.prompt, func(t *testing.T) {

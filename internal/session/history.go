@@ -59,7 +59,7 @@ func (l *Log) replay(state *compactionState) ([]agent.Message, []Unknown, error)
 	var hasUser bool
 	for _, e := range l.events[1:] {
 		switch e.Type {
-		case "gate.requested", "gate.decided", "gate.started", "gate.finished", "gate.stale":
+		case "gate.requested", "gate.decided", "gate.started", "gate.finished", "gate.stale", "planning.trace":
 			// Decisions are engine state, never model messages or inherited authority.
 			continue
 		case editIntent, undoIntent, undoCompleted:

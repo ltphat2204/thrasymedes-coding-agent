@@ -3,6 +3,7 @@ package app
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"os"
@@ -29,6 +30,7 @@ type Config struct {
 	ExplicitModel, Resume                     bool
 	SessionID                                 string
 	TicketWorkflowOwner                       string
+	WorkflowSource                            *session.Header
 	HandoffID                                 string
 	Transport                                 http.RoundTripper
 	DocsHosts                                 []string
@@ -110,6 +112,11 @@ func Open(cfg Config) (*Session, error) {
 			return nil, errModelRoute
 		}
 		cfg.Provider, cfg.Model, cfg.saved = saved.Provider, saved.Model, saved
+	}
+	if !cfg.Resume && cfg.WorkflowSource != nil {
+		cfg.saved = cfg.WorkflowSource
+		cfg.Provider, cfg.Model, cfg.Endpoint = cfg.saved.Provider, cfg.saved.Model, ""
+		cfg.ExplicitModel = true
 	}
 	var handoff *session.Handoff
 	if cfg.HandoffID != "" {
@@ -217,7 +224,7 @@ func (s *Session) openRoute(cfg Config, workspace string, selected *session.Head
 		if err := checkResume(*cfg.saved, header, route.secrets); err != nil {
 			return err
 		}
-	} else if handoff != nil {
+	} else if cfg.saved != nil && (handoff != nil || cfg.WorkflowSource != nil) {
 		if err := checkWorkspace(*cfg.saved, workspace, identity); err != nil {
 			return err
 		}
@@ -342,7 +349,7 @@ func (s *Session) Turn(ctx context.Context, prompt string, approve agent.Approve
 		return session.Event{}, agent.Outcome{}, err
 	}
 	switch gate.Status {
-	case session.GatePending, session.GateApproved, session.GateRejected, session.GateExpired, session.GateUnknown:
+	case session.GatePending, session.GateApproved, session.GateRejected, session.GateExpired, session.GateUnknown, session.GateStale:
 		return session.Event{}, agent.Outcome{}, &AlignmentWait{Gate: gate}
 	}
 	return s.turn(ctx, prompt, approve, present, nil)
@@ -377,6 +384,25 @@ func (s *Session) turn(ctx context.Context, prompt string, approve agent.Approve
 		session.TaskPreferences
 		WorkflowDecision workflow.Decision `json:"workflow_decision"`
 	}{header.Workspace, header.Provider, header.Model, s.preferences, decision})
+	if err == nil && aligned == nil && !header.PinnedReview && selectedPlanning(decision) {
+		gate, planErr := s.draftPlan(ctx, taskID, prompt, decision, session.Gate{}, "")
+		out := agent.Outcome{Status: string(session.GatePending)}
+		if planErr != nil {
+			out = agent.Outcome{Status: "failed", Error: s.redact(planErr.Error())}
+		} else if gate.ID == "" {
+			var draft PlanDraft
+			record, ok := s.log.LastRecord("planning.draft")
+			if !ok || record.TaskID != taskID || json.Unmarshal(record.Data, &draft) != nil {
+				return session.Event{}, agent.Outcome{}, errors.New("missing recorded planning findings")
+			}
+			out = agent.Outcome{Status: "completed", Text: planFindings(draft)}
+		}
+		finished, recordErr := s.log.Record(taskID, "task.finished", taskID, out)
+		if recordErr != nil || planErr != nil || gate.ID == "" {
+			return finished, out, recordErr
+		}
+		return finished, out, &AlignmentWait{Gate: gate}
+	}
 	if err == nil && aligned == nil && !header.PinnedReview {
 		for _, phase := range decision.Phases {
 			if phase.Phase != workflow.Align {
@@ -391,15 +417,6 @@ func (s *Session) turn(ctx context.Context, prompt string, approve agent.Approve
 				return session.Event{}, agent.Outcome{}, err
 			}
 			return session.Event{TaskID: taskID}, out, &AlignmentWait{Gate: gate}
-		}
-	}
-	if err == nil && !header.PinnedReview {
-		for _, phase := range decision.Phases {
-			if phase.Phase == workflow.Tickets {
-				out := agent.Outcome{Status: "manifest_required", Error: "the selected ticket workflow requires a manifest; use thras workflow run MANIFEST, or explicitly choose --workflow direct for one work unit"}
-				finished, err := s.log.Record(taskID, "task.finished", taskID, out)
-				return finished, out, err
-			}
 		}
 	}
 	var outcome agent.Outcome

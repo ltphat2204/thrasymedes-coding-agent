@@ -56,6 +56,7 @@ type ticketWorkflowState struct {
 	ExplicitModel, GitBacked  bool
 	Accepted                  []ticketAccepted
 	Active                    *ticketAttempt
+	Draft                     *app.PlanDraft
 }
 
 type ticketQAAction struct {
@@ -204,7 +205,24 @@ func ticketWorkflowCommand(ctx context.Context, args []string, stdout, stderr io
 	if err != nil {
 		return fail(err)
 	}
-	tools, err := broker.Open(workspace, "", key)
+	var log *session.Log
+	var tools *broker.Workspace
+	if starting {
+		tools, err = broker.Open(workspace, "", key)
+	} else {
+		info, statErr := os.Stat(workspace)
+		if statErr != nil {
+			return fail(statErr)
+		}
+		log, err = session.Open(flags.Arg(0), info)
+		if err != nil {
+			return fail(err)
+		}
+		tools, err = broker.OpenForSession(workspace, "", log.Header, key)
+		if err != nil {
+			log.Close()
+		}
+	}
 	if err != nil {
 		return fail(err)
 	}
@@ -214,7 +232,9 @@ func ticketWorkflowCommand(ctx context.Context, args []string, stdout, stderr io
 		return fail(err)
 	}
 	identity := session.IdentifyFile(info)
-	var log *session.Log
+	if !starting {
+		defer log.Close()
+	}
 	if starting {
 		state.GitBacked = tools.GitBacked()
 		state.Plan, err = readTicketManifest(flags.Arg(0), key)
@@ -235,13 +255,11 @@ func ticketWorkflowCommand(ctx context.Context, args []string, stdout, stderr io
 			}
 		}
 		log, err = session.Create(session.Header{Workspace: workspace, Device: identity.Device, Inode: identity.Inode, TicketWorkflow: true, GitBacked: state.GitBacked}, info)
-	} else {
-		log, err = session.Open(flags.Arg(0), info)
+		if err != nil {
+			return fail(err)
+		}
+		defer log.Close()
 	}
-	if err != nil {
-		return fail(err)
-	}
-	defer log.Close()
 	if h := log.Header; !h.TicketWorkflow || h.Workspace != workspace || h.Device != identity.Device || h.Inode != identity.Inode {
 		return fail(errors.New("not a ticket workflow for this workspace"))
 	}
@@ -251,12 +269,17 @@ func ticketWorkflowCommand(ctx context.Context, args []string, stdout, stderr io
 			return fail(errors.New("no resumable ticket workflow state"))
 		}
 	}
-	persist := func() error { _, err := log.Record("", ticketStateRecord, "", state); return err }
 	if starting {
-		if err := persist(); err != nil {
+		if _, err := log.Record("", ticketStateRecord, "", state); err != nil {
 			return fail(err)
 		}
 	}
+	return runTicketWorkflow(ctx, log, tools, info, state, correct, *nonInteractive, workspace, key, stdout, stderr, transport)
+}
+
+func runTicketWorkflow(ctx context.Context, log *session.Log, tools *broker.Workspace, info os.FileInfo, state ticketWorkflowState, correct, nonInteractive bool, workspace, key string, stdout, stderr io.Writer, transport http.RoundTripper) int {
+	fail := func(err error) int { fmt.Fprintln(stderr, terminalText(textsafe.Redact(err.Error(), key))); return 1 }
+	persist := func() error { _, err := log.Record("", ticketStateRecord, "", state); return err }
 	if _, err := fmt.Fprintln(stdout, "Workflow run:", log.ID); err != nil {
 		return fail(errors.New("could not report workflow run ID"))
 	}
@@ -298,7 +321,7 @@ func ticketWorkflowCommand(ctx context.Context, args []string, stdout, stderr io
 			case session.GateApproved, session.GateFinished:
 				var accepted ticketAccepted
 				if gate.Status == session.GateApproved {
-					accepted, err = acceptWorkflowTicket(ctx, log, gate, tools, info, action, key)
+					accepted, err = acceptWorkflowTicket(ctx, log, gate, tools, info, action, key, state.Draft, next)
 				} else {
 					err = json.Unmarshal(gate.Outcome, &accepted)
 				}
@@ -359,10 +382,13 @@ func ticketWorkflowCommand(ctx context.Context, args []string, stdout, stderr io
 		return 0
 	}
 	var approve agent.Approve
-	if !*nonInteractive {
+	if !nonInteractive {
 		approve = terminalApproval(os.Stdin, stderr)
 	}
 	cfg := app.Config{Workspace: workspace, WorkflowMode: "direct", TicketWorkflowOwner: log.ID, Provider: state.Provider, Endpoint: state.Endpoint, Model: state.Model, ExplicitModel: state.ExplicitModel, OpenAIKey: key, Transport: transport, ProjectCheck: os.Getenv("THRAS_PROJECT_CHECK")}
+	if state.Draft != nil {
+		cfg.WorkflowSource = &log.Header
+	}
 	if aligning != nil {
 		cfg.Resume, cfg.SessionID, cfg.Endpoint = true, aligning.Implementation, ""
 	} else if correction != nil {
@@ -370,11 +396,23 @@ func ticketWorkflowCommand(ctx context.Context, args []string, stdout, stderr io
 	} else if previous != nil {
 		cfg.HandoffID = previous.Handoff
 	}
-	spec := tools.PinReviewArtifact(next.Spec)
-	if spec.Error != "" || strings.TrimSpace(spec.Content) == "" {
-		return fail(errors.New("could not pin current ticket spec"))
+	var planSpec, specText string
+	if state.Draft != nil {
+		planSpec = state.Draft.Spec
+		specText = planSpec
 	}
-	specDigest := sha256.Sum256([]byte(spec.Content))
+	if next.Spec != "" {
+		spec := tools.PinReviewArtifact(next.Spec)
+		if spec.Error != "" || strings.TrimSpace(spec.Content) == "" {
+			return fail(errors.New("could not pin current ticket spec"))
+		}
+		if planSpec != "" {
+			specText += "\n\nReferenced spec (" + next.Spec + "):\n" + spec.Content
+		} else {
+			specText = spec.Content
+		}
+	}
+	specDigest := sha256.Sum256([]byte(specText))
 	if aligning != nil && aligning.SpecDigest != specDigest {
 		return fail(errors.New("ticket spec changed since the pending safety decision"))
 	}
@@ -386,6 +424,12 @@ func ticketWorkflowCommand(ctx context.Context, args []string, stdout, stderr io
 	if s.GitBacked() != gitBacked || tools.GitBacked() != gitBacked {
 		s.Close()
 		return fail(errors.New("workspace Git classification changed before dispatch"))
+	}
+	if state.Draft != nil && len(state.Accepted) == 0 && state.Active == nil {
+		if err := state.Draft.Revalidate(ctx, tools); err != nil {
+			s.Close()
+			return fail(err)
+		}
 	}
 	if aligning == nil {
 		state.Active = &ticketAttempt{ID: next.ID, Implementation: sourceID, SpecDigest: specDigest}
@@ -399,7 +443,7 @@ func ticketWorkflowCommand(ctx context.Context, args []string, stdout, stderr io
 		Ticket    workflowTicket `json:"ticket"`
 		Spec      string         `json:"spec_text"`
 		Standards []string       `json:"standards"`
-	}{*next, spec.Content, state.Plan.Standards})
+	}{*next, specText, state.Plan.Standards})
 	instruction := "Implement only this ticket. Verify the acceptance criteria and report any missing evidence.\n"
 	if correction != nil {
 		findings, _ := json.Marshal(correction.Findings)
@@ -434,11 +478,11 @@ func ticketWorkflowCommand(ctx context.Context, args []string, stdout, stderr io
 		return result
 	}
 	executable, _ := os.Executable()
-	id, review, err := app.Review(ctx, app.ReviewRequest{SourceSession: sourceID, Spec: next.Spec, Standards: state.Plan.Standards, Acceptance: next.Acceptance, Provider: state.Provider, Endpoint: state.Endpoint, Model: state.Model, OpenAIKey: key, Transport: transport, CodeExecutable: executable})
+	id, review, err := app.Review(ctx, app.ReviewRequest{Workspace: workspace, WorkflowSource: cfg.WorkflowSource, SourceSession: sourceID, Spec: next.Spec, PlanSpec: planSpec, Standards: state.Plan.Standards, Acceptance: next.Acceptance, Provider: state.Provider, Endpoint: state.Endpoint, Model: state.Model, OpenAIKey: key, Transport: transport, CodeExecutable: executable})
 	if err != nil {
 		return fail(err)
 	}
-	if review.Inputs.Spec.Text != spec.Content {
+	if review.Inputs.Spec.Text != specText {
 		return fail(errors.New("ticket spec changed during implementation"))
 	}
 	action := ticketQAAction{next.ID, sourceID, id, review.Fingerprint, review.Findings, review.Inputs.Verification, review.Inputs.Checks}
@@ -453,9 +497,9 @@ func ticketWorkflowCommand(ctx context.Context, args []string, stdout, stderr io
 	return output.alignment(gate)
 }
 
-func acceptWorkflowTicket(ctx context.Context, log *session.Log, gate session.Gate, tools *broker.Workspace, info os.FileInfo, action ticketQAAction, key string) (ticketAccepted, error) {
+func acceptWorkflowTicket(ctx context.Context, log *session.Log, gate session.Gate, tools *broker.Workspace, info os.FileInfo, action ticketQAAction, key string, draft *app.PlanDraft, next *workflowTicket) (ticketAccepted, error) {
 	var result ticketAccepted
-	report, err := app.ShowReview(action.Review)
+	report, err := app.ShowWorkspaceReview(log.Header.Workspace, action.Review)
 	if err != nil {
 		return result, err
 	}
@@ -475,7 +519,22 @@ func acceptWorkflowTicket(ctx context.Context, log *session.Log, gate session.Ga
 	if !reflect.DeepEqual(live, report.Inputs) {
 		return result, errors.New("ticket evidence changed since review")
 	}
-	for _, a := range append([]session.ReviewArtifact{live.Spec}, live.Standards...) {
+	artifacts := append([]session.ReviewArtifact{live.Spec}, live.Standards...)
+	if draft != nil {
+		want := draft.Spec
+		if next.Spec != "" {
+			pinned := tools.PinReviewArtifact(next.Spec)
+			if pinned.Error != "" {
+				return result, errors.New("ticket spec changed since review")
+			}
+			want += "\n\nReferenced spec (" + next.Spec + "):\n" + pinned.Content
+		}
+		if live.Spec.Path != "approved-plan" || live.Spec.Text != want {
+			return result, errors.New("ticket plan or spec changed since review")
+		}
+		artifacts = live.Standards
+	}
+	for _, a := range artifacts {
 		if pinned := tools.PinReviewArtifact(a.Path); pinned.Error != "" || pinned.Content != a.Text {
 			return result, errors.New("ticket spec or standards changed since review")
 		}

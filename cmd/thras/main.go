@@ -245,6 +245,7 @@ func run(ctx context.Context, command string, args []string, stdout, stderr io.W
 		flags.StringVar(&handoffID, "handoff", "", "start a fresh session from a saved handoff")
 	}
 	nonInteractive := flags.Bool("non-interactive", false, "refuse tools that require approval")
+	revisePlan := flags.String("revise-plan", "", "revise a rejected, stale, or expired plan with feedback")
 	if err := flags.Parse(args); err != nil {
 		if err == flag.ErrHelp {
 			fmt.Fprintln(stdout, usage)
@@ -291,6 +292,10 @@ func run(ctx context.Context, command string, args []string, stdout, stderr io.W
 		sessionID = flags.Arg(0)
 	}
 
+	if *revisePlan != "" && (command != "resume" || sessionID == "") {
+		fmt.Fprintln(stderr, "--revise-plan requires resume and a session ID")
+		return 2
+	}
 	if *endpoint != "" && *providerName != "" {
 		fmt.Fprintln(stderr, "choose either --provider or --endpoint")
 		return 2
@@ -357,15 +362,31 @@ func run(ctx context.Context, command string, args []string, stdout, stderr io.W
 		approve = terminalApproval(os.Stdin, stderr)
 	}
 	if command == "resume" {
+		if *revisePlan != "" {
+			gate, err := s.RevisePlan(ctx, *revisePlan)
+			if err != nil {
+				return output.fail("planning", s.ID(), err.Error())
+			}
+			return output.alignment(gate)
+		}
 		gate, err := s.Alignment()
 		if err != nil {
 			return output.fail("persistence", s.ID(), err.Error())
+		}
+		if gate.Kind == app.PlanAlignmentGate && (gate.Status == session.GateApproved || gate.Status == session.GateFinished) {
+			var draft app.PlanDraft
+			if err := json.Unmarshal(gate.Action, &draft); err != nil {
+				return output.fail("planning", s.ID(), "invalid planning draft")
+			}
+			if len(draft.Manifest.Tickets) != 0 {
+				return resumePlannedTickets(ctx, s, gate, output, *nonInteractive, apiKey, transport)
+			}
 		}
 		switch gate.Status {
 		case session.GateApproved:
 			finished, outcome, err := s.ResumeAlignment(ctx, gate, approve, output.emit)
 			return finishTurn(s, output, finished, outcome, err)
-		case session.GatePending, session.GateRejected, session.GateExpired, session.GateUnknown:
+		case session.GatePending, session.GateRejected, session.GateExpired, session.GateUnknown, session.GateStale:
 			return output.alignment(gate)
 		}
 	}

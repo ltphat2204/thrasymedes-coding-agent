@@ -77,7 +77,10 @@ func Select(prompt, task, path, mode string, preferences []PreferenceInput) Deci
 	selected := map[Phase]bool{Implement: true}
 	large := has("feature", "rewrite", "redesign") || (words["multi"] && has("ticket", "session"))
 	ambiguous := has("ambiguous", "unclear", "clarify", "tradeoffs")
-	feasibility := has("feasibility", "investigate", "prototype")
+	feasibility := has("feasibility", "investigate", "investigation", "prototype")
+	observation := has("investigate", "investigation", "feasibility") &&
+		!has("implement", "fix", "edit", "modify", "add", "update", "refactor", "remove", "patch", "change", "build", "rewrite", "resolve") &&
+		!has("spec", "specification", "tickets", "prototype")
 	risky := has("migration", "migrations", "production", "credential", "credentials", "secret", "secrets", "auth", "authentication", "authorization", "payments", "destructive")
 	switch {
 	case risky:
@@ -89,7 +92,7 @@ func Select(prompt, task, path, mode string, preferences []PreferenceInput) Deci
 	default:
 		d.Reasons = append(d.Reasons, "no focused or controlled signal; standard posture")
 	}
-	if large {
+	if large && !observation {
 		selected[Align], selected[Spec], selected[Tickets], selected[Review], selected[QA] = true, true, true, true, true
 		d.Reasons = append(d.Reasons, "large change signal selects alignment, specification, tickets, review and QA")
 	}
@@ -110,7 +113,13 @@ func Select(prompt, task, path, mode string, preferences []PreferenceInput) Deci
 	if len(d.PreferenceInputs) > 0 {
 		d.Reasons = append(d.Reasons, "active structured preferences request optional phases")
 	}
-	if len(selected) == 1 {
+	// An explicit investigation request is observational unless the task also
+	// asks for a change or selects specification/ticket decomposition.
+	if mode != "direct" && observation && !selected[Spec] && !selected[Tickets] {
+		delete(selected, Implement)
+		d.Reasons = append(d.Reasons, "explicit investigation without a requested change is read-only")
+	}
+	if len(selected) == 1 && selected[Implement] {
 		d.Reasons = append(d.Reasons, "no optional phases selected; start with one implementation unit")
 	}
 	if mode == "direct" {

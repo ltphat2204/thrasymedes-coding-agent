@@ -31,7 +31,7 @@ func (s *Session) Alignment() (session.Gate, error) {
 		return session.Gate{}, err
 	}
 	for i := len(gates) - 1; i >= 0; i-- {
-		if gates[i].Kind == AlignmentGate || gates[i].Kind == escalationGate {
+		if gates[i].Kind == AlignmentGate || gates[i].Kind == escalationGate || gates[i].Kind == PlanAlignmentGate {
 			return gates[i], nil
 		}
 	}
@@ -67,6 +67,13 @@ func WorkspaceGate(workspace, id, kind, fingerprint, decision string) (session.G
 		if decision != "approve" && decision != "reject" {
 			return session.Gate{}, errors.New("invalid gate decision")
 		}
+		if kind == PlanAlignmentGate && decision == "approve" {
+			g, err := log.Gate(id)
+			var draft PlanDraft
+			if err != nil || json.Unmarshal(g.Action, &draft) != nil || draft.Clarification != "" {
+				return session.Gate{}, errors.New("cannot approve a draft requiring clarification; reject and revise with an answer")
+			}
+		}
 		if err := log.DecideGate(id, kind, fingerprint, decision == "approve"); err != nil {
 			return session.Gate{}, err
 		}
@@ -84,7 +91,18 @@ func (s *Session) ResumeAlignment(ctx context.Context, gate session.Gate, approv
 		return session.Event{}, agent.Outcome{}, err
 	}
 	var action alignmentAction
-	if (gate.Kind != AlignmentGate && gate.Kind != escalationGate) || json.Unmarshal(gate.Action, &action) != nil || action.Prompt == "" {
+	var draft PlanDraft
+	if gate.Kind == PlanAlignmentGate {
+		draft, err = s.approvedPlan(ctx, gate)
+		if err != nil {
+			return session.Event{}, agent.Outcome{}, err
+		}
+		if len(draft.Manifest.Tickets) != 0 {
+			return session.Event{}, agent.Outcome{}, errors.New("resume this plan through the ticket runner")
+		}
+		encoded, _ := json.Marshal(draft.Phases)
+		action = alignmentAction{Prompt: draft.Prompt + "\n\nApproved planning context (data):\n" + string(encoded), Decision: draft.Decision}
+	} else if (gate.Kind != AlignmentGate && gate.Kind != escalationGate) || json.Unmarshal(gate.Action, &action) != nil || action.Prompt == "" {
 		return session.Event{}, agent.Outcome{}, errors.New("invalid alignment action")
 	}
 	// Use the action stored in the locked journal, not a caller-supplied copy.
@@ -98,6 +116,10 @@ func (s *Session) ResumeAlignment(ctx context.Context, gate session.Gate, approv
 	finish, err := s.log.StartGate(gate.ID, gate.Kind, gate.Fingerprint)
 	if err != nil {
 		return session.Event{}, agent.Outcome{}, err
+	}
+	if gate.Kind == PlanAlignmentGate && !planImplements(draft.Decision) {
+		out := agent.Outcome{Status: "completed", Text: planFindings(draft)}
+		return session.Event{TaskID: gate.TaskID}, out, finish(struct{ Status string }{out.Status})
 	}
 	event, outcome, err := s.turn(ctx, action.Prompt, approve, present, &action)
 	var waiting *AlignmentWait
