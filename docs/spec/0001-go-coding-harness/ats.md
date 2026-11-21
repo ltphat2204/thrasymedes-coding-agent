@@ -84,8 +84,10 @@ M4 delivers PR-05 through [SR-05](srs.md#sr-05), with milestone evidence under [
 
 ### M6 — Personalization, adaptive engineering workflow and Git approvals
 
-- Consume the M5 preference snapshot for workflow choices; inspectable `focused|standard|controlled` posture plus optional code engineering phases (grill/spec/tickets/implement/review/QA); fresh ticket/reviewer contexts; two review axes; durable human gates; review/commit proposals, separate push/PR approvals.
+- Consume the M5 preference snapshot for workflow choices; inspectable `focused|standard|controlled` posture plus optional code engineering phases (grill/spec/tickets/implement/review/QA); fresh ticket/reviewer contexts; two review axes; durable human gates; review/commit proposals, separate push approval and manual PR preparation.
 - **Exit:** trivial task remains direct; multi-ticket feature has clear handoffs; commit cannot include unapproved user changes or proceed after diff drift; noninteractive human gate is resumable.
+
+**Updated PR acceptance ([ADR-0014](../../adr/0014-hand-off-github-pull-request-creation.md)):** Prepare a read-only PR handoff and prove that even a previously approved request cannot write to GitHub. The developer checks the observed head and creates the PR manually. Push retains its separate approval.
 
 ### M7 — Lightweight coding delegation B
 
