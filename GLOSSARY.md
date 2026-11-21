@@ -10,6 +10,15 @@ The record of a developer's conversation with Thrasymedes and the actions taken 
 **Turn**:
 One user instruction and the agent activity in response to it, ending in a reply, a stop, or a failure.
 
+**Compaction boundary**:
+A point between model requests where no tool call is awaiting an outcome. It can occur within a turn.
+
+**Compaction checkpoint**:
+An accepted summary and the exchanges it replaces in the model's view. A compaction checkpoint is not a workspace checkpoint.
+
+**Handoff**:
+A durable record of a completed work unit's decisions, recorded verification evidence, and next work that a developer can carry into a fresh session in the same workspace. It does not transfer approvals.
+
 **Trusted disposable workspace**:
 A workspace whose code the developer trusts to run with their privileges and whose contents can be discarded without losing work they need to keep.
 
@@ -36,6 +45,9 @@ The ChatGPT account the developer has explicitly selected for plan-backed reques
 
 **Model route**:
 The combination of a service endpoint, provider account, and model selected for a session. The same model name on another account or endpoint is a different route.
+
+**Local input ceiling**:
+The maximum input Thrasymedes will submit on a model route whose limits are not known. It is not a claim about what the service accepts.
 
 **Custom route pool**:
 A legacy configuration of compatible custom routes for automatic assignment. `round_robin` pools are unsupported; select a provider or endpoint and model directly. Existing sessions retain their pinned concrete route.

@@ -1,6 +1,6 @@
 # SAD-0001 - Thrasymedes software architecture description
 
-**Status:** Draft · **Revision:** 0.13
+**Status:** Draft · **Revision:** 0.14
 
 This document describes the system structure, component boundaries, and shared interfaces that support the [SRS](srs.md). The [FSD](fsd.md) describes functional behavior, and the [ATS](ats.md) defines acceptance evidence. See the [RFC decision index](rfc.md#accepted-decisions) for the underlying ADRs.
 
@@ -67,6 +67,9 @@ flowchart TB
 **Core boundaries:** only the agent loop owns the turn state machine; only provider adapters speak provider wire protocols; only the broker executes agent-requested tools; only context manager builds model-visible context; only the application service exposes commands/events to CLI/TUI. No provider adapter can invoke shell/edit tools or silently run its own agent loop. The provider module owns sign-in, credential resolution, live model discovery, and route selection; the application exposes those operations to the CLI. ChatGPT registrations have isolated local credentials and explicit active selection. New-session route selection uses CLI flags or a user-configured direct default; the session stores its resolved endpoint, account, and model rather than a mutable alias. Legacy round-robin routes fail before inference and cursor access. The ChatGPT connection is never a pool member. See [ADR-0008](../../adr/0008-use-chatgpt-plan-for-openai-inference.md).
 
 **Dependency rule:** all tool calls — direct LLM, nested Code Mode, MCP or authorized hook calls — pass through the same broker, policy checks and tracing. In M2, the parent verifies macOS isolation before running any script. The worker has no ambient host filesystem/network/process access and can only reach the broker through bounded IPC. The broker does not expose shell or check execution to the worker. The application saves discovered npm project checks with the session; the broker verifies the saved definition and shows it for each direct approval. A script can retrieve only a bounded completed check log from its own session through the broker. Direct checks retain their existing trust rules. The future TUI is a consumer of events, not another harness implementation. See [ADR-0009](../../adr/0009-require-verified-isolation-for-code-mode.md).
+
+**M3 context and persistence:** the application reads budget policy for the resolved model route once per invocation. The context manager builds and budgets the model view; provider adapters own its wire representation. The session journal owns attempt accounting and compaction checkpoints, and retains the original events. A summarization call uses the pinned adapter without dispatching broker tools. Local context and handoff inspection do not require provider access. See [ADR-0010](../../adr/0010-journal-compaction-attempts-and-checkpoints.md).
+
 ## 5. Go package and module boundaries
 
 ```text

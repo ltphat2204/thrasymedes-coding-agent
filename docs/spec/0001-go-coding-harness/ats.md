@@ -1,6 +1,6 @@
 # ATS-0001 — Thrasymedes acceptance test specification
 
-**Status:** Draft · **Revision:** 0.13
+**Status:** Draft · **Revision:** 0.17
 
 Source requirements are in the [SRS](srs.md) and expected behavior is in the [FSD](fsd.md). Section numbers from RFC-0001 v0.9 are retained for traceability. The cases and phase gates below describe planned evidence.
 
@@ -50,8 +50,15 @@ M2 delivers [PR-03](prd.md#product-requirements) through [SR-03](srs.md#sr-03). 
 
 ### M3 — Context, compaction and persistence
 
-- Model-specific budget, attempts capped at 2/boundary, anti-loop guard, historical trace pointers, safe resume, durable handoff and error receipts.
-- **Exit:** long coding task survives compaction and crash without replaying side effects; context exhaustion returns actionable error.
+M3 delivers [PR-04](prd.md#product-requirements) through [SR-04](srs.md#sr-04), with evidence under [SR-10](srs.md#sr-10). See the [milestone scope](../../milestones/0004-context-and-persistence.md) and [ADR-0010](../../adr/0010-journal-compaction-attempts-and-checkpoints.md).
+
+| ID | Scenario and expected evidence | Requirements and behavior |
+|---|---|---|
+| M3-AC-01 | Exercise exact-route limits (including identical model IDs on different endpoints) and corrected limits on same-route resume. With limits absent, report the 64 KiB local ceiling as distinct from a provider window. Distinguish estimated and provider-reported usage. Reject non-progressing or duplicate summarization attempts without blocking an otherwise fitting request. If the hard limit cannot be met, stop in at most two attempts without dropping protected messages. An explicit provider context rejection stops without retry; unrelated failures are not relabeled. Verify the actionable `CONTEXT_BUDGET_EXHAUSTED` receipt and its durable copy. Local inspection of an explicit session makes no provider call. | [SR-04](srs.md#sr-04); [FSD §9](fsd.md#9-context-management-and-compaction). |
+| M3-AC-02 | On the pinned [BUG-04](../../../evals/bug-04/README.md) baseline, a scripted provider drives the real CLI through enough history to force compaction within one turn. All recorded user messages and the last two completed assistant exchanges survive; no tool-call group is split and the original history remains available. Kill the CLI after the approved edit lands and before its result record is written. Reopen the same session, restore its last valid compacted view, report the unknown outcome, and continue only after a fresh instruction. No recorded action or approval is replayed. The existing independent BUG-04 verifier passes after continuation. In smaller scripted tests, exercise supported provider formats and crash after a compaction attempt start and verify no summary is activated and the cap survives restart at that boundary, including manual compaction. Separately, a partial final record causes resume to refuse without changing the journal; earlier traces remain inspectable. | [SR-04](srs.md#sr-04); [FSD §§8](fsd.md#8-main-agent-loop), [9](fsd.md#9-context-management-and-compaction), [12](fsd.md#12-persistence-resume-and-safety). |
+| M3-AC-03 | Replace eligible old tool output in model context with stable evidence references. A read-only model lookup returns pages from a specific retained result or trace in the same session, each at most 4 KiB encoded with a continuation offset when needed. Reject foreign references and expose no whole journal, opaque provider data, approval prompts, or script source. No operation runs and capture limits stay unchanged. | [SR-04](srs.md#sr-04); [FSD §§9](fsd.md#9-context-management-and-compaction), [10](fsd.md#10-code-mode-required-detailed-design). |
+| M3-AC-04 | After a completed turn, the developer supplies decisions and next work, saves and inspects the handoff locally, and starts a fresh session from it in the same workspace on the source model route. An explicit incompatible route is refused before inference. Do not import the conversation or approvals. Verify the immutable handoff and its historical check evidence against the source journal; distinguish a start with an unknown outcome from no recorded check. Changing a workspace file does not turn old verification into a claim about current files. | [SR-04](srs.md#sr-04); [FSD §12](fsd.md#12-persistence-resume-and-safety). |
+| M3-AC-05 | Record deterministic test and fixture results, context sizes, compaction attempts, and a documented failure review. No new live model trial is required. | [SR-10](srs.md#sr-10); [ATS §§21.4](#214-quantitative-metrics--definitions-and-denominators), [21.9](#219-human-review-rubric-and-failure-taxonomy). |
 
 ### M4 — macOS/Node coding intelligence and safe workspace
 

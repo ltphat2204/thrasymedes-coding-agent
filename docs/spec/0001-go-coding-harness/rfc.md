@@ -18,6 +18,7 @@ See the [feature index](README.md) for the product scope, requirements, architec
 - [ADR-0006](../../adr/0006-stage-coding-delegation.md) · Stage coding delegation before parallel writes
 - [ADR-0008](../../adr/0008-use-chatgpt-plan-for-openai-inference.md) · Use the official ChatGPT plan flow for OpenAI inference
 - [ADR-0009](../../adr/0009-require-verified-isolation-for-code-mode.md) · Require verified isolation for Code Mode
+- [ADR-0010](../../adr/0010-journal-compaction-attempts-and-checkpoints.md) · Journal compaction attempts and checkpoints
 
 The four interview decisions referenced as ADR-011 through ADR-014 in RFC v0.9 are recorded here as ADR-0003 through ADR-0006 in repository order.
 
@@ -44,7 +45,7 @@ The four interview decisions referenced as ADR-011 through ADR-014 in RFC v0.9 a
 5. **Workflow thresholds:** start with deterministic risk tags and explicit override; calibrate escalation thresholds on real repositories.
 6. **Personalization storage:** start with YAML files + session event references; use a database only when query volume and migration needs justify it.
 7. **TUI library:** Bubble Tea is a candidate; decide after M8 core/CLI stabilization with a simple UI spike. Never make the agent core depend on it.
-8. **Provider metadata:** decide explicit model capability table and safe refresh strategy; unknown context windows and pricing must not be guessed.
+8. **Provider metadata:** M3 uses [configured exact-route limits](fsd.md#token-budget-rule); provider metadata discovery, refresh, and pricing remain open. Unknown windows and pricing must not be guessed.
 
 ## Primary references, checked 2026-11-19
 

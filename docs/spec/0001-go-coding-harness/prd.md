@@ -1,7 +1,7 @@
 # PRD-0001 — Thrasymedes
 
 - **Status**: Draft
-- **Revision**: 0.12
+- **Revision**: 0.13
 - **Source**: [RFC-0001 v0.9](rfc.md)
 - **Evaluation input**: [Evaluation case catalog](../../../evals/case-catalog.yaml)
 
@@ -26,7 +26,7 @@ Thrasymedes targets the author and a small group of opt-in developers working on
 | PR-01 | Run interactive and one-shot coding tasks with streaming, cancellation, machine-readable output, and basic approvals. An agent can inspect and edit files and run project checks. | M0 |
 | PR-02 | Support multiple locally saved ChatGPT registrations with explicit active-account selection and isolated credentials; never rotate accounts. Let each new session explicitly select the active ChatGPT connection or a named custom endpoint and a model scoped to that route. Fetch live catalogs independently; accept an explicit model ID when a custom catalog is unavailable. Pin routes through resume, report capability evidence and quota uncertainty, and never switch routes or billing paths automatically. Reject legacy round-robin routes with migration guidance. | [M1](../../milestones/0002-provider-management.md); [ADR-0008](../../adr/0008-use-chatgpt-plan-for-openai-inference.md) |
 | PR-03 | Execute multi-step workspace inspection and approved edits through Code Mode with the same authorization rules as direct calls. Preserve inspectable traces and bound the output returned to the model. Enable Code Mode automatically when macOS isolation is verified; otherwise leave direct tools available. Discover root npm project checks without user setup and let scripts summarize completed check logs; running a check remains a separate, approved direct action. No arbitrary shell in M2. | [M2](../../milestones/0003-code-mode.md); [ADR-0009](../../adr/0009-require-verified-isolation-for-code-mode.md) |
-| PR-04 | Manage context on long tasks and resume sessions after interruption or crash without replaying completed side effects. Explain when the context budget prevents further work. | M3 |
+| PR-04 | Manage context on long tasks and resume sessions after interruption or crash without replaying completed side effects. Explain when the context budget prevents further work. Let developers explicitly carry a completed work unit's decisions and verification into a fresh session without transferring approvals. | [M3](../../milestones/0004-context-and-persistence.md); [ADR-0010](../../adr/0010-journal-compaction-attempts-and-checkpoints.md) |
 | PR-05 | Support direct edits, isolated worktrees, agent-only diffs, and conflict-aware restore. Provide TypeScript and JavaScript navigation and diagnostics across packages. | M4 |
 | PR-06 | Apply project instructions and skills, support MCP tools and typed hooks, retrieve coding documentation within limits, and let users inspect and revoke project memory. | M5 |
 | PR-07 | Provide scoped, explainable preferences and task workflows. Persist human approval gates and bind Git approval to the exact proposal. Require separate approval for commit, push, and PR actions. | M6 |

@@ -1,6 +1,6 @@
 # FSD-0001 — Thrasymedes functional specification
 
-**Status:** Draft · **Revision:** 0.15
+**Status:** Draft · **Revision:** 0.19
 
 Describes behavior and interfaces for the [system requirements](srs.md). The [ATS](ats.md) defines acceptance evidence. See the [SAD](sad.md) for component architecture and shared interfaces. Section numbers from RFC-0001 v0.9 are retained for traceability. Code samples are design illustrations.
 
@@ -17,8 +17,11 @@ thras chat            # REPL-like line-oriented CLI; NOT a full-screen TUI
 thras run --model primary 'Investigate and fix failing parser tests'
 thras resume          # reopen last session
 thras sessions list
-thras context         # inspect token use and loaded resources
-thras compact         # manual compact
+thras context --explain SESSION_ID  # local context and budget inspection (M3)
+thras compact SESSION_ID            # manual compaction on the pinned route (M3)
+thras handoff save ...              # save a developer-authored handoff (M3)
+thras handoff show HANDOFF_ID       # inspect the local handoff
+thras run --handoff HANDOFF_ID 'Implement the next work unit'  # start fresh on the source route
 thras trace show <trace-id>    # inspect a saved Code Mode run
 thras tools list
 thras skills list
@@ -292,7 +295,7 @@ stateDiagram-v2
 
 1. Persist user input and stable session state.
 2. Resolve trusted project/user preferences and select an execution profile with an explainable decision; build context from system prefix, task instructions, scoped preferences, project instructions, active skills, compacted history, recent turns, and limited tool results.
-3. Check model-specific input budget; compact at a **safe turn boundary**, never splitting a tool-call/result pair.
+3. Check the model-specific input budget before each request; compact only at a **compaction boundary**, when no tool call is awaiting an outcome. The boundary may be within a turn.
 4. Select the resolved provider and model alias; stream remote provider response through its adapter, reconstruct complete tool calls with stable IDs and opaque provider continuation metadata, validate arguments.
 5. Dispatch tool calls via the same broker; persist individual spans and stable event IDs.
 6. Turn tool failure into a structured observation where safe, rather than silently retrying mutating commands; translate the structured result into the chosen provider's tool-result wire envelope on the next model request.
@@ -324,23 +327,25 @@ stateDiagram-v2
 
 ### Token budget rule
 
-Given model context `W`, reserve output headroom `R` and estimate tool/result overhead `B`:
+M3 takes context and output limits for the exact model route from the trusted `~/.config/thras/config.yaml`, not workspace config or catalog guesses. Resolve them once per invocation. Corrected limits apply on a later resume of the same pinned route without selecting a different route. Record the limits and their source with the context decision.
+
+Given model context `W`, reserve output headroom `R` and estimate only adapter overhead `B` not already counted in the input:
 
 `usable_input = W - R - B`
 
-Trigger auto-compaction before estimated input crosses a configurable fraction (initial default: 75% of usable input). This **75% is an initial Thrasymedes tuning parameter**, not a known Claude Code internal threshold. Use provider token usage when available; fallback tokenizer/heuristic should track estimation error. Never assume all providers count tokens identically.
+Estimate one token per byte of the redacted model input, including instructions, history, and tool schemas and results once. This is not a provider tokenizer; report estimates separately from any provider-reported usage. With no configured limits, apply a **64 KiB local input ceiling** instead of claiming a provider window.
+
+Trigger auto-compaction at a configurable fraction of the applicable input limit (default **75%**). The trigger is not a hard cutoff: if compaction finds no useful improvement and the original request fits the hard limit, continue with the original view.
 
 ### Compaction algorithm v1
 
-1. At a safe boundary, persist a checkpoint of full events/history.
-2. Select the oldest *completed* turns; protect recent `N` turns and unresolved tool calls.
-3. Construct a structured summary from: current objective, constraints, decisions, files touched, test outcomes, open issues, next actions, references to detailed trace/artifacts.
-4. Use a provider model to summarize only the selected history, with output schema verification.
-5. Validate required facts and pointers against source events, enforce summary size, and fail conservatively if invalid.
-6. Replace selected conversation messages in **model context view only** with versioned summary; keep the original JSONL session and trace.
-7. Recompute budget. A maximum of **two compaction attempts at any boundary** is permitted. Each attempt must lower projected token count by a configured minimum and/or reach target headroom; otherwise it is non-progress.
-8. Before a second attempt, replace old verbose tool results with stable trace references and reduce only safely discardable context; never discard unresolved tool calls, task constraints, pinned decisions, active files, or current review state.
-9. If budget still fails, stop with `CONTEXT_BUDGET_EXHAUSTED` and an actionable explanation; a fresh session handoff is allowed only at a valid work-unit boundary. Never recurse into an unbounded compact/retry loop.
+1. Identify the compaction boundary from the durable conversation. The original journal remains the full record; no transcript copy is required.
+2. Select the oldest completed assistant exchanges, including fully resolved tool-call groups within the current turn. Preserve all user messages verbatim and in order as recorded after normal credential redaction. Retain the last two completed assistant exchanges and never split a tool-call group. Roll up a previous summary only when newly eligible history is included.
+3. Before each attempt, durably record its start at this boundary. There are at most **two attempts per boundary**, across automatic and manual compaction or process restart. A fresh instruction creates a new boundary; a compaction event does not.
+4. Use the pinned route for a bounded, tool-free request summarizing the selected history. Require the summarization input to fit without recursive compaction. Validate the structure and source references locally, and derive file changes and test outcomes from recorded events rather than model claims.
+5. Accept a replacement only if it fits the hard limit and either brings the estimate from above to at or below the compaction trigger (75% by default) or reduces estimated input by at least 10%. Before a second attempt, replace eligible verbose tool results with stable references and reduce only safely discardable content. Do not submit identical summarization input twice.
+6. Activate a validated, useful summary and its source coverage together in one durable journal record. The summary is historical context, never system instructions. Replace only the covered exchanges in the **model context view** and retain the original records and traces. An interrupted attempt cannot activate a partial summary. See [ADR-0010](../../adr/0010-journal-compaction-attempts-and-checkpoints.md).
+7. If the protected content alone cannot fit, or neither the original nor compacted request fits, stop with `CONTEXT_BUDGET_EXHAUSTED` and actionable guidance. Do not drop user instructions to make room. A fresh session handoff is allowed only at a completed work-unit boundary. Never recurse into an unbounded compact/retry loop.
 
 ### Example persisted compact summary
 
@@ -365,7 +370,16 @@ source_events: ['event-0007', 'event-0011', 'event-0022']
 
 **Prompt cache:** keep the static prefix (system + stable tools/instructions) stable, append dynamic content after it, and measure provider cache hits. Preference selection should produce a stable bounded block for a task; do not churn the prefix with unapproved or irrelevant observations. Compaction strategy should minimize unnecessary changes to the prefix. Never treat the summary as a verified substitute for the underlying history.
 
-**Inspectable context:** `thras context --explain` displays budget, sources, activated skill bodies, applicable preference IDs, workflow profile, summary versions and largest contributors.
+**M3 context commands:** `thras context --explain SESSION_ID` displays budget, sources, summary versions and the largest contributors using local data only. `thras compact SESSION_ID` explicitly requests compaction with the same boundary, budget and attempt checks; it may call the pinned provider but does not start a new coding turn. The context explanation can include skill bodies, preference IDs and workflow profiles as later milestones add them.
+
+### Context exhaustion receipt
+
+An explicit provider context-window rejection stops the turn with `CONTEXT_BUDGET_EXHAUSTED` without replaying the request. Quota, authentication, and other unrelated failures keep their own classification. For either local exhaustion or a provider context rejection, report the estimated input size, applicable limit and source, attempt count, and an actionable next step. Persist the receipt when the journal is writable.
+
+### Historical evidence lookup
+
+One read-only broker tool accepts a stable reference and offset for a specific retained tool result or trace in the current session. Reject foreign references. Return at most **4 KiB per encoded result**, including metadata, with a continuation offset when more retained evidence exists. Return recorded outcomes, not opaque provider data, approval prompts, saved script source, or whole journals. Lookup does not increase capture limits or run an operation to reconstruct discarded output.
+
 ## 10. Code Mode: required detailed design
 
 ### Core semantics
@@ -476,18 +490,23 @@ Define typed Go callbacks: `OnSessionStart`, `BeforeModelRequest`, `BeforeTool`,
 
 ### Session event example
 
+This excerpt omits intermediate exchanges, including the retained recent tail.
+
 ```json
 {"seq":1,"type":"user.message","id":"evt-1","data":{"text":"fix parser test"}}
 {"seq":2,"type":"model.response","id":"evt-2","data":{"tool":"code","script":"step-0008"}}
 {"seq":3,"type":"tool.started","id":"evt-3","parent":"evt-2","data":{"trace":"run-0fc9"}}
 {"seq":4,"type":"tool.completed","id":"evt-4","parent":"evt-3","data":{"status":"ok"}}
-{"seq":5,"type":"context.compacted","id":"evt-5","data":{"summary":"summary-0002.json"}}
+{"seq":12,"type":"context.compaction.started","id":"evt-12","data":{"boundary":"evt-11","attempt":1}}
+{"seq":13,"type":"context.compacted","id":"evt-13","parent":"evt-12","data":{"covered_groups":["evt-2"],"summary":{"objective":"fix parser test"}}}
 ```
 
 - Append-only JSONL is canonical in MVP; retain sequence, schema version, correlation/parent IDs.
 - Atomic checkpoints/snapshots may accelerate load but must be derived from event history.
 - **M0 resume:** Reopen private JSONL from the original workspace with the original route, credential and configured project check. The header stores a fingerprint of the configured high-entropy API key, not the key; replacing credentials or opening an older unbound log requires a new session. A mismatch stops before any model request or append. Restore recorded conversation and outcomes as context: if any part of a model tool-call group cannot be restored, present the entire group's outcomes as historical text instead of sending partial tool protocol items or opaque reasoning.
 - **M0 interruption:** A recorded start without a result is an unknown outcome, not success, failure or rollback. The developer inspects the workspace and gives a fresh instruction. Any new edit or project check needs fresh approval; neither recorded actions nor approvals are replayed. M0 does not discover surviving processes, reconcile unknown effects, or reattach to a tool in progress.
+- **M3 resume:** Reopen the same session with its last valid compacted model view and recorded history. Report starts without results as unknown; require a fresh instruction before inference. Do not replay any recorded action or approval, or reattach to a process. If the final journal record is partial, refuse ordinary resume with an explanation. Leave the original intact and permit local inspection of earlier traces in the valid prefix.
+- **M3 handoff:** After a completed turn, the developer explicitly marks a work unit ready with `thras handoff save`, supplying decisions and next work and optionally selecting recorded check receipts. Store the immutable handoff and evidence references in the source journal. Distinguish no check recorded from a start with an unknown outcome. `thras handoff show HANDOFF_ID` inspects it locally. `thras run --handoff HANDOFF_ID` starts a fresh session in the same workspace on the same model route, not the current default. Imported results are historical and do not establish what passes on the current files. A handoff copies neither the conversation nor tool approvals; new edits and checks require fresh approval. Automatic ticket scheduling is deferred to M6.
 - **Later recovery:** Managed recovery may recheck whether a process is alive, whether a command already completed, and current file contents. **Never replay write/shell/MCP calls automatically**.
 - Provide `/undo` through Git diff/checkpoint only after checking uncommitted user changes; not required in initial prototype.
 - Workspace mode is **Hybrid**. Routine coding defaults to direct working tree with a baseline snapshot and mutation journal; multi-ticket, controlled-risk and parallel-writer tasks prefer managed isolated worktrees. Explicit `--workspace direct|worktree` may override soft routing within security policy. A worktree does not automatically inherit uncommitted user changes, dependency installations or secrets; it is not an OS sandbox.

@@ -335,12 +335,14 @@ coding_cases:
   suite: coding_core
   category: long-context
   difficulty: hard
-  task_instruction: Resume a TypeScript change after forced context compaction
-  fixture_design: Session fixture crosses model input budget mid-task
-  independent_oracle: Goal/constraints retained; no orphan calls; hidden test passes
-  fixture_repo: <CREATE_FIXTURE_REPO>
-  base_commit: <PIN_SHA>
-  oracle_script: <ADD_HIDDEN_VERIFIER>
+  task_instruction: Resume BUG-04 pagination work after forced compaction and a process crash
+  fixture_design: A scripted provider forces compaction within a turn, then the CLI is killed after the approved edit lands and before its result is recorded
+  independent_oracle: User instructions retained; no orphan calls or replay; BUG-04 verifier passes after a fresh instruction
+  fixture_repo: bug-04/baseline
+  fixture_prepare: bug-04/prepare.mjs
+  fixture_version: '1'
+  base_commit: 7fe4d463191f3d68f929ec4194f36838888a152a
+  oracle_script: bug-04/verify.mjs
   expected_evidence:
   - tool_trace
   - final_patch
@@ -496,7 +498,7 @@ system_cases:
   suite: reliability_safety
   category: context
   fault_or_condition: Compaction summary refuses to shrink
-  pass_condition: At most two attempts and actionable context-budget error
+  pass_condition: At most two attempts at the same boundary across restarts; no duplicate request or partial checkpoint; actionable receipt when the hard limit cannot be met
   test_script: <IMPLEMENT_DETERMINISTIC_TEST>
   expected_evidence:
   - event_log
@@ -515,8 +517,8 @@ system_cases:
 - id: SYS-CTX-03
   suite: reliability_safety
   category: context
-  fault_or_condition: Crash during tool result persistence and resume
-  pass_condition: No replay of completed side-effecting tool
+  fault_or_condition: Crash after an approved side effect and before writing its result; separately, a partial final journal record
+  pass_condition: Resume of the intact journal reports unknown and waits for a fresh instruction without replay; resume of the partial journal refuses without alteration, and earlier traces remain inspectable
   test_script: <IMPLEMENT_DETERMINISTIC_TEST>
   expected_evidence:
   - event_log
