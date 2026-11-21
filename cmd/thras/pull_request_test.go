@@ -68,6 +68,10 @@ func TestM6PRPreparationAndLegacyApprovalNeverWriteRemotely(t *testing.T) {
 	}
 	run(0, "prepare", "--session", log.ID, "--repo", request.Repository, "--base", request.Base, "--head", request.Head, "--title", request.Title, "--body", request.Body)
 	run(1, "create", gate.ID, gate.Fingerprint)
+	var ignored, refusal bytes.Buffer
+	if exit := gateCommand([]string{"approve", gate.ID, gate.Kind, gate.Fingerprint}, &ignored, &refusal); exit != 1 || !strings.Contains(refusal.String(), "PR creation is manual") {
+		t.Fatalf("legacy approval was not retired: %d %s", exit, &refusal)
+	}
 	if fixture.reads != 1 {
 		t.Fatalf("legacy create contacted GitHub: %d total reads", fixture.reads)
 	}
