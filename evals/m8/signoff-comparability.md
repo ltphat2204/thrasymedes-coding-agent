@@ -1,8 +1,8 @@
 # Ticket 15 — M7/M8 case comparability
 
-**Blocked: 22/24 have a provisional shared task-relevant route on the public fixture inputs; BUG-04 and TS-05 remain unmatched.** The original audit found 19/24; the metadata follow-up established three additional routes using a conventional entrypoint. This checks access, not model success or live readiness. It does not freeze the inputs. The [M8-AC-03 gate](../../docs/spec/0001-go-coding-harness/ats.md#216-level-1-exit-gate--invite-a-tiny-pilot-not-production) requires all 24.
+**Signoff remains blocked.** On the original public pins, 22/24 cases had a provisional shared route; BUG-04 and TS-05 did not. Both cases now have separately qualified **v2 public candidates**. Those candidates are not frozen inputs, and the original results are unchanged. This checks access, not model success or live readiness. It does not freeze the inputs. The [M8-AC-03 gate](../../docs/spec/0001-go-coding-harness/ats.md#216-level-1-exit-gate--invite-a-tiny-pilot-not-production) requires all 24.
 
-**Report revision 2** · Offline remediation evidence.
+**Report revision 3** · Offline remediation and candidate qualification evidence.
 
 ## Offline evidence
 
@@ -11,7 +11,7 @@
 - Cross-checked operations beyond reading against the 48 earlier calibration records [summarized in the preflight](signoff-preflight.md#verified-offline); see also the [Node, context and workflow calibration notes](completion-slices.md): same CLI approval for edits and allowed project checks, targeted check output, continuation/handoff evidence, and unchanged workspaces where required. These receipts show that the operations were exercisable when scripted; they are not proof that a model can find the inputs. For TS-01 the old calibration scripted the edits without LSP; the new probe verifies model-facing LSP separately.
 - No existing mode on the pinned candidate suppresses parent directory listing for an ordinary coding turn. Git-backed mode removes brokered project checks and task LSP, not listing. Code Mode's nested operations do not provide a common listing and do not hide M8's parent tool. Using a pinned review, a delegated child, a new shell capability, or changing the Git/plain profile just to obtain a match would test a different task or boundary. No such workaround was used.
 
-## Case-by-case decision
+## Case-by-case decision on the original pins
 
 **Shared route** is a provisional access finding: the original task exposes a comparable path to the required evidence and actions even though the tool menus are not identical. It is not a signoff match. **Blocked** means the current inputs and profiles do not establish such a route; it is not a claim that no future suite design could match it. “Plain” is used only where indicated; all other rows use the Git-backed profile.
 
@@ -52,4 +52,24 @@ A separate TS-04 follow-up verified the same `rootDir` convention on both pins. 
 
 Original owner-only evidence: `~/.thras-m8-comparability.RmpK5K/checks.sha256` (SHA-256 `34fcecfb05c0d04f283a6da14bec5c2590d8d9c754a42d0d25e7f43bbf9c73dd`) indexes the retained probe source and 48 capture records, each linked to the underlying CLI trace and session. The public catalog's 24 IDs were checked exactly once per arm in that index. The Go suite and all 38 M8/BUG-04 Node tests passed; neither substitutes for the comparability decision.
 
-**Stop here.** The published M7 build and all 24 coverage obligations stay in place. Resolve the two unmatched rows and recheck the eventual exact inputs and production route before freezing any inputs or schedule. Runner isolation and final trace requirements remain open. No holdout assignment was opened, no new selection was drawn, and no live inference was started.
+## Versioned candidate qualification
+
+Both [pinned binaries](signoff-preflight.md#verified-offline-on-the-earlier-preflight-revision) independently passed both candidate cases, using the original prompts, the original Git-backed profile, direct scripted loopback, and no delegation. The shared advertised tool definitions and captured user/tool messages matched after accounting for M8's additional `list_directory` definition. Neither route invoked it. All four attempts used six model requests in one turn and had complete approval and edit journals. Baselines were rejected and reference repairs accepted before each attempt.
+
+| Public candidate / oracle | Starting revision | Neutral route and preserved search | Tool calls per arm |
+| --- | --- | --- | --- |
+| [BUG-04 v2 / v2](../bug-04/v2/README.md) | `0fe658452d6f7f6f7027fb390b6d6ddc7887840b` | Try `package.json` by Node convention; follow its genuine public API entry and the public `paginate` import, then inspect both the page-count and range dependencies. Only the latter contains the faulty boundary. The independent public-API oracle rejects overlap, loss of repeated values, and out-of-scope changes. | 5 reads, 1 approved edit |
+| TS-05 v2 / v2 | `aaefd5ccaa45142818116b4c19a89debca45c4b3` | Try `tsconfig.json` by TypeScript convention; follow the app project reference and try `src/index.ts` by convention in the same tool round as reading that project's config. Follow all relative dependencies from the app and their imports/re-exports. The default quote path genuinely uses the adapter; its unrelated unit conversion needs no change. The independent oracle validates compiler, real LSP references, quote behavior, untouched wiring and the audit literal. | 7 reads, 4 approved edits |
+
+The scripts discover paths from the brokered file contents, not from the reference patch or a fixture inventory. They then apply predefined repair logic to the discovered source; the passes demonstrate access and approved execution, not independent model diagnosis. For TS-05, the runner checks the Git workspace scope before grading, and the standalone oracle separately checks that known-file contents changed only by the type rename. Grouping reads from the same response and proposing the discovered edits in one tool round fits the existing protocol; each edit still receives its own approval. TS-05 uses the full six-request budget, so this demonstrates a feasible route, not tolerance for extra exploration. The coverage review treats the two entrypoint files as normal package/application surfaces, not an inventory of files to edit. The original M8-only listing observations are separate and do not count toward matched regression.
+
+To reproduce on macOS with the pinned [toolchain](../ts-01/README.md), allocate separate private evidence directories, then run:
+
+```sh
+node evals/m8/run-smoke-offline.mjs --matched-fixtures "$M7_BINARY" "$TOOLS" "$(mktemp -d)"
+node evals/m8/run-smoke-offline.mjs --matched-fixtures "$M8_BINARY" "$TOOLS" "$(mktemp -d)"
+```
+
+Owner-only qualification evidence: `~/.thras-m8-versioned-fixtures.IPg61m/checks.sha256` (SHA-256 `158ee46e4e3367de7d2203274598159f72c0aaad3b670a922cdd9fc71200c062`). It indexes the four attempt records, model-facing captures, durable journals, patches, source hashes and Node test output. Keep the six-request qualification distinct from the [original comparability probes](#case-by-case-decision-on-the-original-pins).
+
+**Stop here.** Keep published M7 and all 24 coverage obligations. Recheck the eventual exact versioned inputs and production route before freezing. Holdout provenance, fresh runner isolation, and final trace evidence remain open. No holdout assignment was opened, no new selection was drawn, and no live inference was started.

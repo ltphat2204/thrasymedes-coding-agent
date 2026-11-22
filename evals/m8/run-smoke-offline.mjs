@@ -5,12 +5,15 @@ import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSy
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { sourceFile } from '../bug-04/fixture.mjs';
+import * as bug04Matched from '../bug-04/v2/fixture.mjs';
+import { edits as bug04MatchedEdits } from '../bug-04/v2/reference.mjs';
 import { checkout, filePaths, rejectOverlap, startingRevision as ts01Revision, toolchain } from '../ts-01/fixture.mjs';
 import { openOfflineBatch, openSmoke } from './smoke.mjs';
 import { bug05 } from './bug-05-fixture.mjs';
 import { oracleVerdict, parseJournalPrefix, reportAttempt } from './attempt-report.mjs';
 import { fixtures } from './smoke-fixtures.mjs';
-import { tsFixtures } from './typescript-fixtures.mjs';
+import { ts05Matched, tsFixtures } from './typescript-fixtures.mjs';
+import { bug04Route, ts05Route } from './matched-fixture-routes.mjs';
 import { refactorFixtures } from './refactor-fixtures.mjs';
 import { nodeFixtures } from './node-fixtures.mjs';
 import { workflowFixtures } from './workflow-fixtures.mjs';
@@ -22,6 +25,7 @@ const sha = (bytes) => createHash('sha256').update(bytes).digest('hex');
 const args = process.argv.slice(2);
 const bugFixes = args[0] === '--bug-fixes';
 const typescript = args[0] === '--typescript';
+const matched = args[0] === '--matched-fixtures';
 const extraSuites = {
   '--refactors': [refactorFixtures, './refactor-fixtures.mjs'],
   '--node-workspaces': [nodeFixtures, './node-fixtures.mjs'],
@@ -29,18 +33,18 @@ const extraSuites = {
   '--context': [contextFixtures, './context-fixtures.mjs'],
 };
 const [extraFixtures, extraScript] = Object.hasOwn(extraSuites, args[0]) ? extraSuites[args[0]] : [];
-const developmentSmoke = !bugFixes && !typescript && !extraFixtures;
+const developmentSmoke = !bugFixes && !typescript && !matched && !extraFixtures;
 const model = developmentSmoke ? 'offline-smoke' : `offline-${args.shift().slice(2)}`;
-const needsTools = developmentSmoke || typescript || extraFixtures === nodeFixtures;
+const needsTools = developmentSmoke || typescript || matched || extraFixtures === nodeFixtures;
 assert(process.platform === 'darwin' && args.length === (needsTools ? 3 : 2) && !args[0].startsWith('--'),
-  'usage on macOS: node run-smoke-offline.mjs [--typescript|--node-workspaces] THRAS_BINARY /absolute/ts01-tools PRIVATE_EVIDENCE or one of --bug-fixes, --refactors, --workflows, --context THRAS_BINARY PRIVATE_EVIDENCE');
+  'usage on macOS: node run-smoke-offline.mjs [--typescript|--node-workspaces|--matched-fixtures] THRAS_BINARY /absolute/ts01-tools PRIVATE_EVIDENCE or one of --bug-fixes, --refactors, --workflows, --context THRAS_BINARY PRIVATE_EVIDENCE');
 const binary = realpathSync(args.shift());
 const tools = needsTools ? realpathSync(args.shift()) : undefined;
 const evidence = realpathSync(args[0]);
 rejectOverlap(evidence, checkout);
 const buildSha256 = sha(readFileSync(binary));
 const bug04 = JSON.parse(readFileSync(path('./bug-04.json'), 'utf8'));
-const cases = (extraFixtures ? Object.keys(extraFixtures) : bugFixes ? ['BUG-01', 'BUG-02', 'BUG-03', 'BUG-04', 'BUG-05', 'BUG-06']
+const cases = (matched ? ['BUG-04', 'TS-05'] : extraFixtures ? Object.keys(extraFixtures) : bugFixes ? ['BUG-01', 'BUG-02', 'BUG-03', 'BUG-04', 'BUG-05', 'BUG-06']
   : typescript ? ['TS-01', ...Object.keys(tsFixtures)]
     : ['BUG-04', 'TS-01', 'BUG-01', 'BUG-02', 'BUG-03', 'BUG-06']).map((id) => ({
   id, profile: extraFixtures?.[id].profile ?? (id === 'TS-01' ? 'plain' : 'git'),
@@ -49,14 +53,16 @@ const scripts = ['./smoke.mjs', './attempt-report.mjs', './smoke-approval.exp', 
   '../bug-04/prepare.mjs', '../bug-04/verify.mjs', '../bug-04/fixture.mjs',
   ...(bugFixes ? ['./bug-05-fixture.mjs'] : []),
   ...(needsTools ? ['../ts-01/prepare.mjs', '../ts-01/verify.mjs', '../ts-01/fixture.mjs'] : []),
-  ...(typescript ? ['./typescript-fixtures.mjs', './typescript-oracle.mjs'] : []),
+  ...(typescript || matched ? ['./typescript-fixtures.mjs', './typescript-oracle.mjs'] : []),
+  ...(matched ? ['./matched-fixture-routes.mjs', '../bug-04/v2/fixture.mjs', '../bug-04/v2/reference.mjs', '../bug-04/v2/verify.mjs'] : []),
   ...(extraScript ? [extraScript] : [])];
-const toolInputs = (typescript || extraFixtures === nodeFixtures) ? (typescript ? ['typescript', 'typescript-language-server'] : ['typescript']).flatMap((pkg) =>
+const toolInputs = (typescript || matched || extraFixtures === nodeFixtures) ? (typescript || matched ? ['typescript', 'typescript-language-server'] : ['typescript']).flatMap((pkg) =>
   filePaths(join(tools, 'node_modules', pkg)).map((file) => `${pkg}/${file}`))
   : ['typescript/bin/tsc', 'typescript/lib/tsc.js', 'typescript/lib/_tsc.js', 'typescript/package.json',
     'typescript-language-server/lib/cli.mjs', 'typescript-language-server/package.json'];
 const smoke = (developmentSmoke ? openSmoke : openOfflineBatch)(evidence, cases, { buildSha256, node: process.version, suite: sha(JSON.stringify({
   bug04, ts01Revision, fixtures, runner: sha(readFileSync(path('./run-smoke-offline.mjs'))),
+  ...(matched ? { bug04Candidate: [...bug04Matched.baselineFiles].map(([file, url]) => [file, sha(readFileSync(url))]) } : {}),
   scripts: scripts.map((file) => sha(readFileSync(path(file)))),
   tools: tools && { path: tools, inputs: toolInputs.map((file) => {
     const entry = join(tools, 'node_modules', file);
@@ -83,7 +89,7 @@ function checked(result) {
 
 function prepare(id, dir, env) {
   const node = (args) => run(process.execPath, args, env, dir);
-  if (id === 'BUG-04' || id === 'TS-01') {
+  if ((id === 'BUG-04' && !matched) || id === 'TS-01') {
     const ts = id === 'TS-01';
     const file = (name) => path(`../${id.toLowerCase()}/${name}`);
     const args = ts ? [tools] : [];
@@ -110,8 +116,9 @@ function prepare(id, dir, env) {
       : /BUG-04 verifier: FAIL: (?:patch scope:|length=|paginate must remain|keep existing repeated values)/ };
   }
 
-  const ts = tsFixtures[id];
-  const extra = extraFixtures?.[id];
+  const ts = matched && id === 'TS-05' ? ts05Matched : tsFixtures[id];
+  const extra = matched && id === 'BUG-04' ? { ...bug04Matched, edits: bug04MatchedEdits,
+    prompt: 'Fix the overlapping pagination boundary.' } : extraFixtures?.[id];
   const { files, edits, prompt, check, startingRevision } = extra ?? ts ?? (id === 'BUG-05' ? bug05 : fixtures[id]);
   const workspace = join(dir, 'workspace');
   mkdirSync(workspace);
@@ -124,15 +131,22 @@ function prepare(id, dir, env) {
   git('add', '--', ...Object.keys(files));
   assert.equal(git('commit-tree', git('write-tree'), '-m', `${id} smoke baseline v1`), startingRevision);
   git('update-ref', 'HEAD', startingRevision);
+  if (matched && id === 'BUG-04') {
+    return { workspace, startingRevision, fixtureVersion: extra.fixtureVersion, oracleVersion: extra.oracleVersion, edits, prompt,
+      rounds: bug04Route(), captureRequests: true,
+      grade: () => node([path('../bug-04/v2/verify.mjs'), workspace]), accepted: /^BUG-04 verifier: PASS$/,
+      rejected: /duplicate item/, candidateFailure: /^BUG-04 verifier: FAIL:/ };
+  }
   if (ts) {
     mkdirSync(env.HOME, { mode: 0o700 });
     const { versions } = toolchain(tools, workspace, env.HOME);
     const rejected = { 'TS-02': /TS2339: Property 'reason'/, 'TS-03': /oracle\.ts.*TS2344/,
       'TS-04': /TS2307: Cannot find module '@stock\/contracts'/, 'TS-05': /TS2305:.*DeliveryQuote/ }[id];
     return { fixtureVersion: '1', ...ts, workspace, versions,
+      ...(matched ? { rounds: ts05Route(), captureRequests: true } : {}),
       accepted: new RegExp(`^${id} verifier: PASS$`), rejected,
       candidateFailure: new RegExp(`^${id} verifier: FAIL:`),
-      grade: () => run(process.execPath, [path('./typescript-oracle.mjs'), id, workspace, tools], env, dir, 50_000) };
+      grade: () => run(process.execPath, [path('./typescript-oracle.mjs'), id, workspace, tools, ...(matched ? [ts.fixtureVersion] : [])], env, dir, 50_000) };
   }
   const grader = join(dir, 'grader.mjs');
   writeFileSync(grader, check, { mode: 0o600 });
@@ -193,7 +207,8 @@ function observeWorkspace(slot, { workspace, startingRevision, edits }, held, en
 async function scriptPhase(fixture, { calls, prompt, resumeId, suffix, timeoutMs }, dir, env, observed) {
     const { workspace } = fixture;
     const start = observed.requests;
-    const approvalCount = calls.filter(([name]) => ['edit_file', 'run_project_check'].includes(name)).length;
+    const approvalCount = fixture.rounds ? Object.keys(fixture.edits).length
+      : calls.filter(([name]) => ['edit_file', 'run_project_check'].includes(name)).length;
     const output = join(dir, `cli${suffix}.jsonl`);
     const command = resumeId
       ? ['--resume-prompt', prompt, binary, 'resume', '--output', 'jsonl', resumeId]
@@ -238,13 +253,14 @@ async function scriptPhase(fixture, { calls, prompt, resumeId, suffix, timeoutMs
           events.at(-1).data?.status !== 'completed' || approvals.length !== approvalCount ||
           !approvals.every(({ data }) => data?.decision === 'approved')) result.execution = 'wrong_result';
     }
-    return { ...result, evidence: sessionEvidence(fixture, env, result.sessionId), requestsBody: observed.bodies.slice(start) };
+    return { ...result, evidence: sessionEvidence(fixture, env, result.sessionId), requestsBody: observed.bodies.slice(start),
+      scriptError: observed.scriptError };
 }
 
 async function script(fixture, slot, dir, env) {
   const { continuation, edits, prompt } = fixture;
   const ending = 'Scripted offline attempt ended.';
-  const calls = fixture.calls ?? Object.entries(edits).map(([path, content]) => ['edit_file', { path, content }]);
+  const calls = fixture.rounds ?? fixture.calls ?? Object.entries(edits).map(([path, content]) => ['edit_file', { path, content }]);
   const responses = continuation ? [...calls, [null, fixture.finalText ?? ending], ...continuation.calls] : calls;
   const capture = fixture.captureRequests === true;
   return withScriptedProvider(env.HOME, model, responses, (continuation ?? fixture).finalText ?? ending, async (observed) => {
@@ -290,6 +306,7 @@ async function attempt(slot, dir, record) {
   const git = (...args) => checked(run('git', args, env, workspace));
   Object.assign(record, { startingRevision: fixture.startingRevision, fixtureVersion: fixture.fixtureVersion,
     toolchain: fixture.versions ?? { node: process.version } });
+  if (fixture.oracleVersion) record.oracleVersion = fixture.oracleVersion;
   if (fixture.projectCheck) env.THRAS_PROJECT_CHECK = JSON.stringify(fixture.projectCheck);
   if (fixture.assess) assert.equal(fixture.assess([], [], []), false, 'attempt oracle accepted missing evidence');
   const baseline = grade();
@@ -325,6 +342,7 @@ async function attempt(slot, dir, record) {
     approvalCount = phases.reduce((count, phase) => count + phase.approvalCount, 0);
     const receipts = phases.map((phase) => ({ requests: phase.requests, cliSha256: phase.cliSha256, sessionId: phase.evidence.sessionId }));
     Object.assign(record, receipts[0]);
+    if (first.scriptError) record.scriptError = first.scriptError;
     if (fixture.captureRequests) {
       record.phases = receipts;
       const payloads = JSON.stringify(phases.map((phase) => phase.requestsBody));
@@ -348,7 +366,7 @@ async function attempt(slot, dir, record) {
     if (!developmentSmoke) observed = undefined;
   }
   // Do not execute a candidate that failed its scope check.
-  if ((typescript || extraFixtures) && observed?.scope !== 'within_scope') {
+  if ((typescript || matched || extraFixtures) && observed?.scope !== 'within_scope') {
     return report(slot.id, { cli, execution, ...evidence, workspace: observed, oracle: 'missing' });
   }
   try {

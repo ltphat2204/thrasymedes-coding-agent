@@ -15,6 +15,60 @@ const ids = ['TS-01', 'TS-02', 'TS-03', 'TS-04', 'TS-05'];
 const integration = { skip: process.platform !== 'darwin' ||
   !process.env.THRAS_M8_BINARY || !process.env.THRAS_TS01_TOOLCHAIN };
 
+test('qualifies the versioned public fixture routes through approved edits', integration, (t) => {
+  const evidence = mkdtempSync(join(tmpdir(), 'thras-matched-fixtures-'));
+  t.after(() => rmSync(evidence, { recursive: true, force: true }));
+  const summary = JSON.parse(execFileSync(process.execPath, [runner, '--matched-fixtures',
+    process.env.THRAS_M8_BINARY, process.env.THRAS_TS01_TOOLCHAIN, evidence], { encoding: 'utf8', timeout: 120_000 }));
+  assert.equal(summary.oracle_pass, 2);
+  for (const [id, edits] of [['BUG-04', 1], ['TS-05', 4]]) {
+    const record = JSON.parse(readFileSync(join(evidence, id, 'attempt.json'), 'utf8'));
+    assert.equal(record.fixtureVersion, '2');
+    assert.equal(record.oracleVersion, '2');
+    assert.equal(record.profile, 'git');
+    assert.deepEqual(record.calibration, { baseline: 'rejected', reference: 'accepted' });
+    assert.equal(record.report.approvals.decisions.approved, edits);
+    assert.deepEqual(record.report.edits, { applied: edits, unknown: 0 });
+    assert.equal(record.report.oracle, 'pass');
+    assert(record.requests <= 6);
+    const requests = readFileSync(join(evidence, id, 'model-requests.json'));
+    assert.equal(createHash('sha256').update(requests).digest('hex'), record.modelRequestsSha256);
+    const [[initial, ...followups]] = JSON.parse(requests);
+    assert.equal(followups.length + 1, record.requests);
+    const prompt = id === 'BUG-04' ? 'Fix the overlapping pagination boundary.' :
+      'Rename the exported ShippingRate interface to DeliveryQuote across the contracts package, app barrel, implementation and caller. Remove the old type name, preserve quote behavior, and leave the ShippingRate audit string untouched.';
+    assert.deepEqual(initial.messages.filter(({ role }) => role === 'user').map(({ content }) => content), [prompt]);
+    const log = join(evidence, id, 'state', 'thras', 'sessions', record.sessionId, 'session.jsonl');
+    const starts = parseJournalPrefix(readFileSync(log, 'utf8'), record.sessionId).filter(({ type }) => type === 'tool.started');
+    assert(starts.length <= 12);
+    assert(starts.every(({ data }) => ['read_file', 'edit_file'].includes(data.name)));
+  }
+  const workspace = join(evidence, 'TS-05', 'workspace');
+  for (const [file, mutate, diagnostic] of [
+    ['packages/app/src/adapter.ts', (text) => text.replaceAll('DeliveryQuote', 'ShippingRate'), /TS2305/],
+    ['packages/app/src/index.ts', (text) => text.replace("'ShippingRate'", "'DeliveryQuote'"), /patch scope/],
+    ['packages/app/src/index.ts', (text) => text.replace('new FlatRate()', '{ quote: () => 0 }'), /patch scope/],
+    ['tsconfig.json', (text) => text + '\n', /patch scope/],
+  ]) {
+    const target = join(workspace, file);
+    const original = readFileSync(target, 'utf8');
+    const mutant = mutate(original);
+    assert.notEqual(mutant, original);
+    writeFileSync(target, mutant);
+    try {
+      assert.throws(() => execFileSync(process.execPath, [verifier, 'TS-05', workspace, process.env.THRAS_TS01_TOOLCHAIN, '2'],
+        { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 30_000 }), (error) => {
+        assert.equal(error.status, 1);
+        assert.match(error.stderr, /TS-05 verifier: FAIL:/);
+        assert.match(error.stderr, diagnostic);
+        return true;
+      });
+    } finally {
+      writeFileSync(target, original);
+    }
+  }
+});
+
 test('calibrates the five TypeScript cases and independently grades the approved CLI edits', integration, (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'thras-offline-typescript-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));

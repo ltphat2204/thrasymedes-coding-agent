@@ -63,6 +63,22 @@ export function checkout(rate: ShippingRate, weights: readonly number[]): number
 `,
 };
 
+const deliveryPrompt = 'Rename the exported ShippingRate interface to DeliveryQuote across the contracts package, app barrel, implementation and caller. Remove the old type name, preserve quote behavior, and leave the ShippingRate audit string untouched.';
+const units = 'packages/app/src/units.ts';
+const wiredDelivery = {
+  ...delivery,
+  [adapter]: `import { kilogramsRoundedUp } from './units.js';\n${delivery[adapter].replace('Math.ceil(grams / 1000)', 'kilogramsRoundedUp(grams)')}`,
+  [caller]: `import { FlatRate } from './adapter.js';\n${delivery[caller]}\nexport function estimateShipping(weights: readonly number[]): number {\n  return checkout(new FlatRate(), weights);\n}\n`,
+};
+
+export const ts05Matched = {
+  fixtureVersion: '2', oracleVersion: '2', startingRevision: 'aaefd5ccaa45142818116b4c19a89debca45c4b3',
+  prompt: deliveryPrompt,
+  files: project({ ...wiredDelivery, [units]: 'export const kilogramsRoundedUp = (grams: number): number => Math.ceil(grams / 1000);\n' }),
+  edits: Object.fromEntries(Object.entries(wiredDelivery).map(([file, text]) =>
+    [file, text.replace(/\bShippingRate\b(?!')/g, 'DeliveryQuote')])),
+};
+
 export const tsFixtures = {
   'TS-02': {
     startingRevision: 'f72bf32ecfc79c64c5ee76953b6cd4df257856a1',
@@ -109,7 +125,7 @@ export function sellable(stock: Stock): number {
   },
   'TS-05': {
     startingRevision: '33f2b599a076bd954249529d9d2c20074ae48d12',
-    prompt: 'Rename the exported ShippingRate interface to DeliveryQuote across the contracts package, app barrel, implementation and caller. Remove the old type name, preserve quote behavior, and leave the ShippingRate audit string untouched.',
+    prompt: deliveryPrompt,
     files: project(delivery),
     edits: Object.fromEntries(Object.entries(delivery).map(([file, text]) =>
       [file, text.replace(/\bShippingRate\b(?!')/g, 'DeliveryQuote')])),

@@ -1,0 +1,18 @@
+const assert = require('node:assert/strict');
+const { test } = require('node:test');
+const { paginate, pageCount } = require('..');
+
+const items = ['amber', 'blue', 'coral', 'denim', 'emerald'];
+
+test('collections include a final partial page in their page count', () => {
+  assert.equal(pageCount(items.length, 2), 3);
+  assert.deepEqual(paginate(items, 4, 2), []);
+});
+
+test('the first page contains the requested number of items', () => {
+  assert.deepEqual(paginate(items, 1, 2), ['amber', 'blue']);
+});
+
+test('the next page does not repeat the last item of the previous page', () => {
+  assert.deepEqual(paginate(items, 2, 2), ['coral', 'denim']);
+});

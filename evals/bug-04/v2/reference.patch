@@ -1,0 +1,10 @@
+diff --git a/src/window.cjs b/src/window.cjs
+--- a/src/window.cjs
++++ b/src/window.cjs
+@@ -1,5 +1,5 @@
+ function pageWindow(items, page, pageSize) {
+   const offset = (page - 1) * pageSize;
+-  const start = Math.max(0, offset - 1);
++  const start = offset;
+   return items.slice(start, start + pageSize);
+ }

@@ -4,9 +4,11 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { tsFixtures } from './typescript-fixtures.mjs';
+import { ts05Matched, tsFixtures } from './typescript-fixtures.mjs';
 
-const [id, workspace, prefix] = process.argv.slice(2);
+const [id, workspace, prefix, fixtureVersion = '1'] = process.argv.slice(2);
+assert(fixtureVersion === '1' || (id === 'TS-05' && fixtureVersion === '2'), 'unknown fixture version');
+const fixture = fixtureVersion === '2' ? ts05Matched : tsFixtures[id];
 const compiler = join(prefix, 'node_modules/typescript');
 const appConfig = 'packages/app/tsconfig.json';
 const contract = 'packages/contracts/src/index.ts';
@@ -124,10 +126,16 @@ async function checkReferences(cwd) {
 
 async function verify(cwd) {
   // The compiler and callers run on a fresh evaluator-side copy, never from an agent shell.
-  for (const file of Object.keys(tsFixtures[id].files)) {
+  for (const [file, baseline] of Object.entries(fixture.files)) {
     const target = join(cwd, file);
+    const content = readFileSync(join(workspace, file));
+    if (fixture === ts05Matched) {
+      const normalized = Object.hasOwn(fixture.edits, file)
+        ? content.toString().replace(/\bDeliveryQuote\b(?!')/g, 'ShippingRate') : content.toString();
+      assert.equal(normalized, baseline, `patch scope: ${file} differs outside the type rename`);
+    }
     mkdirSync(dirname(target), { recursive: true });
-    writeFileSync(target, readFileSync(join(workspace, file)));
+    writeFileSync(target, content);
   }
   if (oracleTypes[id]) writeFileSync(join(cwd, appSources, 'oracle.ts'), oracleTypes[id]);
   if (id === 'TS-04') {
@@ -174,6 +182,7 @@ async function verify(cwd) {
       assert.equal(caller.checkout(new FlatRate(), [250, 1200]), 475);
       assert.equal(caller.checkout({ quote: (grams) => grams + 1 }, [2, 4]), 8);
       assert.equal(caller.checkout(new FlatRate(), []), 0);
+      if (fixture === ts05Matched) assert.equal(caller.estimateShipping([250, 1200]), 475);
       assert.equal(caller.auditField, 'ShippingRate');
       rmSync(join(cwd, appSources, 'oracle.ts'));
       await checkReferences(cwd);

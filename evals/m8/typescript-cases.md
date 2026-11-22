@@ -27,6 +27,10 @@ THRAS_M8_BINARY="$build_dir/thras" THRAS_TS01_TOOLCHAIN="$TOOLS" \
 
 Require five baseline rejections, five accepted references, and five independently accepted CLI candidates. Each `offline-typescript:<case>` resolves to the private `<case>/attempt.json` and its trace, durable approvals and edits, workspace scope check, and hashed `candidate.patch`. TS-04 permits direct `read_file` and supported `list_directory` inspection plus one durably approved edit. Any other tool request, including a refused attempt to run an install, invalidates an otherwise passing result. The independent compiler and patch-scope checks still apply. The frozen schedule binds the runner, fixtures, oracles, binary, and contents of both installed TypeScript packages; reuse the original inputs when continuing. Neither the smoke roster nor the holdout changes.
 
+## Ticket 15 — TS-05 v2 candidate
+
+The original `--typescript` calibration still uses TS-05 v1. The separate `--matched-fixtures` mode qualifies TS-05 v2 on the published M7 and pinned M8 builds; see the [route and evidence](signoff-comparability.md#versioned-candidate-qualification). It retains the same rename and independent real-LSP oracle, and additionally checks that the new application wiring stays intact. It is not a replacement for the original receipts or a frozen signoff input.
+
 ## Ticket 15 — TS-04 v2 evidence
 
 All five TypeScript cases passed the offline CLI tests on the pinned M8 binary. In separate TS-04-only probes using the same offline runner and grader, reading before the approved edit passed on M7; reading and listing before the approved edit passed on M8. An inert install request was refused and the attempt was rejected despite a passing compiler. Denying the edit left the baseline unchanged and failed the attempt. A patch touching a second file failed the scope check before running the compiler oracle. No install was attempted by a project process.

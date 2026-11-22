@@ -1,0 +1,10 @@
+{
+  "name": "collection-pages",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Read pages from an ordered in-memory collection",
+  "main": "./src/index.cjs",
+  "scripts": {
+    "test": "node --test"
+  }
+}

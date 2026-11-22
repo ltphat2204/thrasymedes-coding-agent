@@ -3,6 +3,7 @@ import { createServer } from 'node:http';
 import { join } from 'node:path';
 
 export const scriptedKey = 'offline-fixture-token';
+export const scriptedCallId = (round, i) => i === 0 ? `call_${round}` : `call_${round}_${i}`;
 
 export async function withScriptedProvider(home, model, calls, finalText, run, capture = false) {
   const observed = { requests: 0, rejected: false, bodies: [] };
@@ -29,16 +30,25 @@ export async function withScriptedProvider(home, model, calls, finalText, run, c
       res.writeHead(400).end();
       return;
     }
+    const step = calls[index] ?? [null, finalText];
+    let round;
+    try {
+      round = typeof step === 'function' ? step(observed.bodies) : [step];
+    } catch (error) {
+      observed.scriptError = error.message;
+      observed.rejected = true;
+      res.writeHead(400).end();
+      return;
+    }
     const event = (delta, finish_reason = null) =>
       res.write('data: ' + JSON.stringify({ choices: [{ index: 0, delta, finish_reason }] }) + '\n\n');
     res.writeHead(200, { 'Content-Type': 'text/event-stream' });
-    const [name, args] = calls[index] ?? [null, finalText];
-    if (name !== null) {
-      event({ tool_calls: [{ index: 0, id: `call_${index}`, type: 'function',
-        function: { name, arguments: JSON.stringify(args) } }] });
+    if (round[0][0] !== null) {
+      event({ tool_calls: round.map(([name, args], i) => ({ index: i, id: scriptedCallId(index, i), type: 'function',
+        function: { name, arguments: JSON.stringify(args) } })) });
       event({}, 'tool_calls');
     } else {
-      event({ content: args }, 'stop');
+      event({ content: round[0][1] }, 'stop');
     }
     res.end('data: [DONE]\n\n');
   });
