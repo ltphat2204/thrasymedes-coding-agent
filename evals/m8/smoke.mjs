@@ -54,6 +54,9 @@ export function openSmoke(directory, cases, provenance) {
       assert(outcomes.includes(outcome), 'invalid attempt outcome');
       assert(createOnce(finished(id), outcome), 'attempt already finished');
     },
+    startedIDs() {
+      return slots.filter(({ id }) => existsSync(started(id))).map(({ id }) => id);
+    },
     summary() {
       const summary = { started: 0, neverStarted: 0, interrupted: 0,
         ...Object.fromEntries(outcomes.map((outcome) => [outcome, 0])) };

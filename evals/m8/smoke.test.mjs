@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -81,11 +81,25 @@ test('calibrates and grades six offline attempts through the production CLI with
   const records = ['BUG-04', 'TS-01', 'BUG-01', 'BUG-02', 'BUG-03', 'BUG-06']
     .map((id) => join(path, id, 'attempt.json'));
   const before = records.map((file) => readFileSync(file, 'utf8'));
-  for (const text of before) {
+  for (const [i, text] of before.entries()) {
     const record = JSON.parse(text);
     assert.deepEqual(record.calibration, { baseline: 'rejected', reference: 'accepted' });
     assert.equal(record.outcome, 'oracle_pass');
     assert.match(record.startingRevision, /^[a-f0-9]{40}$/);
+    const count = record.id === 'TS-01' ? 3 : 1;
+    const report = first.attempts[i];
+    assert.deepEqual(report, record.report);
+    assert.equal(report.turnStatus, 'completed');
+    assert.equal(report.approvals.requests, count);
+    assert.equal(report.approvals.decisions.approved, count);
+    assert.deepEqual(report.edits, { applied: count, unknown: 0 });
+    assert.deepEqual(report.workspace, { state: 'changed', scope: 'within_scope' });
+    assert.equal(report.oracle, 'pass');
+    assert.equal(report.evidenceRef, `offline-smoke:${record.id}`);
+    assert.equal(report.failureCategory, null);
+    assert.equal(record.oracleEvidence.status, 0);
+    assert.ok(record.oracleEvidence.stdout.trim());
+    assert.ok(!JSON.stringify(report).includes(record.oracleEvidence.stdout.trim()));
   }
   assert.deepEqual(run(), first);
   assert.deepEqual(records.map((file) => readFileSync(file, 'utf8')), before);
@@ -113,6 +127,9 @@ test('an interrupted batch resumes without replay and records outcomes separatel
 if [ ! -f ${shell(marker)} ]; then
   : > ${shell(marker)}
   exec /bin/sleep 120
+fi
+if [ "$1" != run ]; then
+  exec ${shell(process.env.THRAS_M8_BINARY)} "$@"
 fi
 case "\${TMPDIR##*/}" in
   BUG-01)
@@ -144,16 +161,36 @@ exec ${shell(process.env.THRAS_M8_BINARY)} "$@"
   const before = readFileSync(file, 'utf8');
   assert.equal(JSON.parse(before).outcome, 'interrupted');
   assert.throws(() => execFileSync(process.execPath, args, { encoding: 'utf8', timeout: 120_000 }), (error) => {
-    const summary = JSON.parse(error.stdout);
+    const { attempts, ...summary } = JSON.parse(error.stdout);
     assert.equal(error.status, 1);
     assert.deepEqual(summary, { started: 6, neverStarted: 0, interrupted: 1,
       provider_failure: 1, timeout: 1, wrong_result: 1, invalid_fixture: 2, oracle_pass: 0 });
+    assert.deepEqual(attempts.map(({ failureCategory }) => failureCategory),
+      ['interrupted', 'fixture_error', 'provider_failure', 'timeout', 'turn_incomplete', 'oracle_invalid']);
+    assert.equal(attempts[0].oracle, 'fail');
+    assert.deepEqual(attempts[0].edits, { applied: null, unknown: null });
+    assert.equal(attempts.at(-1).turnStatus, 'completed');
+    assert.equal(attempts.at(-1).oracle, 'invalid');
+    assert.deepEqual(attempts.at(-1).edits, { applied: 1, unknown: 0 });
     return true;
   });
   assert.equal(readFileSync(file, 'utf8'), before);
   const falsePass = JSON.parse(readFileSync(join(proof, 'BUG-06', 'attempt.json'), 'utf8'));
   assert.equal(falsePass.outcome, 'invalid_fixture');
   assert.match(falsePass.error, /oracle did not report a pass/);
+
+  // Simulate a hard stop after the slot claim but before publishing its receipt.
+  renameSync(file, join(proof, 'BUG-04', 'attempt.pending'));
+  assert.throws(() => execFileSync(process.execPath, args, { encoding: 'utf8', timeout: 120_000 }), (error) => {
+    const { attempts, interrupted } = JSON.parse(error.stdout);
+    assert.equal(error.status, 1);
+    assert.equal(interrupted, 1);
+    assert.equal(attempts[0].failureCategory, 'interrupted');
+    assert.equal(attempts[0].evidenceRef, 'offline-smoke:BUG-04');
+    assert.deepEqual(attempts[0].edits, { applied: null, unknown: null });
+    return true;
+  });
+  assert(!existsSync(file), 'a claimed slot must not be replayed');
 });
 
 test('refuses a shared evidence directory before trusting its records', (t) => {

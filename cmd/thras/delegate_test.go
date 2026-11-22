@@ -82,10 +82,20 @@ func TestOneShotDelegation(t *testing.T) {
 			if !strings.Contains(body, `"max_output_tokens":512`) || !strings.Contains(body, `"name":"read_file"`) || strings.Contains(body, `"name":"delegate"`) {
 				t.Errorf("unexpected child request: %s", body)
 			}
-			if strings.Contains(body, "tool denied") {
+			results := toolResults(t, body)
+			if results["forbidden"] != nil {
+				for _, id := range []string{"forbidden", "check"} {
+					result, _ := results[id].(obj)
+					if result["error"] != "tool denied by delegated scope" || result["content"] != nil {
+						t.Errorf("child call %s was not denied: %v", id, result)
+					}
+				}
 				answer(w, "child finished", obj{"usage": obj{"input_tokens": 42, "output_tokens": 9, "total_tokens": 51}})
 			} else {
-				complete(w, []obj{toolCall("forbidden", "run_check", "{}")}, nil)
+				if strings.Contains(body, `"name":"list_directory"`) {
+					t.Error("listing was advertised to a child")
+				}
+				complete(w, []obj{pathCall("forbidden", "list_directory", "."), toolCall("check", "run_check", "{}")}, nil)
 			}
 		case strings.Contains(body, "child finished"):
 			answer(w, "parent finished", nil)

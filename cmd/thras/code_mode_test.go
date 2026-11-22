@@ -26,7 +26,8 @@ const b = tools.read({path:"missing.txt"});
 const shell = tools.invoke("shell", {command:"touch marker"});
 const check = tools.invoke("run_project_check", {});
 const git = tools.invoke("git.push", {});
-if (!b.error || !shell.error || !check.error || !git.error) throw Error("policy failure");
+const listing = tools.invoke("list_directory", {path:"."});
+if (!b.error || b.error.includes("list_directory") || !shell.error || !check.error || !git.error || !listing.error || listing.content) throw Error("policy failure");
 return a.content + " " + trace.id;`
 	var calls atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -62,10 +63,10 @@ return a.content + " " + trace.id;`
 		t.Fatalf("invalid trace: %v\n%s", err, traceJSON)
 	}
 	steps, _ := trace["calls"].([]any)
-	if trace["source"] != source || len(steps) != 5 {
+	if trace["source"] != source || len(steps) != 6 {
 		t.Fatalf("trace did not preserve script and calls: %s", traceJSON)
 	}
-	for _, i := range []int{2, 3, 4} {
+	for _, i := range []int{2, 3, 4, 5} {
 		if steps[i].(obj)["outcome"] != "denied" {
 			t.Errorf("forbidden call not denied: %v", steps[i])
 		}

@@ -40,16 +40,19 @@ func TestM6FreshPinnedReviewReceivesEvidenceAndCannotWrite(t *testing.T) {
 					t.Errorf("review input missing %q: %s", want, body)
 				}
 			}
-			for _, forbidden := range []string{"Implementation transcript marker 7338", "Tool outcome received.", `"name":"edit_file"`} {
+			for _, forbidden := range []string{"Implementation transcript marker 7338", "Tool outcome received.", `"name":"edit_file"`, `"name":"list_directory"`} {
 				if strings.Contains(body, forbidden) {
 					t.Errorf("unexpected review context %q", forbidden)
 				}
 			}
-			complete(w, []obj{editCall("review-spoof", "work.txt", "unreviewed\n")}, nil)
+			complete(w, []obj{editCall("review-spoof", "work.txt", "unreviewed\n"), pathCall("review-list", "list_directory", ".")}, nil)
 		case 2:
-			result, _ := toolResults(t, body)["review-spoof"].(obj)
-			if e, _ := result["error"].(string); !strings.Contains(e, "read-only") {
-				t.Errorf("reviewer write was not refused: %v", result)
+			results := toolResults(t, body)
+			for _, id := range []string{"review-spoof", "review-list"} {
+				result, _ := results[id].(obj)
+				if e, _ := result["error"].(string); !strings.Contains(e, "read-only") || result["content"] != nil {
+					t.Errorf("reviewer call %s was not refused: %v", id, result)
+				}
 			}
 			answer(w, findings, nil)
 		default:

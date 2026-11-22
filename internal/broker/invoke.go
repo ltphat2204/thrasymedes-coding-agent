@@ -36,7 +36,7 @@ func (b *Workspace) Invoke(ctx context.Context, call agent.Call, modelResponseEv
 	if b.mcp != nil && b.mcp.Handles(call.Name) {
 		return b.mcp.Invoke(ctx, call, modelResponseEventID, approve, emit)
 	}
-	action, result := b.prepare(ctx, call)
+	action, result := b.prepare(ctx, call, false)
 	return execute(ctx, call, modelResponseEventID, approve, emit, action, result)
 }
 
@@ -53,6 +53,9 @@ func (b *Workspace) toolRefusal(name string, nested bool) string {
 	}
 	if b.pinnedReview && (nested || name != codeTool) {
 		return "tool denied: pinned review is read-only and uses only its recorded inputs"
+	}
+	if nested && name == directoryTool {
+		return "tool denied in Code Mode"
 	}
 	if b.gitToolDenied(name) {
 		return gitBoundaryRefusal
@@ -131,14 +134,17 @@ func execute(ctx context.Context, call agent.Call, parent string, approve agent.
 	return message, blocked, err
 }
 
-func (b *Workspace) prepare(ctx context.Context, call agent.Call) (action, agent.ToolResult) {
+func (b *Workspace) prepare(ctx context.Context, call agent.Call, nested bool) (action, agent.ToolResult) {
 	switch call.Name {
-	case readTool:
+	case readTool, directoryTool:
 		return action{run: func(ctx context.Context, start func() (string, error)) (agent.ToolResult, error) {
 			if _, err := start(); err != nil {
 				return agent.ToolResult{}, err
 			}
-			return b.read(call.Arguments), nil
+			if call.Name == directoryTool {
+				return b.listDirectory(ctx, call.Arguments), nil
+			}
+			return b.read(call.Arguments, b.toolRefusal(directoryTool, nested) == ""), nil
 		}}, agent.ToolResult{}
 	case evidenceTool:
 		if b.log != nil {

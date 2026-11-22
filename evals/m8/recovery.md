@@ -1,0 +1,11 @@
+# M8 BUG-04 recovery — offline engineering evidence
+
+This checks the discovery and reporting changes. It is not M8 signoff or evidence of live model repair quality. The [original live result](live-smoke.md) remains one started, zero passed, five unstarted.
+
+| Scope | Reproducible evidence |
+| --- | --- |
+| [M8-AC-01](../../docs/spec/0001-go-coding-harness/ats.md#m8--level-1-internal-pre-pilot-benchmark-and-core-stabilization): [Missing-file recovery](../../cmd/thras/directory_test.go) | `go test ./cmd/thras -run '^TestBUG04MissingPathDiscovery$' -count=1` first failed in both workspace profiles: the failed read did not point to an advertised discovery tool. With the fix, the scripted provider used the returned names to find and read the source. The Git-backed approval changed only the source and passed the independent BUG-04 oracle; the plain-workspace denial preserved the pinned baseline and the oracle still rejected it. |
+| [Same acceptance scenario](../../docs/spec/0001-go-coding-harness/ats.md#m8--level-1-internal-pre-pilot-benchmark-and-core-stabilization): [Listing boundary](../../cmd/thras/directory_test.go) | `TestListDirectoryConfinementAndBounds` checks immediate relative entries, omissions and refusals, link and metadata guards, the 256-entry boundary, and the 8 KiB model-visible limit. `TestOneShotDelegation`, `TestM6FreshPinnedReviewReceivesEvidenceAndCannotWrite`, and `TestCodeModeReadsAndInspectsTrace` exercise explicit requests in excluded scopes. |
+| [M8-AC-05](../../docs/spec/0001-go-coding-harness/ats.md#m8--level-1-internal-pre-pilot-benchmark-and-core-stabilization): Separate grading | [`smoke.test.mjs`](smoke.test.mjs) first failed because the offline evaluator emitted no per-attempt report. The report tests in [`attempt-report.test.mjs`](attempt-report.test.mjs) exercise a completed but rejected repair, approved repair, verified no-change, denied and no-op calls, unresolved nested edits, and missing or invalid evidence. See the [offline runner instructions](README.md#run-the-six-case-development-smoke-offline). |
+
+**Holdout seal: unverified.** No pre-tuning seal receipt was available for this check. No holdout identities or case inputs were inspected. A dated private seal receipt or equivalent provenance is still needed before benchmark-driven tuning or any live comparison claim.

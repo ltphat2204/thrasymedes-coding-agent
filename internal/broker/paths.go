@@ -24,11 +24,16 @@ func gitName(part string) bool {
 	return strings.EqualFold(name, ".git") || strings.EqualFold(name, "git~1")
 }
 
+var missingWorkspacePath = errors.New("workspace path is not accessible")
+
 func checkedComponent(root *os.Root, name string) (os.FileInfo, error) {
 	if gitName(name) {
 		return nil, errors.New("Git metadata is excluded from workspace tools")
 	}
 	info, err := root.Lstat(name)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, missingWorkspacePath
+	}
 	if err != nil {
 		return nil, errors.New("workspace path is not accessible")
 	}
@@ -65,17 +70,9 @@ func (b *Workspace) checkedParent(path string) (*os.Root, string, error) {
 		if err != nil {
 			return nil, "", err
 		}
-		if !info.IsDir() {
-			return nil, "", errors.New("workspace path must descend through directories")
-		}
-		child, err := root.OpenRoot(part)
+		child, err := openCheckedDirectory(root, part, info)
 		if err != nil {
-			return nil, "", errors.New("could not open workspace directory")
-		}
-		opened, err := child.Stat(".")
-		if err != nil || !os.SameFile(info, opened) {
-			child.Close()
-			return nil, "", errors.New("workspace directory changed during inspection")
+			return nil, "", err
 		}
 		root.Close()
 		root = child
@@ -86,6 +83,22 @@ func (b *Workspace) checkedParent(path string) (*os.Root, string, error) {
 	parent := root
 	root = nil
 	return parent, parts[len(parts)-1], nil
+}
+
+func openCheckedDirectory(parent *os.Root, name string, info os.FileInfo) (*os.Root, error) {
+	if !info.IsDir() {
+		return nil, errors.New("workspace path must descend through directories")
+	}
+	child, err := parent.OpenRoot(name)
+	if err != nil {
+		return nil, errors.New("could not open workspace directory")
+	}
+	opened, err := child.Stat(".")
+	if err != nil || !os.SameFile(info, opened) {
+		child.Close()
+		return nil, errors.New("workspace directory changed during inspection")
+	}
+	return child, nil
 }
 
 func openRegular(parent *os.Root, name string) (*os.File, os.FileInfo, error) {

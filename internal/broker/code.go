@@ -197,7 +197,7 @@ func (b *Workspace) nestedCall(ctx context.Context, traceID string, number int, 
 	case refusal != "":
 		result.Error = refusal
 	case name == readTool || name == editTool:
-		action, result = b.prepare(ctx, call)
+		action, result = b.prepare(ctx, call, true)
 	case name == checkLogTool:
 		action.run = func(ctx context.Context, start func() (string, error)) (agent.ToolResult, error) {
 			fields, err := stringArgs(call.Arguments, "run_id")

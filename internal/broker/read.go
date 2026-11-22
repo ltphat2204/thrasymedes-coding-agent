@@ -106,7 +106,7 @@ func (b *Workspace) Tools() []agent.Tool {
 			"type": "object", "required": []string{"path"}, "additionalProperties": false,
 			"properties": map[string]any{"path": map[string]any{"type": "string"}},
 		},
-	}, editDefinition()}
+	}, editDefinition(), directoryDefinition()}
 	if b.log != nil {
 		tools = append(tools, evidenceDefinition())
 	}
@@ -128,33 +128,39 @@ func (b *Workspace) Tools() []agent.Tool {
 	return slices.DeleteFunc(tools, func(tool agent.Tool) bool { return b.toolRefusal(tool.Name, false) != "" })
 }
 
-func (b *Workspace) read(args string) agent.ToolResult {
+func (b *Workspace) read(args string, suggestDiscovery bool) agent.ToolResult {
 	fail := func(err string) agent.ToolResult { return agent.ToolResult{Error: err} }
 	fields, err := stringArgs(args, "path")
 	if err != nil {
 		return fail("invalid read_file arguments: expected one string path")
 	}
-	return b.readText(fields["path"], false)
+	return b.readText(fields["path"], false, suggestDiscovery)
 }
 
 // PinReviewArtifact is used by the harness before any reviewer tool calls.
 // Do not silently redact or truncate an artifact that will be fingerprinted.
 func (b *Workspace) PinReviewArtifact(path string) agent.ToolResult {
-	return b.readText(path, true)
+	return b.readText(path, true, false)
 }
 
 func (b *Workspace) RestrictToPinnedReview() { b.pinnedReview = true }
 
-func (b *Workspace) readText(path string, pin bool) agent.ToolResult {
+func (b *Workspace) readText(path string, pin, suggestDiscovery bool) agent.ToolResult {
 	fail := func(err string) agent.ToolResult { return agent.ToolResult{Error: err} }
+	pathError := func(err error) agent.ToolResult {
+		if err == missingWorkspacePath && suggestDiscovery {
+			return fail("workspace path is not accessible; use list_directory to find the source")
+		}
+		return fail(err.Error())
+	}
 	parent, name, err := b.checkedParent(path)
 	if err != nil {
-		return fail(err.Error())
+		return pathError(err)
 	}
 	defer parent.Close()
 	f, _, err := openRegular(parent, name)
 	if err != nil {
-		return fail(err.Error())
+		return pathError(err)
 	}
 	defer f.Close()
 	data, err := io.ReadAll(io.LimitReader(f, readLimit+1))
