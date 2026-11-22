@@ -36,6 +36,10 @@ Keep the evidence directory private. Reuse it with the original runner, binary, 
 
 See [the BUG-01–06 runbook](bug-fixes.md) for the fixture pins, permitted edits, and the `--bug-fixes` command. This is a separate scripted calibration batch, not a change to the live or offline development smoke roster.
 
+## Calibrate all five TypeScript cases offline
+
+See [the TS-01–05 runbook](typescript-cases.md) for fixture pins, permitted edits, and the `--typescript` command. TS-05 checks real LSP references in the evaluator; this batch does not replace the TS-01 macOS CLI/LSP gate.
+
 ## Verify the macOS grader boundary
 
 Use a dedicated Standard account, distinct from the maintainer. The following runs from the maintainer's Terminal without switching GUI sessions. Set `runner` to the Standard account's short name and use a Node binary it can execute:

@@ -20,14 +20,15 @@ function createOnce(path, value) {
 }
 
 export function openSmoke(directory, cases, provenance) {
-  assert(Array.isArray(cases) && ['BUG-04', 'TS-01'].every((id) => cases.some((entry) => entry.id === id)),
+  assert(Array.isArray(cases) && cases.length === 6, 'smoke requires six cases');
+  assert(['BUG-04', 'TS-01'].every((id) => cases.some((entry) => entry.id === id)),
     'smoke requires BUG-04 and TS-01');
   return openOfflineBatch(directory, cases, provenance);
 }
 
 export function openOfflineBatch(directory, cases, provenance) {
-  assert(Array.isArray(cases) && cases.length === 6 && new Set(cases.map(({ id }) => id)).size === 6,
-    'offline batch requires six unique cases');
+  assert(Array.isArray(cases) && cases.length > 0 && new Set(cases.map(({ id }) => id)).size === cases.length,
+    'offline batch requires unique cases');
   const slots = cases.map(({ id, profile, timeoutMs = 600_000 }) => {
     assert(typeof id === 'string' && /^[A-Z]+-[0-9]{2}$/.test(id), 'invalid case ID');
     assert(['git', 'plain'].includes(profile), 'invalid workspace profile');

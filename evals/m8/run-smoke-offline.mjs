@@ -5,49 +5,63 @@ import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSy
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { sourceFile } from '../bug-04/fixture.mjs';
-import { checkout, rejectOverlap, startingRevision as ts01Revision } from '../ts-01/fixture.mjs';
+import { checkout, filePaths, rejectOverlap, startingRevision as ts01Revision, toolchain } from '../ts-01/fixture.mjs';
 import { openOfflineBatch, openSmoke } from './smoke.mjs';
 import { bug05 } from './bug-05-fixture.mjs';
 import { oracleVerdict, parseJournalPrefix, reportAttempt } from './attempt-report.mjs';
 import { fixtures } from './smoke-fixtures.mjs';
+import { tsFixtures } from './typescript-fixtures.mjs';
 import { scriptedKey, withScriptedProvider } from './scripted-provider.mjs';
 
 const path = (relative) => fileURLToPath(new URL(relative, import.meta.url));
 const sha = (bytes) => createHash('sha256').update(bytes).digest('hex');
-const [first, second, evidenceArg] = process.argv.slice(2);
-assert(process.platform === 'darwin' && process.argv.length === 5,
-  'usage on macOS: node run-smoke-offline.mjs THRAS_BINARY /absolute/ts01-tools PRIVATE_EVIDENCE or --bug-fixes THRAS_BINARY PRIVATE_EVIDENCE');
-const bugFixes = first === '--bug-fixes';
-const model = bugFixes ? 'offline-bug-fixes' : 'offline-smoke';
-const binary = realpathSync(bugFixes ? second : first);
-const tools = bugFixes ? undefined : realpathSync(second);
-const evidence = realpathSync(evidenceArg);
+const args = process.argv.slice(2);
+const bugFixes = args[0] === '--bug-fixes';
+const typescript = args[0] === '--typescript';
+const developmentSmoke = !bugFixes && !typescript;
+const model = bugFixes ? 'offline-bug-fixes' : typescript ? 'offline-typescript' : 'offline-smoke';
+if (!developmentSmoke) args.shift();
+assert(process.platform === 'darwin' && args.length === (bugFixes ? 2 : 3),
+  'usage on macOS: node run-smoke-offline.mjs [--typescript] THRAS_BINARY /absolute/ts01-tools PRIVATE_EVIDENCE or --bug-fixes THRAS_BINARY PRIVATE_EVIDENCE');
+const binary = realpathSync(args.shift());
+const tools = bugFixes ? undefined : realpathSync(args.shift());
+const evidence = realpathSync(args[0]);
 rejectOverlap(evidence, checkout);
 const buildSha256 = sha(readFileSync(binary));
 const bug04 = JSON.parse(readFileSync(path('./bug-04.json'), 'utf8'));
 const cases = (bugFixes ? ['BUG-01', 'BUG-02', 'BUG-03', 'BUG-04', 'BUG-05', 'BUG-06']
-  : ['BUG-04', 'TS-01', 'BUG-01', 'BUG-02', 'BUG-03', 'BUG-06']).map((id) => ({
+  : typescript ? ['TS-01', ...Object.keys(tsFixtures)]
+    : ['BUG-04', 'TS-01', 'BUG-01', 'BUG-02', 'BUG-03', 'BUG-06']).map((id) => ({
   id, profile: id === 'TS-01' ? 'plain' : 'git',
 }));
 const scripts = ['./smoke.mjs', './attempt-report.mjs', './smoke-approval.exp', './scripted-provider.mjs',
   '../bug-04/prepare.mjs', '../bug-04/verify.mjs', '../bug-04/fixture.mjs',
-  ...(bugFixes ? ['./bug-05-fixture.mjs'] : ['../ts-01/prepare.mjs', '../ts-01/verify.mjs', '../ts-01/fixture.mjs'])];
-const smoke = (bugFixes ? openOfflineBatch : openSmoke)(evidence, cases, { buildSha256, node: process.version, suite: sha(JSON.stringify({
+  ...(bugFixes ? ['./bug-05-fixture.mjs'] : ['../ts-01/prepare.mjs', '../ts-01/verify.mjs', '../ts-01/fixture.mjs']),
+  ...(typescript ? ['./typescript-fixtures.mjs', './typescript-oracle.mjs'] : [])];
+const toolInputs = typescript ? ['typescript', 'typescript-language-server'].flatMap((pkg) =>
+  filePaths(join(tools, 'node_modules', pkg)).map((file) => `${pkg}/${file}`))
+  : ['typescript/bin/tsc', 'typescript/lib/tsc.js', 'typescript/lib/_tsc.js', 'typescript/package.json',
+    'typescript-language-server/lib/cli.mjs', 'typescript-language-server/package.json'];
+const smoke = (developmentSmoke ? openSmoke : openOfflineBatch)(evidence, cases, { buildSha256, node: process.version, suite: sha(JSON.stringify({
   bug04, ts01Revision, fixtures, runner: sha(readFileSync(path('./run-smoke-offline.mjs'))),
   scripts: scripts.map((file) => sha(readFileSync(path(file)))),
-  tools: tools && { path: tools, entrypoints: ['typescript/bin/tsc', 'typescript/lib/tsc.js',
-    'typescript/lib/_tsc.js', 'typescript/package.json', 'typescript-language-server/lib/cli.mjs',
-    'typescript-language-server/package.json'].map((file) => {
+  tools: tools && { path: tools, inputs: toolInputs.map((file) => {
     const entry = join(tools, 'node_modules', file);
-    return existsSync(entry) ? sha(readFileSync(entry)) : null;
+    return [file, existsSync(entry) ? sha(readFileSync(entry)) : null];
   }) },
 })) });
 
-function report(slotId, observations) {
+function report(slotId, observations, editCount) {
   const result = reportAttempt({ slotId, ...observations });
-  if (bugFixes && result.outcome === 'oracle_pass' && (result.journal !== 'complete' ||
-      result.approvals.requests !== 1 || result.approvals.decisions.approved !== 1 ||
-      result.edits.applied !== 1 || result.edits.unknown !== 0 || result.workspace.state !== 'changed')) {
+  if (slotId === 'TS-04' && result.outcome === 'oracle_pass' && observations.journal?.some(({ type, data }) =>
+    (type === 'tool.started' && data?.name !== 'edit_file') ||
+    (type === 'approval.requested' && data?.call?.name !== 'edit_file'))) {
+    result.outcome = 'wrong_result';
+    result.failureCategory = 'unexpected_tool';
+  }
+  if (!developmentSmoke && result.outcome === 'oracle_pass' && (result.journal !== 'complete' ||
+      result.approvals.requests !== editCount || result.approvals.decisions.approved !== editCount ||
+      result.edits.applied !== editCount || result.edits.unknown !== 0 || result.workspace.state !== 'changed')) {
     result.outcome = 'invalid_fixture';
     result.failureCategory = 'missing_attempt_evidence';
   }
@@ -95,7 +109,8 @@ function prepare(id, dir, env) {
       : /BUG-04 verifier: FAIL: (?:patch scope:|length=|paginate must remain|keep existing repeated values)/ };
   }
 
-  const { files, edits, prompt, check, startingRevision } = id === 'BUG-05' ? bug05 : fixtures[id];
+  const ts = tsFixtures[id];
+  const { files, edits, prompt, check, startingRevision } = ts ?? (id === 'BUG-05' ? bug05 : fixtures[id]);
   const workspace = join(dir, 'workspace');
   mkdirSync(workspace);
   const git = (...args) => checked(run('git', args, env, workspace));
@@ -107,6 +122,16 @@ function prepare(id, dir, env) {
   git('add', '--', ...Object.keys(files));
   assert.equal(git('commit-tree', git('write-tree'), '-m', `${id} smoke baseline v1`), startingRevision);
   git('update-ref', 'HEAD', startingRevision);
+  if (ts) {
+    mkdirSync(env.HOME, { mode: 0o700 });
+    const { versions } = toolchain(tools, workspace, env.HOME);
+    const rejected = { 'TS-02': /TS2339: Property 'reason'/, 'TS-03': /oracle\.ts.*TS2344/,
+      'TS-04': /TS2307: Cannot find module '@stock\/contracts'/, 'TS-05': /TS2305:.*DeliveryQuote/ }[id];
+    return { workspace, startingRevision, fixtureVersion: '1', edits, prompt, versions,
+      accepted: new RegExp(`^${id} verifier: PASS$`), rejected,
+      candidateFailure: new RegExp(`^${id} verifier: FAIL:`),
+      grade: () => run(process.execPath, [path('./typescript-oracle.mjs'), id, workspace, tools], env, dir, 50_000) };
+  }
   const grader = join(dir, 'grader.mjs');
   writeFileSync(grader, check, { mode: 0o600 });
   return { workspace, startingRevision, fixtureVersion: '1', edits, prompt,
@@ -230,10 +255,11 @@ async function attempt(slot, dir, record) {
     toolchain: fixture.versions ?? { node: process.version } });
   const baseline = grade();
   if (Object.keys(edits).length) {
-    assert.equal(oracleVerdict(fixture, baseline), 'fail');
+    assert.equal(oracleVerdict(fixture, baseline), 'fail', baseline.stderr || baseline.stdout);
     assert.match(baseline.stderr, fixture.rejected);
     for (const [file, text] of Object.entries(edits)) writeFileSync(join(workspace, file), text);
-    assert.equal(oracleVerdict(fixture, grade()), 'pass');
+    const reference = grade();
+    assert.equal(oracleVerdict(fixture, reference), 'pass', reference.stderr || reference.stdout);
     record.calibration = { baseline: 'rejected', reference: 'accepted' };
     git('restore', '--', ...Object.keys(edits));
   } else {
@@ -257,7 +283,7 @@ async function attempt(slot, dir, record) {
   let observed, oracle;
   try {
     observed = observeWorkspace(slot, fixture, held, env);
-    if (bugFixes) {
+    if (!developmentSmoke) {
       const patch = run('git', ['diff', '--no-ext-diff', '--binary', fixture.startingRevision, '--'], env, workspace);
       assert.equal(patch.status, 0, 'could not retain tracked patch');
       writeFileSync(join(dir, 'candidate.patch'), patch.stdout, { flag: 'wx', mode: 0o600 });
@@ -265,7 +291,11 @@ async function attempt(slot, dir, record) {
     }
   } catch (error) {
     record.workspaceError = error.message;
-    if (bugFixes) observed = undefined;
+    if (!developmentSmoke) observed = undefined;
+  }
+  // Do not compile or execute TypeScript from a workspace that failed its scope check.
+  if (typescript && observed?.scope !== 'within_scope') {
+    return report(slot.id, { cli, execution, ...evidence, workspace: observed, oracle: 'missing' });
   }
   try {
     const { status, stdout, stderr } = grade();
@@ -276,7 +306,7 @@ async function attempt(slot, dir, record) {
     oracle = 'invalid';
     record.error = error.message;
   }
-  return report(slot.id, { cli, execution, ...evidence, workspace: observed, oracle });
+  return report(slot.id, { cli, execution, ...evidence, workspace: observed, oracle }, Object.keys(edits).length);
 }
 
 let slot;

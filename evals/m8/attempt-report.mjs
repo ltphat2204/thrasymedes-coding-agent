@@ -89,6 +89,9 @@ export function reportAttempt({ slotId, journal, cli, checkpoints, workspace, or
   } else if (execution === 'invalid_fixture') {
     outcome = execution;
     failureCategory = 'fixture_error';
+  } else if (scope === 'outside_scope' && grade === 'missing') {
+    outcome = 'wrong_result';
+    failureCategory = 'workspace_out_of_scope';
   } else if (grade === 'missing' || grade === 'invalid') {
     outcome = 'invalid_fixture';
     failureCategory = `oracle_${grade}`;

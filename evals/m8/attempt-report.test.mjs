@@ -42,6 +42,14 @@ test('missing or invalid grading cannot pass, even when repair bytes are present
   }
 });
 
+test('an unsafe patch can fail scope without executing the oracle', () => {
+  const result = report({ journal: [...session, turn(3)], oracle: 'missing',
+    workspace: { state: 'changed', scope: 'outside_scope' } });
+  assert.equal(result.oracle, 'missing');
+  assert.equal(result.outcome, 'wrong_result');
+  assert.equal(result.failureCategory, 'workspace_out_of_scope');
+});
+
 const call = { id: 'nested-1', name: 'edit_file', arguments: '{"path":"secret-name.js","content":"SECRET"}' };
 const message = (result, callId = call.id) => ({ role: 'tool', call_id: callId, result });
 const approval = { call, title: 'SECRET preview' };
