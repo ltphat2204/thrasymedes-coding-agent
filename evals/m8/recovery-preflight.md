@@ -32,11 +32,20 @@ Status: **offline checks and inert separate-account proof passed; live validatio
      "$stage/thras" 502 "$HOME/.thras-m8-preflight.Em00E6/inert"
    ```
 
-   The proof used loopback only and spent no live slot. The new manifest is `0600` in a `0700` directory, but the direct runner read test still needs interactive `sudo`. Check it without opening the manifest, and confirm that the actual grader and reference inputs are equally inaccessible before launch:
+   The proof used loopback only and spent no live slot. The operator also confirmed direct runner denial on the actual holdout manifest (`0600` in a `0700` directory) using this command; no manifest contents were read:
 
    ```sh
    sudo -H -u thras-m8-runner /bin/test ! -r "$HOME/.thras-m8-prospective-holdout-v1/holdout.private.json" \
      && echo 'PASS: runner cannot read the holdout manifest'
+   ```
+
+   The pinned BUG-04 verifier and reference patch are in the separate owner-only preflight archive. Before launch, confirm that the runner cannot read those actual files either:
+
+   ```sh
+   grader="$HOME/.thras-m8-preflight.Em00E6/source/evals/bug-04"
+   sudo -H -u thras-m8-runner /bin/sh -c '[ ! -r "$1" ] && [ ! -r "$2" ]' sh \
+     "$grader/verify.mjs" "$grader/reference.patch" \
+     && echo 'PASS: runner cannot read the BUG-04 verifier or reference'
    ```
 3. **Authorize a separate one-attempt development run.** Proposed limits: one BUG-04 first attempt, `chatgpt` / `gpt-6-luna`, ChatGPT plan only, no paid credits or fallback, human TTY approval. Confirm route/model availability on the dedicated account after approval. Use a new exclusive evidence namespace; do not use the [old launcher](start-live-bug-04.mjs), which is pinned to the original batch namespace. Record attempt start before inference, keep raw traces private, and grade the resulting candidate with the [independent verifier](../bug-04/verify.mjs) under the maintainer account. Record turn status, approvals, edit evidence and independent verdict separately.
 

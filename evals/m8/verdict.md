@@ -10,7 +10,7 @@
 | Regression | 0 of 48 live first attempts recorded. The 24-case suite and matched build and provider inputs are pending. |
 | Stability | 0 of 16 live repeat attempts recorded. No case has three comparable M8 attempts. |
 | Delegation | 0 of 8 live pairs recorded. No observed live delegation usage or effect estimate is available. |
-| Holdout | No original dated seal or live aggregate result. The [prospective seal receipt](holdout-receipt.json) covers the new assignment only. Confirm runner denial on the actual manifest before live work. |
+| Holdout | No original dated seal or live aggregate result. The [prospective seal receipt](holdout-receipt.json) covers the new assignment only. The operator confirmed the runner cannot read the actual manifest. |
 
 ## Development observations
 
