@@ -45,4 +45,10 @@ The opt-in Code Mode approval deadline expired after 60.14 seconds without apply
 
 A follow-up run passed 25 named provider, session, Git, memory, and delegation checks. The private test output is under `thras-m8-reliability.yuzVDF/tests.log`. A separate targeted run passed the mapped Code Mode, workspace, and LSP lifecycle regressions on the same development host.
 
-The [BUG-04 recovery preflight](recovery-preflight.md) reran all 39 named checks on the pinned development candidate with no skips, including both real deadlines and the pinned TS-01 language server. Its record identifies the source, binary and private test log. Rerun the map on the final signoff build.
+The [BUG-04 recovery preflight](recovery-preflight.md) reran all 39 named checks on the pinned development candidate with no skips, including both real deadlines and the pinned TS-01 language server. Its record identifies the source, binary and private test log.
+
+The expanded map passed all 43 named checks for the 20 system cases and memory check on a clean archive of `47bad426e423a0bb1a793f6a5d6eb67b53e2d5cc`, with no skips. The full Go suite on the same code also passed 362 test and subtest events without skips; the real check timeout was 60.15 s, the real child deadline 45.16 s, and the pinned TS-01 LSP gate 4.61 s. The writer-crash check confirmed the interrupted edit was preserved, no action replayed, and a fresh writer acquired the lease and published its separately approved edit.
+
+- Environment: macOS 26.6.2 arm64, Go 1.25.5, Node 26.9.0; TypeScript 5.8.3 and TypeScript Language Server 4.4.1.
+- Reference CLI SHA-256: `2bef9076c1d2b6e0e391bff5d641874f5c3650cc41c1c19df1238c81d0573125`.
+- Owner-only run reference: `.thras-m8-completion-finish.upq4uH/reliability/summary.json` (SHA-256 `22d06924487768f7d3dfa6d90b4f49a3ca71c3ce5e8c0480f76bd9d79de6a48b`), alongside the named Go test logs. Retain independent product traces and rerun on the final signoff build.
