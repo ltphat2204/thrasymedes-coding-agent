@@ -1,12 +1,12 @@
 # M8 internal benchmark verdict
 
-**Blocked.** Required evidence for a limited-trust pilot is missing.
+**Blocked.** Required evidence for a limited-trust pilot is missing. The [BUG-04 recovery preflight](recovery-preflight.md) passed its offline checks. A fresh live attempt remains blocked on holdout provenance, separate-account proof on the pinned candidate, and explicit authorization.
 
 | Gate | Evidence and blocker |
 | --- | --- |
 | Fixture and grader isolation | BUG-04 calibrated and ran against the production CLI with a loopback provider. TS-01 passed its pinned scripted gate with the real language server. The six-case smoke suite passed offline. An [inert macOS proof](isolation.md) demonstrated separate-account isolation in both workspace profiles. |
 | Live development smoke | [1 of 6 attempts](live-smoke.md) recorded. BUG-04 completed but left the original bug; it did not pass the independent oracle. |
-| Reliability | Development checks passed for Code Mode worker verification, the 60.14-second approval deadline, the 45.09-second child deadline, TS-01, and selected provider, recovery, and workspace checks. The final-build evidence package for the 20 system cases and memory check is pending. |
+| Reliability | All 39 named checks for the 20 system cases and memory check passed on the [pinned recovery candidate](recovery-preflight.md), including real Code Mode and child deadlines and pinned TS-01 language-server checks. The final signoff build and catalog-wide evidence package are still pending. |
 | Regression | 0 of 48 live first attempts recorded. The 24-case suite and matched build and provider inputs are pending. |
 | Stability | 0 of 16 live repeat attempts recorded. No case has three comparable M8 attempts. |
 | Delegation | 0 of 8 live pairs recorded. No observed live delegation usage or effect estimate is available. |

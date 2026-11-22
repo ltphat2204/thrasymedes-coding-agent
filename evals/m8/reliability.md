@@ -37,3 +37,5 @@ On macOS 26.6.2 arm64, Go 1.25.5 and Node.js 26.9.0, targeted checks on the M7-b
 The opt-in Code Mode approval deadline expired after 60.14 seconds without applying the edit. The opt-in delegated explorer deadline completed after 45.09 seconds. These runs are development evidence. The final-build evidence and separate-account grader isolation remain open.
 
 A follow-up run passed 25 named provider, session, Git, memory, and delegation checks. The private test output is under `thras-m8-reliability.yuzVDF/tests.log`. A separate targeted run passed the mapped Code Mode, workspace, and LSP lifecycle regressions on the same development host.
+
+The [BUG-04 recovery preflight](recovery-preflight.md) reran all 39 named checks on the pinned development candidate with no skips, including both real deadlines and the pinned TS-01 language server. Its record identifies the source, binary and private test log. Rerun the map on the final signoff build.
