@@ -77,6 +77,36 @@ func TestDelegatedWriterCrashPreservesUnknownEdit(t *testing.T) {
 	}
 	c.content("work.ts", "export const n = 2;\n")
 	t.Logf("interrupted edit: %s", raw)
+
+	var nextRound atomic.Int32
+	replacement := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body := readRequest(t, r)
+		switch nextRound.Add(1) {
+		case 1:
+			complete(w, []obj{delegateWriterCall("replace interrupted writer", "work.ts")}, nil)
+		case 2:
+			complete(w, []obj{editCall("m7-replacement-edit", "work.ts", "export const n = 3;\n")}, nil)
+		case 3:
+			if result := delegateWriterResult(t, body, "m7-replacement-edit"); result["error"] != nil {
+				t.Errorf("replacement writer edit failed: %v", result)
+			}
+			answer(w, "replacement writer completed", nil)
+		case 4:
+			answer(w, "replacement parent completed", nil)
+		default:
+			t.Error("unexpected replacement writer request")
+			w.WriteHeader(http.StatusBadRequest)
+		}
+	}))
+	defer replacement.Close()
+	terminal, review, wait = startTTYCommand(t, c.cmd(replacement.URL, "run", "--delegate", "--output", "jsonl", "verify released writer lease"))
+	review()
+	if _, err := terminal.WriteString("yes\n"); err != nil {
+		t.Fatal(err)
+	}
+	finishedSession(t, []byte(wait(0)), "replacement parent completed")
+	c.content("work.ts", "export const n = 3;\n")
+	t.Log("replacement writer acquired the lease and applied a separately approved edit")
 }
 
 func TestM7PinnedTypeScriptGate(t *testing.T) {

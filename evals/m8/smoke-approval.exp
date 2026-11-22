@@ -2,7 +2,14 @@
 set timeout [lindex $argv 0]
 set remaining [lindex $argv 1]
 log_file [lindex $argv 2]
-spawn -noecho /bin/sh -c {output=$1; shift; exec "$@" > "$output"} sh {*}[lrange $argv 3 end]
+set resumePrompt ""
+set output [lindex $argv 3]
+set command [lrange $argv 4 end]
+if {[lindex $command 0] eq "--resume-prompt"} {
+  set resumePrompt [lindex $command 1]
+  set command [lrange $command 2 end]
+}
+spawn -noecho /bin/sh -c {output=$1; shift; exec "$@" > "$output"} sh $output {*}$command
 proc stop {status} {
   catch {exec /bin/kill -KILL [exp_pid]}
   catch {close}
@@ -11,6 +18,13 @@ proc stop {status} {
 }
 trap { stop 124 } {SIGTERM SIGINT}
 expect {
+  -exact "thras> " {
+    if {$resumePrompt eq ""} { send -- "\004" } else {
+      send -- "$resumePrompt\r"
+      set resumePrompt ""
+    }
+    exp_continue -continue_timer
+  }
   -exact "Type yes to approve this action, or no to deny: " {
     if {$remaining <= 0} { stop 125 }
     incr remaining -1

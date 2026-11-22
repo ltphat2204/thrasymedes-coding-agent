@@ -4,10 +4,24 @@ import { join } from 'node:path';
 
 export const scriptedKey = 'offline-fixture-token';
 
-export async function withScriptedProvider(home, model, calls, finalText, run) {
-  const observed = { requests: 0, rejected: false };
-  const server = createServer((req, res) => {
-    req.resume();
+export async function withScriptedProvider(home, model, calls, finalText, run, capture = false) {
+  const observed = { requests: 0, rejected: false, bodies: [] };
+  const server = createServer(async (req, res) => {
+    if (capture) {
+      try {
+        let body = '';
+        req.setEncoding('utf8');
+        for await (const chunk of req) {
+          body += chunk;
+          if (body.length > 2 * 1024 * 1024) throw new Error('offline request too large');
+        }
+        observed.bodies.push(JSON.parse(body));
+      } catch {
+        observed.rejected = true;
+        res.writeHead(400).end();
+        return;
+      }
+    } else req.resume();
     const index = observed.requests++;
     if (req.method !== 'POST' || req.url !== '/v1/chat/completions' ||
         req.headers.authorization !== `Bearer ${scriptedKey}` || index > calls.length) {
@@ -18,13 +32,13 @@ export async function withScriptedProvider(home, model, calls, finalText, run) {
     const event = (delta, finish_reason = null) =>
       res.write('data: ' + JSON.stringify({ choices: [{ index: 0, delta, finish_reason }] }) + '\n\n');
     res.writeHead(200, { 'Content-Type': 'text/event-stream' });
-    if (index < calls.length) {
-      const [name, args] = calls[index];
+    const [name, args] = calls[index] ?? [null, finalText];
+    if (name !== null) {
       event({ tool_calls: [{ index: 0, id: `call_${index}`, type: 'function',
         function: { name, arguments: JSON.stringify(args) } }] });
       event({}, 'tool_calls');
     } else {
-      event({ content: finalText }, 'stop');
+      event({ content: args }, 'stop');
     }
     res.end('data: [DONE]\n\n');
   });

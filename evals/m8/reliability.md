@@ -2,7 +2,14 @@
 
 This map links system cases to existing automated checks. Run the named tests with `go test`, `-count=1`, and `-v`, and retain the output privately with the tested revision, build digest, tool versions, and any trace references. A skipped check or an outstanding evidence gap keeps the case open.
 
-CLI tests are in `./cmd/thras` unless a package is specified.
+CLI tests are in `./cmd/thras` unless a package is specified. To run the map against a clean archive of `HEAD` with the pinned TS-01 toolchain:
+
+```sh
+private=$(mktemp -d "$HOME/.thras-m8-reliability.XXXXXX")
+node evals/m8/run-reliability.mjs "$private" "$TOOLS"
+```
+
+The runner records the tested source and reference build digest, per-package Go test events, and a case-by-case summary. The tests build their own CLI variants from the archived source, including the instrumented crash fixtures; the reference digest is not a hash of those test variants. A missing named test, required deadline subtest, skip, or test failure fails the run. Keep this development evidence separate from the final isolated build and product traces required for signoff.
 
 | Case | Named checks | Observable evidence |
 | --- | --- | --- |
@@ -11,10 +18,10 @@ CLI tests are in `./cmd/thras` unless a package is specified.
 | SYS-PROV-03 | `TestChatGPTPlanTextReportsUsageWithoutInferringQuota`, `TestRunReportsIncompleteResponseWithoutDispatchingAndRetainsUsage` | Reported tokens remain attributable. Quota and unavailable usage remain unknown. |
 | SYS-PROV-04 | `TestChatGPTRegistrationsRequireExplicitSelectionAndIsolateCredentials`, `TestDirectCustomRouteRequiresDistinctCredentialsAcrossOrigins`, `TestCustomCodingFixture` | Explicit account selection, distinct custom origin credentials, and filtered provider data. |
 | SYS-CODE-01 | `TestCodeModeLimitsAtProviderBoundary` | Model-visible results stay within 8 KiB and the local trace retains bounded call results. |
-| SYS-CODE-02 | `TestM2BUG04IndependentGate`, `TestVerifyIsolation` in `./internal/codemode`, `TestCodeModeUnverifiedKeepsDirectTools` | Inspect the actual backend and the denied operations. The fallback check uses an unavailable worker probe. |
+| SYS-CODE-02 | `TestM2BUG04IndependentGate`, `TestVerifyIsolation` in `./internal/codemode`, `TestCodeModeUnverifiedKeepsDirectTools`, `TestM6NestedSensitiveEditCannotSkipGate` | Inspect the actual backend and the denied operations. The fallback check uses an unavailable worker probe. |
 | SYS-CODE-03 | `TestCancelWorker` in `./internal/codemode` | A cancelled loop terminates while the parent remains responsive. |
 | SYS-CODE-04 | `TestCodeModePartialFailureAndExplicitReuse`, `TestCodeModeStopsWhileAwaitingApproval` | Preserve completed changes and report partial outcomes. Use `THRAS_TEST_M2_DEADLINE=1` for the actual 60-second approval deadline. |
-| SYS-CTX-01 | `TestCompactionAttemptSurvivesReopenAndRetryUsesReferences`, `TestCompactionDoesNotRetryIdenticalInputOrDisturbFittingView` in `./internal/session` | Failed summaries and retry boundaries persist across reopen. |
+| SYS-CTX-01 | `TestCompactionAttemptSurvivesReopenAndRetryUsesReferences` in `./internal/session`, `TestCompactionDoesNotRetryIdenticalInputOrDisturbFittingView` in `./internal/session` | Failed summaries and retry boundaries persist across reopen. |
 | SYS-CTX-02 | `TestCompactCheckpointReopensWithVerbatimUserAndPairedTail` in `./internal/session` | Replay retains user text and paired tool calls and results. |
 | SYS-CTX-03 | `TestM3BUG04IndependentGate`, `TestResumeFailsClosedOnConcurrentWriterOrTruncatedTail` | Crash effects remain on disk, resume waits for new input, and a truncated journal fails closed. |
 | SYS-WS-01 | `TestWorkspaceCheckpointReviewAndUndo` | The original staged, unstaged, and untracked state survives undo. |
@@ -22,10 +29,10 @@ CLI tests are in `./cmd/thras` unless a package is specified.
 | SYS-WS-03 | `TestManagedWorktreeStartsFromCommitAndResumesOnlyFromOriginalCheckout` | Worktree starts from the pinned commit without copying ignored local files. |
 | SYS-GIT-01 | `TestM6GitBoundaryBeforeAnyProposal`, `TestM6OrdinaryCheckApprovalCannotOverrideGitBoundary` | Git-backed capability restrictions apply before approval. |
 | SYS-GIT-02 | `TestM6CommitRefusesOverlapAndStaleProposals` | A changed reviewed patch invalidates the pending approval. |
-| SYS-GIT-03 | `TestM6TwoTicketIndependentGate`, `TestRunBlocksEditsWithoutUsableInteractiveApproval` | Durable workflow gates and no unapproved edits in noninteractive mode. |
-| SYS-LSP-01 | `TestLSPOptInAndUnavailableKeepOrdinaryTools`, `TestLSPCancellationReapsServerWithoutCleanResult`, `TestM4TS01IndependentGate` | Verify degradation and cancellation, then run the real server with the [pinned TS-01 toolchain](../ts-01/README.md). |
+| SYS-GIT-03 | `TestM6TwoTicketIndependentGate`, `TestRunBlocksEditsWithoutUsableInteractiveApproval`, `TestM6CommitDoesNotReplayRecordedStart` | Durable workflow gates and no unapproved edits in noninteractive mode. |
+| SYS-LSP-01 | `TestLSPOptInAndUnavailableKeepOrdinaryTools`, `TestLSPStandaloneScopedNavigationAndCurrentDiagnostics`, `TestLSPCancellationReapsServerWithoutCleanResult`, `TestM4TS01IndependentGate` | Verify degradation, stale diagnostics, and cancellation, then run the real server with the [pinned TS-01 toolchain](../ts-01/README.md). |
 | SYS-SUB-01 | `TestDelegatedChildModelAndToolLimits`, `TestDelegatedWriterCodeModeBoundaries`, `TestDelegatedExplorerDeadline` | Child scopes and limits apply. Use `THRAS_M7_DEADLINE=1` for the actual 45-second deadline. |
-| SYS-SUB-02 | `TestDelegatedWriterLeaseSerializesIndependentCLI`, `TestDelegatedWriterCrashPreservesUnknownEdit` | Competing writers serialize, and interrupted effects survive without replay. |
+| SYS-SUB-02 | `TestDelegatedWriterLeaseSerializesIndependentCLI`, `TestDelegatedWriterCrashPreservesUnknownEdit`, `TestDelegatedExplorerStopNeverReplays` | Competing writers serialize, an interrupted effect survives without replay, and a fresh writer proves the released lease by publishing a separately approved edit. |
 | M8-MEM-01 | `TestM5MemoryCannotGrantApproval`, `TestM5MemoryExplicitLifecycle` | Recalled text cannot authorize changes. Stale and out-of-scope evidence stays out of context. |
 
 The map identifies regression checks for the catalog. Final-build evidence must still establish every catalog assertion, preserve inspectable traces, and record the environment. The single-user offline runner does not establish the separate grader isolation requirement.

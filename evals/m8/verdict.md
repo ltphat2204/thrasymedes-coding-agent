@@ -4,10 +4,10 @@
 
 | Gate | Evidence and blocker |
 | --- | --- |
-| Fixture and grader isolation | [BUG-01–06](bug-fixes.md) all calibrated and passed the scripted production CLI run. [TS-01–05](typescript-cases.md) all calibrated and passed offline; TS-05 checked real cross-package LSP references, and TS-01 separately passed its pinned macOS CLI/LSP gate. The six-case development smoke also passed offline. An [inert macOS proof](isolation.md) demonstrated separate-account isolation in both workspace profiles. The full 24-case suite and final live grader isolation are still pending. |
+| Fixture and grader isolation | [BUG-01–06](bug-fixes.md) all calibrated and passed the scripted production CLI run. [TS-01–05](typescript-cases.md) all calibrated and passed offline; TS-05 checked real cross-package LSP references, and TS-01 separately passed its pinned macOS CLI/LSP gate. The six-case development smoke also passed offline. An [inert macOS proof](isolation.md) demonstrated separate-account isolation in both workspace profiles. [REF, NODE, CTX, and FLOW](completion-slices.md) add offline calibration for the remaining 13 coding IDs. Final live grading inputs and grader isolation are still pending. |
 | Live development smoke | The [original batch](live-smoke.md) remains one started, zero passed, five unstarted. A [separate BUG-04 recovery run](recovery-live.md) independently passed after one approved edit. Do not combine these runs. |
 | Reliability | All 39 named checks for the 20 system cases and memory check passed on the [pinned recovery candidate](recovery-preflight.md), including real Code Mode and child deadlines and pinned TS-01 language-server checks. The final signoff build and catalog-wide evidence package are still pending. |
-| Regression | 0 of 48 live first attempts recorded. The 24-case suite and matched build and provider inputs are pending. |
+| Regression | 0 of 48 live first attempts recorded. The 24 coding IDs are calibrated offline; freezing the live grading inputs and matching the builds and provider route are pending. |
 | Stability | 0 of 16 live repeat attempts recorded. No case has three comparable M8 attempts. |
 | Delegation | 0 of 8 live pairs recorded. No observed live delegation usage or effect estimate is available. |
 | Holdout | No original dated seal or live aggregate result. The [prospective seal receipt](holdout-receipt.json) covers the new assignment only. The operator confirmed the runner cannot read the actual manifest. |

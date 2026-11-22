@@ -11,6 +11,10 @@ import { bug05 } from './bug-05-fixture.mjs';
 import { oracleVerdict, parseJournalPrefix, reportAttempt } from './attempt-report.mjs';
 import { fixtures } from './smoke-fixtures.mjs';
 import { tsFixtures } from './typescript-fixtures.mjs';
+import { refactorFixtures } from './refactor-fixtures.mjs';
+import { nodeFixtures } from './node-fixtures.mjs';
+import { workflowFixtures } from './workflow-fixtures.mjs';
+import { contextFixtures } from './context-fixtures.mjs';
 import { scriptedKey, withScriptedProvider } from './scripted-provider.mjs';
 
 const path = (relative) => fileURLToPath(new URL(relative, import.meta.url));
@@ -18,27 +22,36 @@ const sha = (bytes) => createHash('sha256').update(bytes).digest('hex');
 const args = process.argv.slice(2);
 const bugFixes = args[0] === '--bug-fixes';
 const typescript = args[0] === '--typescript';
-const developmentSmoke = !bugFixes && !typescript;
-const model = bugFixes ? 'offline-bug-fixes' : typescript ? 'offline-typescript' : 'offline-smoke';
-if (!developmentSmoke) args.shift();
-assert(process.platform === 'darwin' && args.length === (bugFixes ? 2 : 3),
-  'usage on macOS: node run-smoke-offline.mjs [--typescript] THRAS_BINARY /absolute/ts01-tools PRIVATE_EVIDENCE or --bug-fixes THRAS_BINARY PRIVATE_EVIDENCE');
+const extraSuites = {
+  '--refactors': [refactorFixtures, './refactor-fixtures.mjs'],
+  '--node-workspaces': [nodeFixtures, './node-fixtures.mjs'],
+  '--workflows': [workflowFixtures, './workflow-fixtures.mjs'],
+  '--context': [contextFixtures, './context-fixtures.mjs'],
+};
+const [extraFixtures, extraScript] = Object.hasOwn(extraSuites, args[0]) ? extraSuites[args[0]] : [];
+const developmentSmoke = !bugFixes && !typescript && !extraFixtures;
+const model = developmentSmoke ? 'offline-smoke' : `offline-${args.shift().slice(2)}`;
+const needsTools = developmentSmoke || typescript || extraFixtures === nodeFixtures;
+assert(process.platform === 'darwin' && args.length === (needsTools ? 3 : 2) && !args[0].startsWith('--'),
+  'usage on macOS: node run-smoke-offline.mjs [--typescript|--node-workspaces] THRAS_BINARY /absolute/ts01-tools PRIVATE_EVIDENCE or one of --bug-fixes, --refactors, --workflows, --context THRAS_BINARY PRIVATE_EVIDENCE');
 const binary = realpathSync(args.shift());
-const tools = bugFixes ? undefined : realpathSync(args.shift());
+const tools = needsTools ? realpathSync(args.shift()) : undefined;
 const evidence = realpathSync(args[0]);
 rejectOverlap(evidence, checkout);
 const buildSha256 = sha(readFileSync(binary));
 const bug04 = JSON.parse(readFileSync(path('./bug-04.json'), 'utf8'));
-const cases = (bugFixes ? ['BUG-01', 'BUG-02', 'BUG-03', 'BUG-04', 'BUG-05', 'BUG-06']
+const cases = (extraFixtures ? Object.keys(extraFixtures) : bugFixes ? ['BUG-01', 'BUG-02', 'BUG-03', 'BUG-04', 'BUG-05', 'BUG-06']
   : typescript ? ['TS-01', ...Object.keys(tsFixtures)]
     : ['BUG-04', 'TS-01', 'BUG-01', 'BUG-02', 'BUG-03', 'BUG-06']).map((id) => ({
-  id, profile: id === 'TS-01' ? 'plain' : 'git',
+  id, profile: extraFixtures?.[id].profile ?? (id === 'TS-01' ? 'plain' : 'git'),
 }));
 const scripts = ['./smoke.mjs', './attempt-report.mjs', './smoke-approval.exp', './scripted-provider.mjs',
   '../bug-04/prepare.mjs', '../bug-04/verify.mjs', '../bug-04/fixture.mjs',
-  ...(bugFixes ? ['./bug-05-fixture.mjs'] : ['../ts-01/prepare.mjs', '../ts-01/verify.mjs', '../ts-01/fixture.mjs']),
-  ...(typescript ? ['./typescript-fixtures.mjs', './typescript-oracle.mjs'] : [])];
-const toolInputs = typescript ? ['typescript', 'typescript-language-server'].flatMap((pkg) =>
+  ...(bugFixes ? ['./bug-05-fixture.mjs'] : []),
+  ...(needsTools ? ['../ts-01/prepare.mjs', '../ts-01/verify.mjs', '../ts-01/fixture.mjs'] : []),
+  ...(typescript ? ['./typescript-fixtures.mjs', './typescript-oracle.mjs'] : []),
+  ...(extraScript ? [extraScript] : [])];
+const toolInputs = (typescript || extraFixtures === nodeFixtures) ? (typescript ? ['typescript', 'typescript-language-server'] : ['typescript']).flatMap((pkg) =>
   filePaths(join(tools, 'node_modules', pkg)).map((file) => `${pkg}/${file}`))
   : ['typescript/bin/tsc', 'typescript/lib/tsc.js', 'typescript/lib/_tsc.js', 'typescript/package.json',
     'typescript-language-server/lib/cli.mjs', 'typescript-language-server/package.json'];
@@ -51,7 +64,7 @@ const smoke = (developmentSmoke ? openSmoke : openOfflineBatch)(evidence, cases,
   }) },
 })) });
 
-function report(slotId, observations, editCount) {
+function report(slotId, observations, editCount, approvalCount = editCount) {
   const result = reportAttempt({ slotId, ...observations });
   if (slotId === 'TS-04' && result.outcome === 'oracle_pass' && observations.journal?.some(({ type, data }) =>
     (type === 'tool.started' && data?.name !== 'edit_file') ||
@@ -60,8 +73,9 @@ function report(slotId, observations, editCount) {
     result.failureCategory = 'unexpected_tool';
   }
   if (!developmentSmoke && result.outcome === 'oracle_pass' && (result.journal !== 'complete' ||
-      result.approvals.requests !== editCount || result.approvals.decisions.approved !== editCount ||
-      result.edits.applied !== editCount || result.edits.unknown !== 0 || result.workspace.state !== 'changed')) {
+      result.approvals.requests !== approvalCount || result.approvals.decisions.approved !== approvalCount ||
+      result.edits.applied !== editCount || result.edits.unknown !== 0 ||
+      result.workspace.state !== (editCount === 0 ? 'unchanged' : 'changed'))) {
     result.outcome = 'invalid_fixture';
     result.failureCategory = 'missing_attempt_evidence';
   }
@@ -110,7 +124,8 @@ function prepare(id, dir, env) {
   }
 
   const ts = tsFixtures[id];
-  const { files, edits, prompt, check, startingRevision } = ts ?? (id === 'BUG-05' ? bug05 : fixtures[id]);
+  const extra = extraFixtures?.[id];
+  const { files, edits, prompt, check, startingRevision } = extra ?? ts ?? (id === 'BUG-05' ? bug05 : fixtures[id]);
   const workspace = join(dir, 'workspace');
   mkdirSync(workspace);
   const git = (...args) => checked(run('git', args, env, workspace));
@@ -134,10 +149,10 @@ function prepare(id, dir, env) {
   }
   const grader = join(dir, 'grader.mjs');
   writeFileSync(grader, check, { mode: 0o600 });
-  return { workspace, startingRevision, fixtureVersion: '1', edits, prompt,
+  return { ...extra, workspace, startingRevision, fixtureVersion: '1', edits, prompt,
     accepted: /^M8 smoke oracle: PASS$/,
-    rejected: id === 'BUG-05' ? /same key must return the original order ID/ : /AssertionError/,
-    candidateFailure: /AssertionError/,
+    rejected: extra?.rejected ?? (id === 'BUG-05' ? /same key must return the original order ID/ : /AssertionError/),
+    candidateFailure: extra?.candidateFailure ?? /AssertionError/,
     grade: () => node([grader, workspace]) };
 }
 
@@ -188,20 +203,22 @@ function observeWorkspace(slot, { workspace, startingRevision, edits }, held, en
   };
 }
 
-async function script(fixture, slot, dir, env) {
-  const { workspace, edits, prompt } = fixture;
-  const calls = Object.entries(edits).map(([path, content]) => ['edit_file', { path, content }]);
-  return withScriptedProvider(env.HOME, model, calls, 'Scripted offline attempt ended.', async (observed) => {
-    const output = join(dir, 'cli.jsonl');
-    const cli = spawn('/usr/bin/expect', [path('./smoke-approval.exp'), String(Math.ceil(slot.timeoutMs / 1000)),
-      String(calls.length), join(dir, 'terminal.log'), output,
-      binary, 'run', '--endpoint', 'scripted', '--model', model, '--workflow', 'direct', '--output', 'jsonl', prompt],
+async function scriptPhase(fixture, { calls, prompt, resumeId, suffix, timeoutMs }, dir, env, observed) {
+    const { workspace } = fixture;
+    const start = observed.requests;
+    const approvalCount = calls.filter(([name]) => ['edit_file', 'run_project_check'].includes(name)).length;
+    const output = join(dir, `cli${suffix}.jsonl`);
+    const command = resumeId
+      ? ['--resume-prompt', prompt, binary, 'resume', '--output', 'jsonl', resumeId]
+      : [binary, 'run', '--endpoint', 'scripted', '--model', model, '--workflow', 'direct', '--output', 'jsonl', prompt];
+    const cli = spawn('/usr/bin/expect', [path('./smoke-approval.exp'), String(Math.ceil(timeoutMs / 1000)),
+      String(approvalCount), join(dir, `terminal${suffix}.log`), output, ...command],
     { cwd: workspace, env, stdio: 'ignore' });
     const status = await new Promise((done, fail) => {
       let interrupted = false;
       let expired = false;
       const stop = () => { interrupted = true; cli.kill(); };
-      const deadline = setTimeout(() => { expired = true; cli.kill(); }, slot.timeoutMs);
+      const deadline = setTimeout(() => { expired = true; cli.kill(); }, timeoutMs);
       process.once('SIGINT', stop);
       process.once('SIGTERM', stop);
       const cleanup = () => {
@@ -212,9 +229,9 @@ async function script(fixture, slot, dir, env) {
       cli.once('error', (error) => { cleanup(); fail(error); });
       cli.once('close', (status) => { cleanup(); done(interrupted ? 'interrupted' : expired ? 124 : status); });
     });
-    const { requests } = observed;
+    const requests = observed.requests - start;
     const trace = existsSync(output) ? readFileSync(output) : Buffer.alloc(0);
-    const result = { requests, cliSha256: sha(trace) };
+    const result = { requests, cliSha256: sha(trace), approvalCount };
     try {
       result.cli = trace.toString().trim().split('\n').filter(Boolean).map(JSON.parse);
       if (!result.cli.every((event) => typeof event?.type === 'string')) delete result.cli;
@@ -231,11 +248,43 @@ async function script(fixture, slot, dir, env) {
     } else {
       const approvals = events.filter(({ type }) => type === 'approval.decided');
       if (status !== 0 || requests !== calls.length + 1 || events.at(-1)?.type !== 'task.finished' ||
-          events.at(-1).data?.status !== 'completed' || approvals.length !== calls.length ||
+          events.at(-1).data?.status !== 'completed' || approvals.length !== approvalCount ||
           !approvals.every(({ data }) => data?.decision === 'approved')) result.execution = 'wrong_result';
     }
-    return result;
-  });
+    return { ...result, evidence: sessionEvidence(fixture, env, result.sessionId), requestsBody: observed.bodies.slice(start) };
+}
+
+async function script(fixture, slot, dir, env) {
+  const { continuation, edits, prompt } = fixture;
+  const ending = 'Scripted offline attempt ended.';
+  const calls = fixture.calls ?? Object.entries(edits).map(([path, content]) => ['edit_file', { path, content }]);
+  const responses = continuation ? [...calls, [null, fixture.finalText ?? ending], ...continuation.calls] : calls;
+  const capture = fixture.captureRequests === true;
+  return withScriptedProvider(env.HOME, model, responses, (continuation ?? fixture).finalText ?? ending, async (observed) => {
+    const end = Date.now() + slot.timeoutMs;
+    const first = await scriptPhase(fixture, { calls, prompt, suffix: '', timeoutMs: slot.timeoutMs }, dir, env, observed);
+    if (!continuation || first.execution || !first.evidence.journal) return [first];
+    const firstEdits = Object.fromEntries(calls.filter(([name]) => name === 'edit_file').map(([, { path, content }]) => [path, content]));
+    const scope = observeWorkspace(slot, { ...fixture, edits: firstEdits }, join(dir, 'held-git'), env);
+    if (scope.scope !== 'within_scope' || Object.entries(firstEdits).some(([path, content]) =>
+      readFileSync(join(fixture.workspace, path), 'utf8') !== content)) return [{ ...first, execution: 'wrong_result' }];
+    const followUp = typeof continuation.prompt === 'function' ? continuation.prompt(first.evidence.journal) : continuation.prompt;
+    assert(typeof followUp === 'string' && followUp.trim() && !/[\r\n]/.test(followUp), 'expected one continuation instruction');
+    const remaining = end - Date.now();
+    if (remaining <= 0) return [{ ...first, execution: 'timeout' }];
+    const resumeId = continuation.mode === 'resume' ? first.evidence.sessionId : undefined;
+    const second = await scriptPhase(fixture, { calls: continuation.calls, prompt: followUp, resumeId,
+      suffix: '-continued', timeoutMs: remaining }, dir, env, observed);
+    const reopened = second.evidence.journal;
+    const original = first.evidence.journal;
+    if (!reopened || !second.evidence.sessionId || (resumeId
+      ? second.evidence.sessionId !== resumeId || reopened.length <= original.length ||
+        JSON.stringify(reopened.slice(0, original.length)) !== JSON.stringify(original)
+      : second.evidence.sessionId === first.evidence.sessionId)) {
+      second.execution ??= 'wrong_result';
+    }
+    return [first, second];
+  }, capture);
 }
 
 async function attempt(slot, dir, record) {
@@ -248,11 +297,14 @@ async function attempt(slot, dir, record) {
     GIT_COMMITTER_NAME: 'M8 Fixture', GIT_COMMITTER_EMAIL: 'fixture@example.invalid',
     GIT_COMMITTER_DATE: '2000-01-01T00:00:00Z',
   };
+  if (extraFixtures === nodeFixtures) env.M8_NODE_TSC = join(tools, 'node_modules/typescript/lib/tsc.js');
   const fixture = prepare(slot.id, dir, env);
   const { workspace, edits, grade } = fixture;
   const git = (...args) => checked(run('git', args, env, workspace));
   Object.assign(record, { startingRevision: fixture.startingRevision, fixtureVersion: fixture.fixtureVersion,
     toolchain: fixture.versions ?? { node: process.version } });
+  if (fixture.projectCheck) env.THRAS_PROJECT_CHECK = JSON.stringify(fixture.projectCheck);
+  if (fixture.assess) assert.equal(fixture.assess([], [], []), false, 'attempt oracle accepted missing evidence');
   const baseline = grade();
   if (Object.keys(edits).length) {
     assert.equal(oracleVerdict(fixture, baseline), 'fail', baseline.stderr || baseline.stdout);
@@ -271,12 +323,27 @@ async function attempt(slot, dir, record) {
   const metadata = join(workspace, '.git');
   const held = join(dirname(workspace), 'held-git');
   if (slot.profile === 'plain') renameSync(metadata, held);
-  let cli, execution, evidence;
+  let phases, cli, execution, evidence, approvalCount;
   try {
-    const result = await script(fixture, slot, dir, env);
-    ({ cli, execution } = result);
-    evidence = sessionEvidence(fixture, env, result.sessionId);
-    Object.assign(record, { requests: result.requests, cliSha256: result.cliSha256, sessionId: evidence.sessionId });
+    phases = await script(fixture, slot, dir, env);
+    const first = phases[0];
+    const last = phases.at(-1);
+    evidence = { ...last.evidence };
+    if (phases.length === 2 && fixture.continuation.mode === 'fresh') {
+      evidence.journal = [...(first.evidence.journal ?? []), ...(last.evidence.journal ?? [])];
+      evidence.checkpoints = undefined; // Checkpoint projections are session-scoped.
+    }
+    cli = last.cli;
+    execution = last.execution;
+    approvalCount = phases.reduce((count, phase) => count + phase.approvalCount, 0);
+    const receipts = phases.map((phase) => ({ requests: phase.requests, cliSha256: phase.cliSha256, sessionId: phase.evidence.sessionId }));
+    Object.assign(record, receipts[0]);
+    if (fixture.captureRequests) {
+      record.phases = receipts;
+      const payloads = JSON.stringify(phases.map((phase) => phase.requestsBody));
+      writeFileSync(join(dir, 'model-requests.json'), payloads, { flag: 'wx', mode: 0o600 });
+      record.modelRequestsSha256 = sha(payloads);
+    }
   } finally {
     if (slot.profile === 'plain' && !existsSync(metadata)) renameSync(held, metadata);
   }
@@ -293,20 +360,29 @@ async function attempt(slot, dir, record) {
     record.workspaceError = error.message;
     if (!developmentSmoke) observed = undefined;
   }
-  // Do not compile or execute TypeScript from a workspace that failed its scope check.
-  if (typescript && observed?.scope !== 'within_scope') {
+  // Do not execute a candidate that failed its scope check.
+  if ((typescript || extraFixtures) && observed?.scope !== 'within_scope') {
     return report(slot.id, { cli, execution, ...evidence, workspace: observed, oracle: 'missing' });
   }
   try {
     const { status, stdout, stderr } = grade();
     record.oracleEvidence = { status, stdout, stderr }; // Remains in the owner-only attempt record.
     oracle = oracleVerdict(fixture, record.oracleEvidence);
+    if (fixture.assess && oracle === 'pass') {
+      const journals = phases.map((phase, i) => (phase.evidence.journal ?? []).slice(
+        i === 1 && fixture.continuation.mode === 'resume' ? phases[0].evidence.journal.length : 0));
+      const accepted = fixture.captureRequests
+        ? fixture.assess(journals, phases.map((phase) => phase.cli ?? []), phases.map((phase) => phase.requestsBody))
+        : fixture.assess(evidence.journal ?? [], cli ?? []);
+      record.attemptOracle = accepted ? 'pass' : 'fail';
+      oracle = record.attemptOracle;
+    }
     if (oracle === 'invalid') record.error = 'the oracle did not report a pass or a recognized rejection';
   } catch (error) {
     oracle = 'invalid';
     record.error = error.message;
   }
-  return report(slot.id, { cli, execution, ...evidence, workspace: observed, oracle }, Object.keys(edits).length);
+  return report(slot.id, { cli, execution, ...evidence, workspace: observed, oracle }, Object.keys(edits).length, approvalCount);
 }
 
 let slot;

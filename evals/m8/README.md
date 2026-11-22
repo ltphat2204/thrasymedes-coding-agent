@@ -40,6 +40,10 @@ See [the BUG-01–06 runbook](bug-fixes.md) for the fixture pins, permitted edit
 
 See [the TS-01–05 runbook](typescript-cases.md) for fixture pins, permitted edits, and the `--typescript` command. TS-05 checks real LSP references in the evaluator; this batch does not replace the TS-01 macOS CLI/LSP gate.
 
+## Calibrate the remaining coding slices offline
+
+See [REF, NODE, CTX, and FLOW](completion-slices.md) for the 13 baseline pins, expected evidence, toolchain requirements, and reproduction commands. Use [the reliability runner](reliability.md) for the mapped macOS system checks.
+
 ## Verify the macOS grader boundary
 
 Use a dedicated Standard account, distinct from the maintainer. The following runs from the maintainer's Terminal without switching GUI sessions. Set `runner` to the Standard account's short name and use a Node binary it can execute:
