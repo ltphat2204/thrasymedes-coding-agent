@@ -39,7 +39,7 @@ Status: **offline checks and inert separate-account proof passed; live validatio
      && echo 'PASS: runner cannot read the holdout manifest'
    ```
 
-   The pinned BUG-04 verifier and reference patch are in the separate owner-only preflight archive. Before launch, confirm that the runner cannot read those actual files either:
+   The pinned BUG-04 verifier and reference patch are in the separate owner-only preflight archive. The operator confirmed that the runner could not read either file with this check:
 
    ```sh
    grader="$HOME/.thras-m8-preflight.Em00E6/source/evals/bug-04"
@@ -47,6 +47,13 @@ Status: **offline checks and inert separate-account proof passed; live validatio
      "$grader/verify.mjs" "$grader/reference.patch" \
      && echo 'PASS: runner cannot read the BUG-04 verifier or reference'
    ```
-3. **Authorize a separate one-attempt development run.** Proposed limits: one BUG-04 first attempt, `chatgpt` / `gpt-6-luna`, ChatGPT plan only, no paid credits or fallback, human TTY approval. Confirm route/model availability on the dedicated account after approval. Use a new exclusive evidence namespace; do not use the [old launcher](start-live-bug-04.mjs), which is pinned to the original batch namespace. Record attempt start before inference, keep raw traces private, and grade the resulting candidate with the [independent verifier](../bug-04/verify.mjs) under the maintainer account. Record turn status, approvals, edit evidence and independent verdict separately.
+3. **One separate development attempt authorized; waiting for the operator's Terminal.** Limits: one BUG-04 attempt on `chatgpt` / `gpt-6-luna`, ChatGPT plan only, no paid credits or fallback, and human approval. The read-only stage contains the pinned CLI and public fixture only. Its launcher checks the account, TTY, model availability and pin, and uses the new exclusive slot `~/.thras-m8-recovery-live-v1/BUG-04`. Its SHA-256 is `9c3ca375782ef4a2ea377f230c0b075d4c9e0d6c8baed6c20a24dc96d5a17e9e`; a disposable stub run exercised the pinned preparation, exact CLI flags, attempt recording, and replay refusal without inference. Do not use the [old launcher](start-live-bug-04.mjs) or repeat an already-started run.
+
+   ```sh
+   sudo -H -u thras-m8-runner /usr/local/bin/node \
+     /Users/Shared/thras-m8-recovery-live.xOSZFv/start-recovery.mjs
+   ```
+
+   Keep raw traces private. Review the candidate diff before running the [independent verifier](../bug-04/verify.mjs), which executes the candidate source. Keep turn status, approvals, edit evidence and independent verdict separate.
 
 The [original live batch](live-smoke.md) stays partial: one started, zero passed, five unstarted. No slot was launched or replaced by this preflight. A fresh BUG-04 pass would validate the recovery on that route, not clear the [M8 pilot gate](verdict.md).
