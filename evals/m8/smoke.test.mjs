@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { chmodSync, mkdtempSync, rmSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { setTimeout as delay } from 'node:timers/promises';
 import { openSmoke } from './smoke.mjs';
 
 const cases = ['BUG-04', 'TS-01', 'BUG-01', 'REF-01', 'NODE-03', 'FLOW-01']
@@ -63,6 +65,95 @@ test('an interrupted worker leaves its slot reserved after process exit', async 
   const resumed = openSmoke(path, cases);
   assert.equal(resumed.claimNext().id, 'TS-01');
   assert.equal(resumed.summary().interrupted, 2);
+});
+
+test('calibrates and grades six offline attempts through the production CLI without replay', {
+  skip: !process.env.THRAS_M8_BINARY || !process.env.THRAS_TS01_TOOLCHAIN,
+}, (t) => {
+  const path = directory(t);
+  const args = [fileURLToPath(new URL('./run-smoke-offline.mjs', import.meta.url)),
+    process.env.THRAS_M8_BINARY, process.env.THRAS_TS01_TOOLCHAIN, path];
+  const run = () => JSON.parse(execFileSync(process.execPath, args, { encoding: 'utf8', timeout: 120_000 }));
+  const first = run();
+  assert.equal(first.oracle_pass, 6);
+  assert.equal(first.started, 6);
+  assert.equal(first.neverStarted, 0);
+  const records = ['BUG-04', 'TS-01', 'BUG-01', 'BUG-02', 'BUG-03', 'BUG-06']
+    .map((id) => join(path, id, 'attempt.json'));
+  const before = records.map((file) => readFileSync(file, 'utf8'));
+  for (const text of before) {
+    const record = JSON.parse(text);
+    assert.deepEqual(record.calibration, { baseline: 'rejected', reference: 'accepted' });
+    assert.equal(record.outcome, 'oracle_pass');
+    assert.match(record.startingRevision, /^[a-f0-9]{40}$/);
+  }
+  assert.deepEqual(run(), first);
+  assert.deepEqual(records.map((file) => readFileSync(file, 'utf8')), before);
+});
+
+test('the offline approval driver enforces a wall-clock timeout', { skip: process.platform !== 'darwin' }, (t) => {
+  const path = directory(t);
+  const driver = fileURLToPath(new URL('./smoke-approval.exp', import.meta.url));
+  assert.throws(() => execFileSync('/usr/bin/expect', [driver, '1', '1', join(path, 'terminal'),
+    join(path, 'output'), '/bin/sleep', '20'], { timeout: 5000 }), { status: 124 });
+});
+
+test('an interrupted batch resumes without replay and records outcomes separately', {
+  skip: !process.env.THRAS_M8_BINARY || !process.env.THRAS_TS01_TOOLCHAIN,
+}, async (t) => {
+  const path = directory(t);
+  const proof = join(path, 'evidence');
+  const bin = join(path, 'thras');
+  const marker = join(path, 'first-cli-started');
+  const badTools = join(path, 'missing-toolchain');
+  mkdirSync(badTools);
+  const shell = (str) => `'${str.replaceAll("'", "'\\''")}'`;
+  const runner = fileURLToPath(new URL('./run-smoke-offline.mjs', import.meta.url));
+  writeFileSync(bin, `#!/bin/sh
+if [ ! -f ${shell(marker)} ]; then
+  : > ${shell(marker)}
+  exec /bin/sleep 120
+fi
+case "\${TMPDIR##*/}" in
+  BUG-01)
+    endpoint=$(/usr/bin/awk -F 'base_url: |/v1' '/base_url:/ { print $2 }' "$HOME/.config/thras/config.yaml")
+    /usr/bin/curl -s --max-time 3 -X POST "$endpoint/v1/chat/completions"
+    exit 1 ;;
+  BUG-02) exit 124 ;;
+  BUG-03) exit 0 ;;
+  BUG-06)
+    ${shell(process.env.THRAS_M8_BINARY)} "$@" || exit $?
+    printf 'process.exit(0);\\n' > src/quantity.mjs
+    exit 0 ;;
+esac
+exec ${shell(process.env.THRAS_M8_BINARY)} "$@"
+`, { mode: 0o700 });
+  mkdirSync(proof, { mode: 0o700 });
+  const args = [runner, bin, badTools, proof];
+  const child = spawn(process.execPath, args, { stdio: ['ignore', 'pipe', 'inherit'] });
+  t.after(() => child.kill());
+  const ended = once(child, 'close');
+  let stdout = '';
+  child.stdout.setEncoding('utf8').on('data', (chunk) => { stdout += chunk; });
+  for (let count = 0; count < 200 && !existsSync(marker); count++) await delay(25);
+  assert(existsSync(marker), 'the CLI did not start');
+  child.kill('SIGTERM');
+  assert.deepEqual(await ended, [1, null]);
+  assert.equal(JSON.parse(stdout).interrupted, 1);
+  const file = join(proof, 'BUG-04', 'attempt.json');
+  const before = readFileSync(file, 'utf8');
+  assert.equal(JSON.parse(before).outcome, 'interrupted');
+  assert.throws(() => execFileSync(process.execPath, args, { encoding: 'utf8', timeout: 120_000 }), (error) => {
+    const summary = JSON.parse(error.stdout);
+    assert.equal(error.status, 1);
+    assert.deepEqual(summary, { started: 6, neverStarted: 0, interrupted: 1,
+      provider_failure: 1, timeout: 1, wrong_result: 1, invalid_fixture: 2, oracle_pass: 0 });
+    return true;
+  });
+  assert.equal(readFileSync(file, 'utf8'), before);
+  const falsePass = JSON.parse(readFileSync(join(proof, 'BUG-06', 'attempt.json'), 'utf8'));
+  assert.equal(falsePass.outcome, 'invalid_fixture');
+  assert.match(falsePass.error, /oracle did not report a pass/);
 });
 
 test('refuses a shared evidence directory before trusting its records', (t) => {

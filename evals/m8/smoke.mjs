@@ -19,7 +19,7 @@ function createOnce(path, value) {
   }
 }
 
-export function openSmoke(directory, cases) {
+export function openSmoke(directory, cases, provenance) {
   assert(Array.isArray(cases) && cases.length === 6 && new Set(cases.map(({ id }) => id)).size === 6,
     'smoke requires six unique cases');
   assert(['BUG-04', 'TS-01'].every((id) => cases.some((entry) => entry.id === id)),
@@ -35,7 +35,7 @@ export function openSmoke(directory, cases) {
   const info = lstatSync(directory);
   assert(info.isDirectory() && info.uid === process.getuid() && (info.mode & 0o077) === 0,
     'smoke evidence directory must be private');
-  const manifest = JSON.stringify(slots);
+  const manifest = JSON.stringify(provenance === undefined ? slots : { slots, provenance });
   const frozen = join(directory, 'schedule.json');
   createOnce(frozen, manifest);
   assert.equal(readFileSync(frozen, 'utf8') === manifest, true, 'smoke schedule differs from the frozen schedule');

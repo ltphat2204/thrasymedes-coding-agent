@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
-import { createServer } from 'node:http';
+import { mkdtempSync, readFileSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { sourceFile } from '../bug-04/fixture.mjs';
+import { scriptedKey, withScriptedProvider } from './scripted-provider.mjs';
 
 assert.equal(process.platform, 'darwin', 'the offline runner uses macOS Expect');
 const [binaryArg, decision] = process.argv.slice(2);
@@ -25,7 +25,7 @@ const env = {
   TMPDIR: evidence,
   GIT_CONFIG_NOSYSTEM: '1',
   GIT_CONFIG_GLOBAL: '/dev/null',
-  M8_SCRIPTED_KEY: 'offline-fixture-token',
+  M8_SCRIPTED_KEY: scriptedKey,
 };
 const run = (command, args, cwd = caseDir) =>
   execFileSync(command, args, { cwd, env, encoding: 'utf8', timeout: 10_000 });
@@ -54,41 +54,7 @@ try {
     ['read_file', { path: sourceFile }],
     ['edit_file', { path: sourceFile, content: fixed }],
   ];
-  let requests = 0;
-  const server = createServer((req, res) => {
-    req.resume();
-    const index = requests++;
-    if (req.method !== 'POST' || req.url !== '/v1/chat/completions' ||
-        req.headers.authorization !== 'Bearer offline-fixture-token' || index > calls.length) {
-      res.writeHead(400).end();
-      return;
-    }
-    const event = (delta, finish_reason = null) =>
-      res.write('data: ' + JSON.stringify({ choices: [{ index: 0, delta, finish_reason }] }) + '\n\n');
-    res.writeHead(200, { 'Content-Type': 'text/event-stream' });
-    if (index < calls.length) {
-      const [name, args] = calls[index];
-      event({ tool_calls: [{ index: 0, id: 'call_' + index, type: 'function',
-        function: { name, arguments: JSON.stringify(args) } }] });
-      event({}, 'tool_calls');
-    } else {
-      event({ content: 'Scripted pagination attempt ended.' }, 'stop');
-    }
-    res.end('data: [DONE]\n\n');
-  });
-  await new Promise((resolve, reject) => server.listen(0, '127.0.0.1', resolve).once('error', reject));
-  try {
-    const config = join(home, '.config', 'thras');
-    mkdirSync(config, { recursive: true, mode: 0o700 });
-    writeFileSync(join(config, 'config.yaml'), `schema: thras.config/v1
-providers:
-  scripted: {kind: openai-chat-completions, base_url: http://127.0.0.1:${server.address().port}/v1}
-accounts:
-  scripted: {endpoint: scripted, credential: 'env:M8_SCRIPTED_KEY'}
-routes:
-  scripted: {account: scripted, model: offline-bug-04}
-`, { mode: 0o600 });
-
+  await withScriptedProvider(home, 'offline-bug-04', calls, 'Scripted pagination attempt ended.', async (observed) => {
     const output = join(evidence, 'cli.jsonl');
     const terminal = join(evidence, 'terminal.log');
     record.evidence = { cli: 'cli.jsonl', terminal: 'terminal.log' };
@@ -104,7 +70,8 @@ routes:
     });
     record.elapsedMs = Math.round(performance.now() - started);
     assert.equal(status, 0, `CLI run failed. See ${terminal}`);
-    assert.equal(requests, calls.length + 1);
+    assert.equal(observed.requests, calls.length + 1);
+    assert.equal(observed.rejected, false);
     const trace = readFileSync(output);
     const events = trace.toString('utf8').trim().split('\n').map(JSON.parse);
     record.evidence.cliSha256 = sha256(trace);
@@ -122,10 +89,7 @@ routes:
       assert.equal(run('git', ['status', '--porcelain', '--untracked-files=all', '--ignored'], workspace), '');
     }
     record.outcome = decision === 'yes' ? 'oracle_pass' : 'denial_preserved';
-  } finally {
-    server.closeAllConnections();
-    server.close();
-  }
+  });
 } finally {
   saveRecord();
   const summary = `BUG-04 offline scripted check: ${record.outcome}\nBuild SHA-256: ${record.buildSha256}\nFixture: ${record.startingRevision}\n`;

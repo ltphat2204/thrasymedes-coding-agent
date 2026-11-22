@@ -17,6 +17,35 @@ This check runs under one macOS account. Grader isolation and live batch authori
 
 Run `node --test evals/m8/schedule.test.mjs` to check the offline signoff schedule arithmetic, matched arms, and case selection validation using synthetic IDs. The schedule tests require no private holdout data.
 
+## Run the six-case development smoke offline
+
+Provision the pinned Node, pnpm, TypeScript, and language-server versions using the [TS-01 instructions](../ts-01/README.md). With `TOOLS` pointing at that external toolchain and the production CLI built as above:
+
+```sh
+evidence=$(mktemp -d)
+node evals/m8/run-smoke-offline.mjs "$build_dir/thras" "$TOOLS" "$evidence"
+THRAS_M8_BINARY="$build_dir/thras" THRAS_TS01_TOOLCHAIN="$TOOLS" \
+  node --test evals/m8/smoke.test.mjs
+```
+
+The batch runs BUG-04, TS-01, BUG-01, BUG-02, BUG-03, and BUG-06. Each slot starts from a pinned revision, checks that the independent oracle rejects the baseline and accepts the reference, then drives the production CLI with the scripted loopback provider and the real approval prompt. TS-01 runs in a plain directory; the other five use Git. The CLI has a ten-minute deadline per slot. The TS-01 smoke checks the rename and independently typechecks it; it does not replace the [real language-server gate](../ts-01/README.md#run-the-macos-gate).
+
+Keep the evidence directory private. Reuse it with the same inputs to continue an interrupted batch: only slots that never started are eligible. Standard output contains aggregate counts, and the command exits nonzero unless all six slots passed. These are development fixtures only; the scripted approvals and same-account graders are **not** suitable for live smoke, holdout work, or signoff.
+
+## Prepare the OpenAI login for M8
+
+After building `thras` as shown above, sign in with the dedicated M8 profile:
+
+```sh
+export XDG_CONFIG_HOME="$HOME/.config/thras-m8"
+"$build_dir/thras" accounts login openai
+"$build_dir/thras" accounts list openai
+```
+
+Approve access in your browser. Thrasymedes saves the credential in the owner-only store under `$XDG_CONFIG_HOME/thras`, outside the repository. When you return to M8, set the same `XDG_CONFIG_HOME` and check for an `(active)` registration with `accounts list openai`. Use `--provider chatgpt` for an authorized run on the ChatGPT plan; `--provider openai` uses an API key instead.
+
+Never copy the credential into `evals/`, a fixture, grader input, or benchmark evidence. Signing in does not authorize a live run; follow the [M8 milestone](../../docs/milestones/0009-internal-benchmark.md) before making inference calls.
+
 ## Score controlled attempts
 
 Run `node evals/m8/score.mjs private-selection.json private-attempts.jsonl` to emit an aggregate Markdown report. The selection object contains the ordered `cases`, `repeated`, and `paired` arrays passed to the signoff scheduler. Keep it and the attempt file private.

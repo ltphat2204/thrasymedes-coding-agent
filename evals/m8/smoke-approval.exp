@@ -1,0 +1,26 @@
+# This driver is only used with the scripted loopback provider.
+set timeout [lindex $argv 0]
+set remaining [lindex $argv 1]
+log_file [lindex $argv 2]
+spawn -noecho /bin/sh -c {output=$1; shift; exec "$@" > "$output"} sh {*}[lrange $argv 3 end]
+proc stop {status} {
+  catch {exec /bin/kill -KILL [exp_pid]}
+  catch {close}
+  wait
+  exit $status
+}
+trap { stop 124 } {SIGTERM SIGINT}
+expect {
+  -exact "Type yes to approve this action, or no to deny: " {
+    if {$remaining <= 0} { stop 125 }
+    incr remaining -1
+    send -- "yes\r"
+    exp_continue -continue_timer
+  }
+  timeout { stop 124 }
+  eof {}
+}
+set result [wait]
+lassign $result pid spawn_id os_error status
+if {$os_error != 0 || [llength $result] != 4} { exit 125 }
+exit $status
