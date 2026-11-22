@@ -4,7 +4,7 @@
 
 | Gate | Evidence and blocker |
 | --- | --- |
-| Fixture and grader isolation | BUG-04 calibrated and ran against the production CLI with a loopback provider. TS-01 passed its pinned scripted gate with the real language server. The six-case smoke suite passed offline. An [inert macOS proof](isolation.md) demonstrated separate-account isolation in both workspace profiles. |
+| Fixture and grader isolation | [BUG-01–06](bug-fixes.md) all calibrated and passed the scripted production CLI run. TS-01 passed its pinned scripted gate with the real language server. The six-case development smoke also passed offline. An [inert macOS proof](isolation.md) demonstrated separate-account isolation in both workspace profiles. The full 24-case suite and final live grader isolation are still pending. |
 | Live development smoke | The [original batch](live-smoke.md) remains one started, zero passed, five unstarted. A [separate BUG-04 recovery run](recovery-live.md) independently passed after one approved edit. Do not combine these runs. |
 | Reliability | All 39 named checks for the 20 system cases and memory check passed on the [pinned recovery candidate](recovery-preflight.md), including real Code Mode and child deadlines and pinned TS-01 language-server checks. The final signoff build and catalog-wide evidence package are still pending. |
 | Regression | 0 of 48 live first attempts recorded. The 24-case suite and matched build and provider inputs are pending. |

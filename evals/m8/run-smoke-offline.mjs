@@ -6,38 +6,53 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { sourceFile } from '../bug-04/fixture.mjs';
 import { checkout, rejectOverlap, startingRevision as ts01Revision } from '../ts-01/fixture.mjs';
-import { openSmoke } from './smoke.mjs';
+import { openOfflineBatch, openSmoke } from './smoke.mjs';
+import { bug05 } from './bug-05-fixture.mjs';
 import { oracleVerdict, parseJournalPrefix, reportAttempt } from './attempt-report.mjs';
 import { fixtures } from './smoke-fixtures.mjs';
 import { scriptedKey, withScriptedProvider } from './scripted-provider.mjs';
 
 const path = (relative) => fileURLToPath(new URL(relative, import.meta.url));
 const sha = (bytes) => createHash('sha256').update(bytes).digest('hex');
-const [binaryArg, toolsArg, evidenceArg] = process.argv.slice(2);
+const [first, second, evidenceArg] = process.argv.slice(2);
 assert(process.platform === 'darwin' && process.argv.length === 5,
-  'usage on macOS: node run-smoke-offline.mjs THRAS_BINARY /absolute/ts01-tools PRIVATE_EVIDENCE');
-const binary = realpathSync(binaryArg);
-const tools = realpathSync(toolsArg);
+  'usage on macOS: node run-smoke-offline.mjs THRAS_BINARY /absolute/ts01-tools PRIVATE_EVIDENCE or --bug-fixes THRAS_BINARY PRIVATE_EVIDENCE');
+const bugFixes = first === '--bug-fixes';
+const model = bugFixes ? 'offline-bug-fixes' : 'offline-smoke';
+const binary = realpathSync(bugFixes ? second : first);
+const tools = bugFixes ? undefined : realpathSync(second);
 const evidence = realpathSync(evidenceArg);
 rejectOverlap(evidence, checkout);
 const buildSha256 = sha(readFileSync(binary));
 const bug04 = JSON.parse(readFileSync(path('./bug-04.json'), 'utf8'));
-const cases = ['BUG-04', 'TS-01', 'BUG-01', 'BUG-02', 'BUG-03', 'BUG-06'].map((id) => ({
+const cases = (bugFixes ? ['BUG-01', 'BUG-02', 'BUG-03', 'BUG-04', 'BUG-05', 'BUG-06']
+  : ['BUG-04', 'TS-01', 'BUG-01', 'BUG-02', 'BUG-03', 'BUG-06']).map((id) => ({
   id, profile: id === 'TS-01' ? 'plain' : 'git',
 }));
-const smoke = openSmoke(evidence, cases, { buildSha256, node: process.version, suite: sha(JSON.stringify({
+const scripts = ['./smoke.mjs', './attempt-report.mjs', './smoke-approval.exp', './scripted-provider.mjs',
+  '../bug-04/prepare.mjs', '../bug-04/verify.mjs', '../bug-04/fixture.mjs',
+  ...(bugFixes ? ['./bug-05-fixture.mjs'] : ['../ts-01/prepare.mjs', '../ts-01/verify.mjs', '../ts-01/fixture.mjs'])];
+const smoke = (bugFixes ? openOfflineBatch : openSmoke)(evidence, cases, { buildSha256, node: process.version, suite: sha(JSON.stringify({
   bug04, ts01Revision, fixtures, runner: sha(readFileSync(path('./run-smoke-offline.mjs'))),
-  scripts: ['./smoke.mjs', './attempt-report.mjs', './smoke-approval.exp', './scripted-provider.mjs',
-    '../bug-04/prepare.mjs', '../bug-04/verify.mjs', '../bug-04/fixture.mjs',
-    '../ts-01/prepare.mjs', '../ts-01/verify.mjs', '../ts-01/fixture.mjs']
-    .map((file) => sha(readFileSync(path(file)))),
-  tools: { path: tools, entrypoints: ['typescript/bin/tsc', 'typescript/lib/tsc.js',
+  scripts: scripts.map((file) => sha(readFileSync(path(file)))),
+  tools: tools && { path: tools, entrypoints: ['typescript/bin/tsc', 'typescript/lib/tsc.js',
     'typescript/lib/_tsc.js', 'typescript/package.json', 'typescript-language-server/lib/cli.mjs',
     'typescript-language-server/package.json'].map((file) => {
     const entry = join(tools, 'node_modules', file);
     return existsSync(entry) ? sha(readFileSync(entry)) : null;
   }) },
 })) });
+
+function report(slotId, observations) {
+  const result = reportAttempt({ slotId, ...observations });
+  if (bugFixes && result.outcome === 'oracle_pass' && (result.journal !== 'complete' ||
+      result.approvals.requests !== 1 || result.approvals.decisions.approved !== 1 ||
+      result.edits.applied !== 1 || result.edits.unknown !== 0 || result.workspace.state !== 'changed')) {
+    result.outcome = 'invalid_fixture';
+    result.failureCategory = 'missing_attempt_evidence';
+  }
+  return { ...result, evidenceRef: `${model}:${slotId}` };
+}
 
 function run(command, args, env, cwd, timeout = 30_000) {
   const result = spawnSync(command, args, { env, cwd, timeout, killSignal: 'SIGKILL', encoding: 'utf8' });
@@ -80,7 +95,7 @@ function prepare(id, dir, env) {
       : /BUG-04 verifier: FAIL: (?:patch scope:|length=|paginate must remain|keep existing repeated values)/ };
   }
 
-  const { files, edits, prompt, check, startingRevision } = fixtures[id];
+  const { files, edits, prompt, check, startingRevision } = id === 'BUG-05' ? bug05 : fixtures[id];
   const workspace = join(dir, 'workspace');
   mkdirSync(workspace);
   const git = (...args) => checked(run('git', args, env, workspace));
@@ -95,7 +110,9 @@ function prepare(id, dir, env) {
   const grader = join(dir, 'grader.mjs');
   writeFileSync(grader, check, { mode: 0o600 });
   return { workspace, startingRevision, fixtureVersion: '1', edits, prompt,
-    accepted: /^M8 smoke oracle: PASS$/, rejected: /AssertionError/, candidateFailure: /AssertionError/,
+    accepted: /^M8 smoke oracle: PASS$/,
+    rejected: id === 'BUG-05' ? /same key must return the original order ID/ : /AssertionError/,
+    candidateFailure: /AssertionError/,
     grade: () => node([grader, workspace]) };
 }
 
@@ -149,11 +166,11 @@ function observeWorkspace(slot, { workspace, startingRevision, edits }, held, en
 async function script(fixture, slot, dir, env) {
   const { workspace, edits, prompt } = fixture;
   const calls = Object.entries(edits).map(([path, content]) => ['edit_file', { path, content }]);
-  return withScriptedProvider(env.HOME, 'offline-smoke', calls, 'Scripted development attempt ended.', async (observed) => {
+  return withScriptedProvider(env.HOME, model, calls, 'Scripted offline attempt ended.', async (observed) => {
     const output = join(dir, 'cli.jsonl');
     const cli = spawn('/usr/bin/expect', [path('./smoke-approval.exp'), String(Math.ceil(slot.timeoutMs / 1000)),
       String(calls.length), join(dir, 'terminal.log'), output,
-      binary, 'run', '--endpoint', 'scripted', '--model', 'offline-smoke', '--workflow', 'direct', '--output', 'jsonl', prompt],
+      binary, 'run', '--endpoint', 'scripted', '--model', model, '--workflow', 'direct', '--output', 'jsonl', prompt],
     { cwd: workspace, env, stdio: 'ignore' });
     const status = await new Promise((done, fail) => {
       let interrupted = false;
@@ -240,8 +257,15 @@ async function attempt(slot, dir, record) {
   let observed, oracle;
   try {
     observed = observeWorkspace(slot, fixture, held, env);
+    if (bugFixes) {
+      const patch = run('git', ['diff', '--no-ext-diff', '--binary', fixture.startingRevision, '--'], env, workspace);
+      assert.equal(patch.status, 0, 'could not retain tracked patch');
+      writeFileSync(join(dir, 'candidate.patch'), patch.stdout, { flag: 'wx', mode: 0o600 });
+      record.patchSha256 = sha(patch.stdout);
+    }
   } catch (error) {
     record.workspaceError = error.message;
+    if (bugFixes) observed = undefined;
   }
   try {
     const { status, stdout, stderr } = grade();
@@ -252,7 +276,7 @@ async function attempt(slot, dir, record) {
     oracle = 'invalid';
     record.error = error.message;
   }
-  return reportAttempt({ slotId: slot.id, cli, execution, ...evidence, workspace: observed, oracle });
+  return report(slot.id, { cli, execution, ...evidence, workspace: observed, oracle });
 }
 
 let slot;
@@ -260,11 +284,11 @@ while ((slot = smoke.claimNext())) {
   const dir = join(evidence, slot.id);
   mkdirSync(dir, { mode: 0o700 });
   const started = performance.now();
-  const record = { ...slot, buildSha256, route: 'scripted', model: 'offline-smoke', usage: 'unknown', cost: 'not_applicable' };
+  const record = { ...slot, buildSha256, route: 'scripted', model, usage: 'unknown', cost: 'not_applicable' };
   try {
     record.report = await attempt(slot, dir, record);
   } catch (error) {
-    record.report = reportAttempt({ slotId: slot.id, execution: 'invalid_fixture' });
+    record.report = report(slot.id, { execution: 'invalid_fixture' });
     record.error = error.message;
   }
   record.outcome = record.report.outcome;
@@ -279,7 +303,7 @@ const summary = smoke.summary();
 const attempts = smoke.startedIDs().map((id) => {
   const file = join(evidence, id, 'attempt.json');
   return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')).report
-    : reportAttempt({ slotId: id, execution: 'interrupted' });
+    : report(id, { execution: 'interrupted' });
 });
 console.log(JSON.stringify({ ...summary, attempts }));
 if (summary.oracle_pass !== cases.length) process.exitCode = 1;
