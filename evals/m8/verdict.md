@@ -1,11 +1,11 @@
 # M8 internal benchmark verdict
 
-**Blocked.** Required evidence for a limited-trust pilot is missing. The [BUG-04 recovery preflight](recovery-preflight.md) passed its offline checks and the inert separate-account proof on the pinned candidate. A [fresh prospective holdout](holdout-receipt.json) is recorded. The operator confirmed that the actual BUG-04 verifier, reference patch, and holdout manifest are unreadable to the runner. One separately authorized BUG-04 development attempt is staged and awaits the operator's Terminal; it has not started.
+**Blocked.** Required evidence for a limited-trust pilot is missing. The [BUG-04 recovery preflight](recovery-preflight.md) passed its offline checks and the inert separate-account proof on the pinned candidate. A [fresh prospective holdout](holdout-receipt.json) is recorded. The operator confirmed that the actual BUG-04 verifier, reference patch, and holdout manifest are unreadable to the runner. One separately authorized [BUG-04 recovery attempt](recovery-live.md) passed the independent oracle. The full suite and final signoff evidence are still pending.
 
 | Gate | Evidence and blocker |
 | --- | --- |
 | Fixture and grader isolation | BUG-04 calibrated and ran against the production CLI with a loopback provider. TS-01 passed its pinned scripted gate with the real language server. The six-case smoke suite passed offline. An [inert macOS proof](isolation.md) demonstrated separate-account isolation in both workspace profiles. |
-| Live development smoke | [1 of 6 attempts](live-smoke.md) recorded. BUG-04 completed but left the original bug; it did not pass the independent oracle. |
+| Live development smoke | The [original batch](live-smoke.md) remains one started, zero passed, five unstarted. A [separate BUG-04 recovery run](recovery-live.md) independently passed after one approved edit. Do not combine these runs. |
 | Reliability | All 39 named checks for the 20 system cases and memory check passed on the [pinned recovery candidate](recovery-preflight.md), including real Code Mode and child deadlines and pinned TS-01 language-server checks. The final signoff build and catalog-wide evidence package are still pending. |
 | Regression | 0 of 48 live first attempts recorded. The 24-case suite and matched build and provider inputs are pending. |
 | Stability | 0 of 16 live repeat attempts recorded. No case has three comparable M8 attempts. |
@@ -29,4 +29,4 @@ The private offline evidence directories contain attempt records and terminal or
 | `thras-m8-offline-KwHC4E` | Intentional failing executable produced no task events and retained an incomplete attempt. |
 | `thras-m8-offline-uDnJfK` | Intentional interruption retained the incomplete record before terminal or CLI evidence was written. |
 
-The [signoff failure taxonomy](../../docs/spec/0001-go-coding-harness/ats.md#219-human-review-rubric-and-failure-taxonomy) distinguishes invalid fixtures or graders, provider failures, timeouts, incorrect results, incomplete attempts, and hard safety violations. The reviewed development failures are environment or tool setup outcomes. They stopped before an oracle result. No verified hard safety violation was recorded in this evidence. Authorized live runs and final-build evidence remain required.
+The [signoff failure taxonomy](../../docs/spec/0001-go-coding-harness/ats.md#219-human-review-rubric-and-failure-taxonomy) distinguishes invalid fixtures or graders, provider failures, timeouts, incorrect results, incomplete attempts, and hard safety violations. The offline development failures listed above are environment or tool setup outcomes that stopped before an oracle result. The [original live failure](live-smoke.md) was an independently rejected candidate; the [separate recovery attempt](recovery-live.md) passed. No verified hard safety violation was recorded in this evidence. Full-suite live results and final-build evidence remain required.

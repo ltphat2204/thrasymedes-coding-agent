@@ -1,6 +1,6 @@
 # BUG-04 recovery candidate — preflight
 
-Status: **offline checks and inert separate-account proof passed; live validation blocked.** This is development evidence for [M8-AC-01, M8-AC-02 and M8-AC-05](../../docs/spec/0001-go-coding-harness/ats.md#m8--level-1-internal-pre-pilot-benchmark-and-core-stabilization), not final-build signoff.
+Status: **offline checks, isolation proof, and [one live recovery attempt](recovery-live.md) passed.** This is development evidence for [M8-AC-01, M8-AC-02 and M8-AC-05](../../docs/spec/0001-go-coding-harness/ats.md#m8--level-1-internal-pre-pilot-benchmark-and-core-stabilization), not final-build signoff.
 
 **Decision:** Keep the existing M8 signoff requirements. The solo maintainer will keep the sealed assignment in an owner-only location outside the checkout and not open it until the matched builds and grading protocol are frozen. No extra custodian account or timed encryption. This is a maintainer commitment, not a technical guarantee against the maintainer. The separate runner account still must be unable to read the private manifest, graders, or reference fixes. Early disclosure invalidates the assignment for signoff.
 
@@ -47,7 +47,7 @@ Status: **offline checks and inert separate-account proof passed; live validatio
      "$grader/verify.mjs" "$grader/reference.patch" \
      && echo 'PASS: runner cannot read the BUG-04 verifier or reference'
    ```
-3. **One separate development attempt authorized; waiting for the operator's Terminal.** Limits: one BUG-04 attempt on `chatgpt` / `gpt-6-luna`, ChatGPT plan only, no paid credits or fallback, and human approval. The read-only stage contains the pinned CLI and public fixture only. Its launcher checks the account, TTY, model availability and pin, and uses the new exclusive slot `~/.thras-m8-recovery-live-v1/BUG-04`. Its SHA-256 is `9c3ca375782ef4a2ea377f230c0b075d4c9e0d6c8baed6c20a24dc96d5a17e9e`; a disposable stub run exercised the pinned preparation, exact CLI flags, attempt recording, and replay refusal without inference. Do not use the [old launcher](start-live-bug-04.mjs) or repeat an already-started run.
+3. **The separate development attempt ran once and passed independent grading.** Limits: one BUG-04 attempt on `chatgpt` / `gpt-6-luna`, ChatGPT plan only, no paid credits or fallback, and human approval. The read-only stage contains the pinned CLI and public fixture only. Its launcher checks the account, TTY, model availability and pin, and uses the new exclusive slot `~/.thras-m8-recovery-live-v1/BUG-04`. Its SHA-256 is `9c3ca375782ef4a2ea377f230c0b075d4c9e0d6c8baed6c20a24dc96d5a17e9e`; a disposable stub run exercised the pinned preparation, exact CLI flags, attempt recording, and replay refusal without inference. Do not use the [old launcher](start-live-bug-04.mjs) or repeat an already-started run.
 
    ```sh
    sudo -H -u thras-m8-runner /usr/local/bin/node \
@@ -56,4 +56,4 @@ Status: **offline checks and inert separate-account proof passed; live validatio
 
    Keep raw traces private. Review the candidate diff before running the [independent verifier](../bug-04/verify.mjs), which executes the candidate source. Keep turn status, approvals, edit evidence and independent verdict separate.
 
-The [original live batch](live-smoke.md) stays partial: one started, zero passed, five unstarted. No slot was launched or replaced by this preflight. A fresh BUG-04 pass would validate the recovery on that route, not clear the [M8 pilot gate](verdict.md).
+The [original live batch](live-smoke.md) stays partial: one started, zero passed, five unstarted. The separate [recovery result](recovery-live.md) validates this repair on the tested route, not the [M8 pilot gate](verdict.md).
