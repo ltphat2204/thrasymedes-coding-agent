@@ -1,6 +1,6 @@
 # M8 internal benchmark verdict
 
-**Blocked.** Required evidence for a limited-trust pilot is missing. The [BUG-04 recovery preflight](recovery-preflight.md) passed its offline checks and the inert separate-account proof on the pinned candidate. A [fresh prospective holdout](holdout-receipt.json) is recorded. The operator confirmed that the actual BUG-04 verifier, reference patch, and holdout manifest are unreadable to the runner. One separately authorized [BUG-04 recovery attempt](recovery-live.md) passed the independent oracle. The full suite and final signoff evidence are still pending.
+**Blocked.** Required evidence for a limited-trust pilot is missing. The [BUG-04 recovery preflight](recovery-preflight.md) passed its offline checks and the inert separate-account proof on the pinned candidate. A [fresh prospective holdout](holdout-receipt.json) is recorded. The operator confirmed that the actual BUG-04 verifier, reference patch, and holdout manifest are unreadable to the runner. One separately authorized [BUG-04 recovery attempt](recovery-live.md) passed the independent oracle. The [ticket 15 preflight](signoff-preflight.md) reproduced both builds and graded all 24 public cases offline on each, but the private suite freeze, final isolation, final product traces, and comparable live schedule remain blocked.
 
 | Gate | Evidence and blocker |
 | --- | --- |

@@ -64,7 +64,7 @@ sudo -H -u "$runner" /usr/local/bin/node "$stage/prove-isolation.mjs" \
   "$stage/thras" "$(id -u "$runner")" "$private"
 ```
 
-Stage only the binary and the inert proof scripts, never the real graders, references, holdout, or a provider credential. The proof asserts fixture readability, broker denial of all three private reads, and OS-level denial from a separately approved project process in the plain-directory profile. The Git profile instead verifies that the project check is blocked. Retain the result hashes and keep the runner's raw CLI traces private. See the [recorded evidence](isolation.md). This proof uses no live inference and does not authorize the live batch.
+Stage only the binary and the inert proof scripts, never the real graders, references, holdout, or a provider credential. For signoff, also complete the [actual-path checks in the preflight](signoff-preflight.md#blocking-gaps); the inert proof alone is not sufficient. The proof asserts fixture readability, broker denial of all three private reads, and OS-level denial from a separately approved project process in the plain-directory profile. The Git profile instead verifies that the project check is blocked. Retain the result hashes and keep the runner's raw CLI traces private. See the [recorded evidence](isolation.md). This proof uses no live inference and does not authorize the live batch.
 
 ## Seal a fresh private holdout
 
@@ -82,6 +82,10 @@ Use this only for a **prospective** suite. The original live smoke remains devel
    The draw chooses six cases across at least four families, excludes all six known smoke cases, and leaves 18 development cases. It writes `holdout.private.json` with mode `0600`; never share it, its nonce, or the full development list (the complement reveals the holdout). An existing seal cannot be overwritten in that directory.
 3. After a successful exit and **before the first tuning on this suite**, retain only `receipt.json` in the dated project record. The receipt binds the private manifest and catalog by digest. A hash created later does not establish an earlier seal. If publication is interrupted, preserve the private manifest; do not reroll.
 4. Verify the separate runner account cannot read the manifest without printing its contents. The solo maintainer commits not to open the manifest or ask an assistant to read it until the matched builds and grading protocol are frozen. Use the six known development smoke cases for tuning without opening the split. If the assignment is exposed early, keep the evidence and reseal for signoff. This is an operating commitment for the maintainer, not an access control. Before live work, finish calibration, confirm the grader boundary, pin inputs and get separate route, spend, and attempt authorization.
+
+## Signoff preflight
+
+Use the [ticket 15 preflight](signoff-preflight.md) before freezing a schedule or requesting live authorization. Before the first authorized live slot, reproduce the [v3 offline loopback check](live-smoke-v3.md) in the runner's actual Terminal with the pinned CLI: have the operator approve an inert edit at the production prompt, then verify both the approval event and the changed file. The scripted Expect drivers are not a substitute for this human check. Have the operator staff each started slot. Do not automate approvals; the inner turn deadline includes approval waits. Preserve local round exhaustion, approval cancellation, and provider quota rejection as separate outcomes. Continue only at never-started slots after verifying the prior receipts and trace hashes; preserve all failures and keep imports private.
 
 ## Prepare the OpenAI login for M8
 

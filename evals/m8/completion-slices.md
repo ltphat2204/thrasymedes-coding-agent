@@ -41,8 +41,8 @@ The edit cases reject the untouched files and accept a reference change before r
 
 ## Remaining gates
 
-- **04 — Run authorized live smoke:** the original batch is partial and the authorized BUG-04 recovery was a separate one-shot pass. Neither is approval to start or replay a batch. A new operator decision must name the eligible remaining slots, pinned route, spend ceiling, and isolated setup.
+- **04 — Run authorized live smoke:** [v3](live-smoke-v3.md) completed all six independently graded slots. The original batch, one-shot recovery, and v2 are separate development records; none authorizes signoff or replay.
 - **11–13 — Reliability:** the [provider and session, macOS tool and workspace, and Git, memory and child-session checks](reliability.md) have a reproducible named-test map and development evidence. Rerun on the final candidate and retain the per-case product traces; development test output is not the final-build trace package.
-- **15 — Freeze signoff inputs and verify the final build:** blocked on the live smoke decision and final grader isolation and trace evidence. Do not open the holdout assignment or freeze the schedule prematurely. The public fixture pass is not signoff readiness.
+- **15 — Freeze signoff inputs and verify the final build:** see the [blocked preflight](signoff-preflight.md) for the fixture provenance, comparison, isolation and trace gaps. The public fixture pass is not signoff readiness.
 - **16 — Run the matched M7/M8 regression and stability trial** and **17 — Run the eight-pair delegation study:** require a passing 15 preflight and separate authorization for the frozen 80-attempt schedule. Nothing in this offline run starts a live slot.
 - **18 — Publish redacted M8 verdict:** the [blocked verdict](verdict.md) remains in force. No pilot invitation.
