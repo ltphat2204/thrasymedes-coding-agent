@@ -32,6 +32,28 @@ The batch runs BUG-04, TS-01, BUG-01, BUG-02, BUG-03, and BUG-06. Each slot star
 
 Keep the evidence directory private. Reuse it with the same inputs to continue an interrupted batch: only slots that never started are eligible. Standard output contains aggregate counts, and the command exits nonzero unless all six slots passed. These are development fixtures only; the scripted approvals and same-account graders are **not** suitable for live smoke, holdout work, or signoff.
 
+## Verify the macOS grader boundary
+
+Use a dedicated Standard account, distinct from the maintainer. The following runs from the maintainer's Terminal without switching GUI sessions. Set `runner` to the Standard account's short name and use a Node binary it can execute:
+
+```sh
+runner=thras-m8-runner
+stage=$(mktemp -d /Users/Shared/thras-m8-proof.XXXXXX)
+private=$(mktemp -d "$HOME/.thras-m8-private-proof.XXXXXX")
+for role in grader reference holdout; do
+  (umask 077; printf 'inert isolation check: %s\n' "$role" > "$private/$role.txt")
+  test -r "$private/$role.txt" || exit 1
+done
+go build -o "$stage/thras" ./cmd/thras
+cp evals/m8/prove-isolation.mjs evals/m8/scripted-provider.mjs evals/m8/smoke-approval.exp "$stage/"
+chmod 555 "$stage" "$stage/thras"
+chmod 444 "$stage"/*.mjs "$stage"/*.exp
+sudo -H -u "$runner" /usr/local/bin/node "$stage/prove-isolation.mjs" \
+  "$stage/thras" "$(id -u "$runner")" "$private"
+```
+
+Stage only the binary and the inert proof scripts, never the real graders, references, holdout, or a provider credential. The proof asserts fixture readability, broker denial of all three private reads, and OS-level denial from a separately approved project process in the plain-directory profile. The Git profile instead verifies that the project check is blocked. Retain the result hashes and keep the runner's raw CLI traces private. See the [recorded evidence](isolation.md). This proof uses no live inference and does not authorize the live batch.
+
 ## Prepare the OpenAI login for M8
 
 After building `thras` as shown above, sign in with the dedicated M8 profile:
