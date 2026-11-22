@@ -5,6 +5,7 @@
 | Gate | Evidence and blocker |
 | --- | --- |
 | Fixture and grader isolation | BUG-04 calibrated and ran against the production CLI with a loopback provider. TS-01 passed its pinned scripted gate with the real language server. The six-case smoke suite passed offline. An [inert macOS proof](isolation.md) demonstrated separate-account isolation in both workspace profiles. |
+| Live development smoke | [1 of 6 attempts](live-smoke.md) recorded. BUG-04 completed but left the original bug; it did not pass the independent oracle. |
 | Reliability | Development checks passed for Code Mode worker verification, the 60.14-second approval deadline, the 45.09-second child deadline, TS-01, and selected provider, recovery, and workspace checks. The final-build evidence package for the 20 system cases and memory check is pending. |
 | Regression | 0 of 48 live first attempts recorded. The 24-case suite and matched build and provider inputs are pending. |
 | Stability | 0 of 16 live repeat attempts recorded. No case has three comparable M8 attempts. |
