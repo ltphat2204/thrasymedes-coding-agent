@@ -21,7 +21,7 @@ Status: **offline checks and inert separate-account proof passed; live validatio
 
 ## Before any live inference
 
-1. **Verify the private holdout seal.** A dated receipt or equivalent provenance must establish that the split was frozen before benchmark-driven tuning. No receipt was available in the checked-in evidence or prior handoff. Do not open, publish, or recreate holdout cases to satisfy this check.
+1. **Seal a fresh prospective holdout.** No original dated seal was recorded. Keep the original live attempt as development evidence; do not invent a retrospective seal. Use the [custodian procedure](README.md#seal-a-fresh-private-holdout) to obtain a dated receipt before the first tuning on the new suite. Share receipt metadata only.
 2. **Inert separate-account proof passed.** The operator ran the following command as the Standard runner account (UID 502). The [receipt](isolation.md#bug-04-recovery-candidate) matched the pinned digest above and confirmed three broker read denials in each profile, a blocked Git-backed project check, and an approved plain project process unable to read any of the three inert files. Command retained for reproduction:
 
    ```sh

@@ -54,6 +54,23 @@ sudo -H -u "$runner" /usr/local/bin/node "$stage/prove-isolation.mjs" \
 
 Stage only the binary and the inert proof scripts, never the real graders, references, holdout, or a provider credential. The proof asserts fixture readability, broker denial of all three private reads, and OS-level denial from a separately approved project process in the plain-directory profile. The Git profile instead verifies that the project check is blocked. Retain the result hashes and keep the runner's raw CLI traces private. See the [recorded evidence](isolation.md). This proof uses no live inference and does not authorize the live batch.
 
+## Seal a fresh private holdout
+
+Use this only for a **prospective** suite. The original live smoke remains development evidence; a new seal cannot establish that an earlier split existed.
+
+1. Assign a custodian who does not tune the harness. On a separate account or machine, use a clean checkout of the agreed public catalog revision. Before drawing, verify that no case-specific executable inputs or grader data from that roster were exposed to tuning except the six published smoke cases. If other cases were exposed, stop and version the eligible roster; do not redraw to get a preferred split.
+2. As the custodian, create a local, unsynced private directory outside the checkout, on a filesystem that supports hard links. Use a trusted parent that other accounts cannot replace, with no ACL granting the runner or tuners access. Seal once:
+
+   ```sh
+   umask 077
+   sealed=$(mktemp -d "$HOME/.thras-m8-holdout.XXXXXX")
+   (set -C; node evals/m8/seal-holdout.mjs "$sealed" > "$sealed/receipt.json")
+   ```
+
+   The draw chooses six cases across at least four families, excludes all six known smoke cases, and leaves 18 development cases. It writes `holdout.private.json` with mode `0600`; never share it, its nonce, or the full development list (the complement reveals the holdout). An existing seal cannot be overwritten in that directory.
+3. After a successful exit and **before the first tuning on this suite**, archive only `receipt.json` in a dated record, such as a retained immutable CI artifact or a signed record with an independently verifiable timestamp. The receipt's `sha256` binds the exact private manifest; `catalogSha256` identifies the input. The local `sealedAt` alone is not proof of timing. The custodian can later compare `shasum -a 256 "$sealed/holdout.private.json"` to the receipt without revealing case data. If receipt publication is interrupted, preserve the private manifest and resolve provenance with the custodian; do not reroll.
+4. Verify the runner cannot read the manifest without printing its contents. Keep the full release history with the custodian and release only the development inputs needed for a task, without letting tuners reconstruct the full development list before signoff. Before live work, finish fixture and oracle calibration, confirm the grader boundary, pin inputs and get separate route, spend, and attempt authorization. Sealing the assignment does not freeze executable fixtures or a signoff schedule and is not authorization to launch.
+
 ## Prepare the OpenAI login for M8
 
 After building `thras` as shown above, sign in with the dedicated M8 profile:

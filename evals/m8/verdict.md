@@ -10,7 +10,7 @@
 | Regression | 0 of 48 live first attempts recorded. The 24-case suite and matched build and provider inputs are pending. |
 | Stability | 0 of 16 live repeat attempts recorded. No case has three comparable M8 attempts. |
 | Delegation | 0 of 8 live pairs recorded. No observed live delegation usage or effect estimate is available. |
-| Holdout | No live aggregate result. Selection and run evidence belong in the private signoff package. |
+| Holdout | No original dated seal or live aggregate result. The [prospective custodian procedure](README.md#seal-a-fresh-private-holdout) is ready; no real holdout has been sealed by these checks. |
 
 ## Development observations
 
