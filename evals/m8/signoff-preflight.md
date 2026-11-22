@@ -2,6 +2,10 @@
 
 **Blocked. No signoff schedule is frozen or authorized.** This was an offline check of the published M7 baseline and the M8 build used for v3 smoke against the [M8 acceptance criteria and protocol](../../docs/spec/0001-go-coding-harness/ats.md#215-experimental-protocol-repeatability-baseline-and-ablation). No live slots started, no provider credentials were used, and the private holdout assignment was not opened.
 
+## Comparability follow-up
+
+The [24-case M7/M8 audit](signoff-comparability.md) found a shared task-relevant route for 19 cases using only the public fixture inputs, without using the private assignment. BUG-04 and TS-02–05 are not matched on the pinned profiles. The M8-AC-03 gate stays blocked: do not freeze inputs, draw a new holdout, or drop a case to obtain a matched schedule.
+
 ## Verified offline
 
 - [v3 smoke](live-smoke-v3.md) closes ticket 04 with six independently graded attempts (two passes, four failures). The earlier smoke batches remain separate. [BUG](bug-fixes.md), [TS](typescript-cases.md), and [REF/NODE/CTX/FLOW](completion-slices.md) are the calibration evidence for tickets 05–10. The [named reliability map](reliability.md) is the basis for tickets 11–13. Ticket 14's recorded evidence is the synthetic comparison/scoring tests in [`schedule.test.mjs`](schedule.test.mjs) and [`score.test.mjs`](score.test.mjs); that validates the evaluator, not a real paired run.
