@@ -1,6 +1,6 @@
 # BUG-04 recovery candidate — preflight
 
-Status: **offline checks passed; live validation blocked.** This is development evidence for [M8-AC-01, M8-AC-02 and M8-AC-05](../../docs/spec/0001-go-coding-harness/ats.md#m8--level-1-internal-pre-pilot-benchmark-and-core-stabilization), not final-build signoff.
+Status: **offline checks and inert separate-account proof passed; live validation blocked.** This is development evidence for [M8-AC-01, M8-AC-02 and M8-AC-05](../../docs/spec/0001-go-coding-harness/ats.md#m8--level-1-internal-pre-pilot-benchmark-and-core-stabilization), not final-build signoff.
 
 ## Pinned candidate
 
@@ -22,7 +22,7 @@ Status: **offline checks passed; live validation blocked.** This is development 
 ## Before any live inference
 
 1. **Verify the private holdout seal.** A dated receipt or equivalent provenance must establish that the split was frozen before benchmark-driven tuning. No receipt was available in the checked-in evidence or prior handoff. Do not open, publish, or recreate holdout cases to satisfy this check.
-2. **Run the staged inert separate-account proof.** The executable was copied byte-for-byte to `/Users/Shared/thras-m8-proof.0zpw5O/thras` alongside only the inert proof scripts. The Standard account still exists (UID 502); noninteractive `sudo` requires a password. Run this in the maintainer Terminal and check that the returned build SHA-256 matches the pinned digest above:
+2. **Inert separate-account proof passed.** The operator ran the following command as the Standard runner account (UID 502). The [receipt](isolation.md#bug-04-recovery-candidate) matched the pinned digest above and confirmed three broker read denials in each profile, a blocked Git-backed project check, and an approved plain project process unable to read any of the three inert files. Command retained for reproduction:
 
    ```sh
    stage=/Users/Shared/thras-m8-proof.0zpw5O
@@ -30,7 +30,7 @@ Status: **offline checks passed; live validation blocked.** This is development 
      "$stage/thras" 502 "$HOME/.thras-m8-preflight.Em00E6/inert"
    ```
 
-   Expect three broker read denials in each profile, a blocked Git-backed project check, and an approved plain project process unable to read any of the three inert files. The proof uses loopback only; it does not spend a live slot. Reconfirm that actual grader inputs remain outside the runner account before launch.
+   The proof used loopback only and spent no live slot. Reconfirm that actual grader inputs remain outside the runner account before launch.
 3. **Authorize a separate one-attempt development run.** Proposed limits: one BUG-04 first attempt, `chatgpt` / `gpt-6-luna`, ChatGPT plan only, no paid credits or fallback, human TTY approval. Confirm route/model availability on the dedicated account after approval. Use a new exclusive evidence namespace; do not use the [old launcher](start-live-bug-04.mjs), which is pinned to the original batch namespace. Record attempt start before inference, keep raw traces private, and grade the resulting candidate with the [independent verifier](../bug-04/verify.mjs) under the maintainer account. Record turn status, approvals, edit evidence and independent verdict separately.
 
 The [original live batch](live-smoke.md) stays partial: one started, zero passed, five unstarted. No slot was launched or replaced by this preflight. A fresh BUG-04 pass would validate the recovery on that route, not clear the [M8 pilot gate](verdict.md).

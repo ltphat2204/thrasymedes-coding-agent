@@ -1,6 +1,6 @@
 # M8 internal benchmark verdict
 
-**Blocked.** Required evidence for a limited-trust pilot is missing. The [BUG-04 recovery preflight](recovery-preflight.md) passed its offline checks. A fresh live attempt remains blocked on holdout provenance, separate-account proof on the pinned candidate, and explicit authorization.
+**Blocked.** Required evidence for a limited-trust pilot is missing. The [BUG-04 recovery preflight](recovery-preflight.md) passed its offline checks and the inert separate-account proof on the pinned candidate. A fresh live attempt remains blocked on holdout provenance, confirmation of the actual grader setup, and explicit authorization.
 
 | Gate | Evidence and blocker |
 | --- | --- |
