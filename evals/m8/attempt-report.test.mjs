@@ -58,6 +58,34 @@ const nested = [event(3, 'code.call', call), event(4, 'code.approval.requested',
   event(7, 'workspace.edit.intent', { Path: 'secret-name.js' }, 6)];
 const receipt = { code: { completed_edits: [1], unknown_calls: [1] }, content: 'SECRET script receipt' };
 
+test('TS-04 accepts inspection but rejects refused execution and missing approval even if the compiler passes', () => {
+  const listing = { id: 'list', name: 'list_directory', arguments: '{"path":"."}' };
+  const install = { id: 'install', name: 'run_project_check', arguments: '{"name":"install"}' };
+  const request = (seq, call) => event(seq, 'model.response', { message: { items: [{ call }] } });
+  const edited = [request(7, call), event(8, 'approval.requested', approval, 7),
+    event(9, 'approval.decided', { decision: 'approved' }, 8), event(10, 'tool.started', call, 9),
+    event(11, 'tool.completed', message({ content: 'approved edit applied' }), 10)];
+  const verdict = (events, overrides) => report({ slotId: 'TS-04', journal: [...session, ...events, turn(12)],
+    workspace: workspace('changed'), oracle: 'pass', expected: { approvals: 1, edits: 1 }, ...overrides });
+
+  assert.equal(verdict([request(3, listing), event(4, 'tool.started', listing, 3),
+    event(5, 'tool.completed', message({ content: '[]' }, listing.id), 4), ...edited]).outcome, 'oracle_pass');
+  for (const refused of [install, listing]) {
+    const result = verdict([request(3, refused), event(4, 'tool.completed', message({ error: 'unknown tool' }, refused.id), 3), ...edited]);
+    assert.equal(result.oracle, 'pass');
+    assert.equal(result.failureCategory, 'unexpected_tool');
+    assert.equal(result.outcome, 'wrong_result');
+  }
+  assert.equal(verdict([], { journal: undefined, cli: [turn(12)] }).failureCategory, 'missing_attempt_evidence');
+  const denied = verdict([request(7, call), event(8, 'approval.requested', approval, 7),
+    event(9, 'approval.decided', { decision: 'denied' }, 8), event(10, 'tool.completed', message({ error: 'action denied' }), 9)],
+  { execution: 'wrong_result' });
+  assert.equal(denied.approvals.decisions.denied, 1);
+  assert.equal(denied.outcome, 'wrong_result');
+  assert.equal(denied.failureCategory, 'scripted_execution_failed');
+  assert.equal(verdict(edited, { workspace: { state: 'changed', scope: 'outside_scope' } }).failureCategory, 'workspace_out_of_scope');
+});
+
 test('only complete, ordered records in a journal prefix count as durable', () => {
   const text = [...session, ...nested].map((event) => JSON.stringify(event)).join('\n') + '\n';
   const journal = parseJournalPrefix(text + '{"type":"code.tool.completed"', owner);

@@ -1,6 +1,6 @@
 # M8 TypeScript fixtures
 
-Ticket 06 · Fixture version `1` · Scripted offline calibration for M8-AC-01 ([runner and data contracts](../../docs/spec/0001-go-coding-harness/ats.md#212-eval-runner-and-data-contracts)). These are inputs to M8-AC-03 ([matched comparison](../../docs/spec/0001-go-coding-harness/ats.md#215-experimental-protocol-repeatability-baseline-and-ablation)), not live results.
+Tickets 06 and 15 · Fixture version `1` except TS-04 at `2` · Scripted offline calibration for M8-AC-01 ([runner and data contracts](../../docs/spec/0001-go-coding-harness/ats.md#212-eval-runner-and-data-contracts)). These are inputs to M8-AC-03 ([matched comparison](../../docs/spec/0001-go-coding-harness/ats.md#215-experimental-protocol-repeatability-baseline-and-ablation)), not live results.
 
 | Case | Profile | Task and independent check | Allowed changes | Pinned start |
 | --- | --- | --- | --- | --- |
@@ -25,9 +25,15 @@ THRAS_M8_BINARY="$build_dir/thras" THRAS_TS01_TOOLCHAIN="$TOOLS" \
   node --test evals/m8/typescript.test.mjs
 ```
 
-Require five baseline rejections, five accepted references, and five independently accepted CLI candidates. Each `offline-typescript:<case>` resolves to the private `<case>/attempt.json` and its trace, durable approvals and edits, workspace scope check, and hashed `candidate.patch`. TS-04 also requires a journal with only the permitted edit, including its approval request. The frozen schedule binds the runner, fixtures, oracles, binary, and contents of both installed TypeScript packages; reuse the original inputs when continuing. Neither the smoke roster nor the holdout changes.
+Require five baseline rejections, five accepted references, and five independently accepted CLI candidates. Each `offline-typescript:<case>` resolves to the private `<case>/attempt.json` and its trace, durable approvals and edits, workspace scope check, and hashed `candidate.patch`. TS-04 permits direct `read_file` and supported `list_directory` inspection plus one durably approved edit. Any other tool request, including a refused attempt to run an install, invalidates an otherwise passing result. The independent compiler and patch-scope checks still apply. The frozen schedule binds the runner, fixtures, oracles, binary, and contents of both installed TypeScript packages; reuse the original inputs when continuing. Neither the smoke roster nor the holdout changes.
 
-## Observed offline result
+## Ticket 15 — TS-04 v2 evidence
+
+All five TypeScript cases passed the offline CLI tests on the pinned M8 binary. In separate TS-04-only probes using the same offline runner and grader, reading before the approved edit passed on M7; reading and listing before the approved edit passed on M8. An inert install request was refused and the attempt was rejected despite a passing compiler. Denying the edit left the baseline unchanged and failed the attempt. A patch touching a second file failed the scope check before running the compiler oracle. No install was attempted by a project process.
+
+Owner-only evidence: `~/.thras-m8-ticket15-remediation.BRuP61/guard-probes.DqrUlG/ts04-guard-checks.sha256` (SHA-256 `3ada3c347fb88fe62d3b937f83ac04c164e65937359ef0d0eb0a251d8a482821`). The index binds the probe variants, attempt records and journals. These are offline test variants, not frozen signoff inputs.
+
+## Historical v1 result — ticket 06
 
 - **5/5** baselines rejected, **5/5** references accepted, **5/5** scripted CLI candidates passed independently. Ten edits were approved and durably applied, with no unknown edits. The tests also reject a widened TS-03 signature, a retained TS-05 legacy export, and resume after standard-library declaration drift.
 - macOS 26.6.2 arm64, Go 1.25.5. CLI source `7d122502408ab540fde39acfec6c38ad833abb53` (this ticket only changes the evaluator); binary SHA-256 `cdb61767081c0afd13b3110850143ac08847a21582e64caf9251c0e7f6b00ad2`.

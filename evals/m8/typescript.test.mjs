@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { versions } from '../ts-01/fixture.mjs';
+import { parseJournalPrefix } from './attempt-report.mjs';
 
 const runner = fileURLToPath(new URL('./run-smoke-offline.mjs', import.meta.url));
 const verifier = fileURLToPath(new URL('./typescript-oracle.mjs', import.meta.url));
@@ -31,6 +32,7 @@ test('calibrates the five TypeScript cases and independently grades the approved
   for (const [i, id] of ids.entries()) {
     const record = JSON.parse(readFileSync(join(evidence, id, 'attempt.json'), 'utf8'));
     assert.match(record.startingRevision, /^[a-f0-9]{40}$/);
+    assert.equal(record.fixtureVersion, id === 'TS-04' ? '2' : '1');
     assert.deepEqual(record.calibration, { baseline: 'rejected', reference: 'accepted' });
     assert.equal(record.profile, id === 'TS-01' ? 'plain' : 'git');
     assert.deepEqual(record.toolchain, versions);
@@ -45,6 +47,13 @@ test('calibrates the five TypeScript cases and independently grades the approved
     assert.deepEqual(edits, { applied: count, unknown: 0 });
     assert.deepEqual(workspace, { state: 'changed', scope: 'within_scope' });
     assert.equal(oracle, 'pass');
+    if (id === 'TS-04') {
+      const log = join(evidence, id, 'state', 'thras', 'sessions', record.sessionId, 'session.jsonl');
+      const events = parseJournalPrefix(readFileSync(log, 'utf8'), record.sessionId);
+      assert(events);
+      assert.deepEqual(events.filter(({ type }) => type === 'tool.started').map(({ data }) => data.name),
+        ['read_file', 'edit_file']);
+    }
   }
   assert.deepEqual(run(), summary, 'resuming a frozen batch does not replace its receipts');
 

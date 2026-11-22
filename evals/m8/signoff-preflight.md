@@ -1,12 +1,14 @@
 # M8 signoff preflight — ticket 15
 
-**Blocked. No signoff schedule is frozen or authorized.** This was an offline check of the published M7 baseline and the M8 build used for v3 smoke against the [M8 acceptance criteria and protocol](../../docs/spec/0001-go-coding-harness/ats.md#215-experimental-protocol-repeatability-baseline-and-ablation). No live slots started, no provider credentials were used, and the private holdout assignment was not opened.
+**Report revision 2 · Blocked. No signoff schedule is frozen or authorized.** This was an offline check of the published M7 baseline and the M8 build used for v3 smoke against the [M8 acceptance criteria and protocol](../../docs/spec/0001-go-coding-harness/ats.md#215-experimental-protocol-repeatability-baseline-and-ablation). No live slots started, no provider credentials were used, and the private holdout assignment was not opened.
 
 ## Comparability follow-up
 
-The [24-case M7/M8 audit](signoff-comparability.md) found a shared task-relevant route for 19 cases using only the public fixture inputs, without using the private assignment. BUG-04 and TS-02–05 are not matched on the pinned profiles. The M8-AC-03 gate stays blocked: do not freeze inputs, draw a new holdout, or drop a case to obtain a matched schedule.
+The [24-case M7/M8 audit and metadata follow-up](signoff-comparability.md) found provisional shared task-relevant routes for 22 cases using public fixtures. BUG-04 and TS-05 remain unmatched on the pinned profiles. The [TS-04 offline grader](typescript-cases.md#ticket-15--ts-04-v2-evidence) independently verifies that read-only inspection can precede the approved edit; the metadata finding is not a final matched attempt. The M8-AC-03 gate stays blocked: do not freeze inputs, draw a new holdout, or drop a case to obtain a matched schedule.
 
-## Verified offline
+For the remediation checkout, `go vet ./...` passed. The full Go suite passed 362 tests and subtests with no test skips, including real LSP and the 60-second Code Mode and 45-second child deadlines. All 39 M8 and BUG-04 Node tests passed; the separate pinned M7 baseline test still fails its expected rounding bug before repair. Owner-only suite logs: `~/.thras-m8-ticket15-remediation.BRuP61/{go-full.jsonl,node-offline.tap}`. These are development checks, not final-build product traces or a fresh isolation proof.
+
+## Verified offline on the earlier preflight revision
 
 - [v3 smoke](live-smoke-v3.md) closes ticket 04 with six independently graded attempts (two passes, four failures). The earlier smoke batches remain separate. [BUG](bug-fixes.md), [TS](typescript-cases.md), and [REF/NODE/CTX/FLOW](completion-slices.md) are the calibration evidence for tickets 05–10. The [named reliability map](reliability.md) is the basis for tickets 11–13. Ticket 14's recorded evidence is the synthetic comparison/scoring tests in [`schedule.test.mjs`](schedule.test.mjs) and [`score.test.mjs`](score.test.mjs); that validates the evaluator, not a real paired run.
 - Clean `git archive` builds with `go build -trimpath` on macOS 26.6.2 arm64, Go 1.25.5, Node 26.9.0:

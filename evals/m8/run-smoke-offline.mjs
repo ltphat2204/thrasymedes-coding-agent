@@ -65,21 +65,8 @@ const smoke = (developmentSmoke ? openSmoke : openOfflineBatch)(evidence, cases,
 })) });
 
 function report(slotId, observations, editCount, approvalCount = editCount) {
-  const result = reportAttempt({ slotId, ...observations });
-  if (slotId === 'TS-04' && result.outcome === 'oracle_pass' && observations.journal?.some(({ type, data }) =>
-    (type === 'tool.started' && data?.name !== 'edit_file') ||
-    (type === 'approval.requested' && data?.call?.name !== 'edit_file'))) {
-    result.outcome = 'wrong_result';
-    result.failureCategory = 'unexpected_tool';
-  }
-  if (!developmentSmoke && result.outcome === 'oracle_pass' && (result.journal !== 'complete' ||
-      result.approvals.requests !== approvalCount || result.approvals.decisions.approved !== approvalCount ||
-      result.edits.applied !== editCount || result.edits.unknown !== 0 ||
-      result.workspace.state !== (editCount === 0 ? 'unchanged' : 'changed'))) {
-    result.outcome = 'invalid_fixture';
-    result.failureCategory = 'missing_attempt_evidence';
-  }
-  return { ...result, evidenceRef: `${model}:${slotId}` };
+  const expected = developmentSmoke ? undefined : { approvals: approvalCount, edits: editCount };
+  return { ...reportAttempt({ slotId, ...observations, expected }), evidenceRef: `${model}:${slotId}` };
 }
 
 function run(command, args, env, cwd, timeout = 30_000) {
@@ -142,7 +129,7 @@ function prepare(id, dir, env) {
     const { versions } = toolchain(tools, workspace, env.HOME);
     const rejected = { 'TS-02': /TS2339: Property 'reason'/, 'TS-03': /oracle\.ts.*TS2344/,
       'TS-04': /TS2307: Cannot find module '@stock\/contracts'/, 'TS-05': /TS2305:.*DeliveryQuote/ }[id];
-    return { workspace, startingRevision, fixtureVersion: '1', edits, prompt, versions,
+    return { fixtureVersion: '1', ...ts, workspace, versions,
       accepted: new RegExp(`^${id} verifier: PASS$`), rejected,
       candidateFailure: new RegExp(`^${id} verifier: FAIL:`),
       grade: () => run(process.execPath, [path('./typescript-oracle.mjs'), id, workspace, tools], env, dir, 50_000) };

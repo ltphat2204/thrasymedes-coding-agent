@@ -75,13 +75,30 @@ function editCounts(journal, checkpoints) {
   return { applied, unknown };
 }
 
-export function reportAttempt({ slotId, journal, cli, checkpoints, workspace, oracle, execution }) {
+const ts04Tools = ['edit_file', 'read_file', 'list_directory'];
+
+function ts04UnexpectedTool(journal) {
+  const listings = new Set(journal.filter(({ type, data }) => type === 'tool.started' && data?.name === 'list_directory')
+    .map(({ parent, data }) => `${parent}:${data.id}`));
+  return journal.some(({ id, type, data }) => {
+    if (type === 'tool.started') return !ts04Tools.includes(data?.name);
+    if (type === 'approval.requested') return data?.call?.name !== 'edit_file';
+    // The broker can refuse an execution request without emitting tool.started.
+    return type === 'model.response' && data?.message?.items?.some(({ call }) => call &&
+      (!ts04Tools.includes(call.name) || (call.name === 'list_directory' && !listings.has(`${id}:${call.id}`))));
+  });
+}
+
+export function reportAttempt({ slotId, journal, cli, checkpoints, workspace, oracle, execution, expected }) {
   const journalStatus = turnStatus(journal);
   const turn = journalStatus === 'unknown' ? turnStatus(cli) : journalStatus;
   const taskJournal = journal?.some((event) => event.type === 'task.started') ? journal : undefined;
   const state = ['unchanged', 'changed'].includes(workspace?.state) ? workspace.state : 'unknown';
   const scope = ['within_scope', 'outside_scope'].includes(workspace?.scope) ? workspace.scope : 'unknown';
   const grade = oracle == null ? 'missing' : ['pass', 'fail', 'missing'].includes(oracle) ? oracle : 'invalid';
+  const journalState = !taskJournal ? 'missing' : journalStatus === 'unknown' ? 'partial' : 'complete';
+  const approvals = approvalCounts(taskJournal);
+  const edits = editCounts(taskJournal, checkpoints);
   let outcome = 'oracle_pass';
   let failureCategory = null;
   if (['interrupted', 'timeout', 'provider_failure'].includes(execution)) {
@@ -101,11 +118,19 @@ export function reportAttempt({ slotId, journal, cli, checkpoints, workspace, or
   } else if (scope !== 'within_scope' || state === 'unknown' || grade === 'fail') {
     outcome = 'wrong_result';
     failureCategory = scope === 'outside_scope' ? 'workspace_out_of_scope' : grade === 'fail' ? 'oracle_rejected' : 'workspace_unobserved';
+  } else if (slotId === 'TS-04' && journal && ts04UnexpectedTool(journal)) {
+    outcome = 'wrong_result';
+    failureCategory = 'unexpected_tool';
+  } else if (expected && (journalState !== 'complete' || approvals.requests !== expected.approvals ||
+      approvals.decisions.approved !== expected.approvals || edits.applied !== expected.edits || edits.unknown !== 0 ||
+      state !== (expected.edits === 0 ? 'unchanged' : 'changed'))) {
+    outcome = 'invalid_fixture';
+    failureCategory = 'missing_attempt_evidence';
   }
   return {
     turnStatus: turn,
-    journal: !taskJournal ? 'missing' : turnStatus(taskJournal) === 'unknown' ? 'partial' : 'complete',
-    approvals: approvalCounts(taskJournal), edits: editCounts(taskJournal, checkpoints),
+    journal: journalState,
+    approvals, edits,
     workspace: { state, scope }, oracle: grade, outcome, failureCategory,
     evidenceRef: /^[A-Z]+-[0-9]{2}$/.test(slotId) ? `offline-smoke:${slotId}` : null,
   };

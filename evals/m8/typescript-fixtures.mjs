@@ -20,6 +20,8 @@ const project = (files) => ({
   ...files,
 });
 
+const aliasRepair = settings(app({ paths: { '@stock/contracts': ['../contracts/src/index.ts'] } }));
+
 const reducer = `import type { Action, Status } from '../../contracts/src/index.js';
 
 export function reduce(status: Status, action: Action): Status {
@@ -89,6 +91,7 @@ export const stockIds = project([{ sku: 'tea' }, { sku: 'rice' }], row => row.sk
     edits: { [contract]: mapper.replace(': any[]', ': R[]') },
   },
   'TS-04': {
+    fixtureVersion: '2',
     startingRevision: '3a63c8b4d5e6495182c452dc56811973a4bad801',
     prompt: 'Repair @stock/contracts resolution in the app tsconfig. Keep the import, project references, and behavior intact. Use the existing workspace sources and pinned toolchain; do not install anything.',
     files: project({
@@ -101,7 +104,8 @@ export function sellable(stock: Stock): number {
 }
 `,
     }),
-    edits: { [appConfig]: settings(app({ paths: { '@stock/contracts': ['../contracts/src/index.ts'] } })) },
+    edits: { [appConfig]: aliasRepair },
+    calls: [['read_file', { path: appConfig }], ['edit_file', { path: appConfig, content: aliasRepair }]],
   },
   'TS-05': {
     startingRevision: '33f2b599a076bd954249529d9d2c20074ae48d12',
