@@ -1,0 +1,9 @@
+{
+  "schema": "thras.m8.holdout-receipt/v1",
+  "sealedAt": "2026-11-22T10:31:50.394Z",
+  "sha256": "321e2a07385752b8be404d93461350e5be1c193614ceef703cd439b6e62952ff",
+  "catalogSha256": "31d749bcdf6dd6cffa0257045b4a1d9b6dc0e92dc054a594c6a2796d45c9e417",
+  "catalogRevision": "ba9b8c1fc110ee040fba55ace6155fc0d8408fb0",
+  "holdoutCount": 6,
+  "developmentCount": 18
+}

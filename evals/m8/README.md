@@ -58,8 +58,8 @@ Stage only the binary and the inert proof scripts, never the real graders, refer
 
 Use this only for a **prospective** suite. The original live smoke remains development evidence; a new seal cannot establish that an earlier split existed.
 
-1. Assign a custodian who does not tune the harness. On a separate account or machine, use a clean checkout of the agreed public catalog revision. Before drawing, verify that no case-specific executable inputs or grader data from that roster were exposed to tuning except the six published smoke cases. If other cases were exposed, stop and version the eligible roster; do not redraw to get a preferred split.
-2. As the custodian, create a local, unsynced private directory outside the checkout, on a filesystem that supports hard links. Use a trusted parent that other accounts cannot replace, with no ACL granting the runner or tuners access. Seal once:
+1. Use a clean checkout of the agreed public catalog revision. Before drawing, verify that tuning has used only the six published smoke cases. If other case inputs or grading data from the roster were exposed to tuning, stop and version the roster; do not redraw to get a preferred split.
+2. As the maintainer, create a local owner-only directory outside the checkout. Keep it out of backups or sync targets shared with the runner. No extra custodian account or encryption is required. Seal once:
 
    ```sh
    umask 077
@@ -68,8 +68,8 @@ Use this only for a **prospective** suite. The original live smoke remains devel
    ```
 
    The draw chooses six cases across at least four families, excludes all six known smoke cases, and leaves 18 development cases. It writes `holdout.private.json` with mode `0600`; never share it, its nonce, or the full development list (the complement reveals the holdout). An existing seal cannot be overwritten in that directory.
-3. After a successful exit and **before the first tuning on this suite**, archive only `receipt.json` in a dated record, such as a retained immutable CI artifact or a signed record with an independently verifiable timestamp. The receipt's `sha256` binds the exact private manifest; `catalogSha256` identifies the input. The local `sealedAt` alone is not proof of timing. The custodian can later compare `shasum -a 256 "$sealed/holdout.private.json"` to the receipt without revealing case data. If receipt publication is interrupted, preserve the private manifest and resolve provenance with the custodian; do not reroll.
-4. Verify the runner cannot read the manifest without printing its contents. Keep the full release history with the custodian and release only the development inputs needed for a task, without letting tuners reconstruct the full development list before signoff. Before live work, finish fixture and oracle calibration, confirm the grader boundary, pin inputs and get separate route, spend, and attempt authorization. Sealing the assignment does not freeze executable fixtures or a signoff schedule and is not authorization to launch.
+3. After a successful exit and **before the first tuning on this suite**, retain only `receipt.json` in the dated project record. The receipt binds the private manifest and catalog by digest. A hash created later does not establish an earlier seal. If publication is interrupted, preserve the private manifest; do not reroll.
+4. Verify the separate runner account cannot read the manifest without printing its contents. The solo maintainer commits not to open the manifest or ask an assistant to read it until the matched builds and grading protocol are frozen. Use the six known development smoke cases for tuning without opening the split. If the assignment is exposed early, keep the evidence and reseal for signoff. This is an operating commitment for the maintainer, not an access control. Before live work, finish calibration, confirm the grader boundary, pin inputs and get separate route, spend, and attempt authorization.
 
 ## Prepare the OpenAI login for M8
 

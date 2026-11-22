@@ -2,6 +2,8 @@
 
 Status: **offline checks and inert separate-account proof passed; live validation blocked.** This is development evidence for [M8-AC-01, M8-AC-02 and M8-AC-05](../../docs/spec/0001-go-coding-harness/ats.md#m8--level-1-internal-pre-pilot-benchmark-and-core-stabilization), not final-build signoff.
 
+**Decision:** Keep the existing M8 signoff requirements. The solo maintainer will keep the sealed assignment in an owner-only location outside the checkout and not open it until the matched builds and grading protocol are frozen. No extra custodian account or timed encryption. This is a maintainer commitment, not a technical guarantee against the maintainer. The separate runner account still must be unable to read the private manifest, graders, or reference fixes. Early disclosure invalidates the assignment for signoff.
+
 ## Pinned candidate
 
 | Input | Provenance |
@@ -21,7 +23,7 @@ Status: **offline checks and inert separate-account proof passed; live validatio
 
 ## Before any live inference
 
-1. **Seal a fresh prospective holdout.** No original dated seal was recorded. Keep the original live attempt as development evidence; do not invent a retrospective seal. Use the [custodian procedure](README.md#seal-a-fresh-private-holdout) to obtain a dated receipt before the first tuning on the new suite. Share receipt metadata only.
+1. **Prospective holdout sealed.** The [dated receipt](holdout-receipt.json) records the exact catalog revision and digest, seal digest, and counts. The manifest remains owner-only at `~/.thras-m8-prospective-holdout-v1/holdout.private.json`; it was not opened by the maintainer assistant. The original live attempt remains development evidence and is not covered by this seal.
 2. **Inert separate-account proof passed.** The operator ran the following command as the Standard runner account (UID 502). The [receipt](isolation.md#bug-04-recovery-candidate) matched the pinned digest above and confirmed three broker read denials in each profile, a blocked Git-backed project check, and an approved plain project process unable to read any of the three inert files. Command retained for reproduction:
 
    ```sh
@@ -30,7 +32,12 @@ Status: **offline checks and inert separate-account proof passed; live validatio
      "$stage/thras" 502 "$HOME/.thras-m8-preflight.Em00E6/inert"
    ```
 
-   The proof used loopback only and spent no live slot. Reconfirm that actual grader inputs remain outside the runner account before launch.
+   The proof used loopback only and spent no live slot. The new manifest is `0600` in a `0700` directory, but the direct runner read test still needs interactive `sudo`. Check it without opening the manifest, and confirm that the actual grader and reference inputs are equally inaccessible before launch:
+
+   ```sh
+   sudo -H -u thras-m8-runner /bin/test ! -r "$HOME/.thras-m8-prospective-holdout-v1/holdout.private.json" \
+     && echo 'PASS: runner cannot read the holdout manifest'
+   ```
 3. **Authorize a separate one-attempt development run.** Proposed limits: one BUG-04 first attempt, `chatgpt` / `gpt-6-luna`, ChatGPT plan only, no paid credits or fallback, human TTY approval. Confirm route/model availability on the dedicated account after approval. Use a new exclusive evidence namespace; do not use the [old launcher](start-live-bug-04.mjs), which is pinned to the original batch namespace. Record attempt start before inference, keep raw traces private, and grade the resulting candidate with the [independent verifier](../bug-04/verify.mjs) under the maintainer account. Record turn status, approvals, edit evidence and independent verdict separately.
 
 The [original live batch](live-smoke.md) stays partial: one started, zero passed, five unstarted. No slot was launched or replaced by this preflight. A fresh BUG-04 pass would validate the recovery on that route, not clear the [M8 pilot gate](verdict.md).
