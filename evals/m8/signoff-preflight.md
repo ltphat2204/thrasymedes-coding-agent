@@ -1,6 +1,13 @@
 # M8 signoff preflight — ticket 15
 
-**Report revision 3 · Blocked. No signoff schedule is frozen or authorized.** This was an offline check of the published M7 baseline and the M8 build used for v3 smoke against the [M8 acceptance criteria and protocol](../../docs/spec/0001-go-coding-harness/ats.md#215-experimental-protocol-repeatability-baseline-and-ablation). No live slots started, no provider credentials were used, and the private holdout assignment was not opened.
+**Report revision 4 · Blocked. No real signoff schedule is frozen or authorized.** This is an offline check of the published M7 baseline and the M8 build used for v3 smoke against the [M8 acceptance criteria and protocol](../../docs/spec/0001-go-coding-harness/ats.md#215-experimental-protocol-repeatability-baseline-and-ablation). No live slots started, no provider credentials were used, and the private holdout assignment was not opened.
+
+## Final-input tooling and fresh named checks
+
+- The [prospective package workflow](README.md#seal-a-fresh-private-holdout) now binds the exact artifact bytes, pinned binaries, recorded qualification for both arms of each case, private eligibility, and the 80-slot schedule. Tests exercise freeze, seal, verification, and refusal cases with synthetic evaluation inputs; this is not qualification of a real replacement suite or a new holdout seal.
+- Clean builds of both pinned revisions reproduced the binary digests below. The pinned M8 revision's reliability runner passed all **43 named checks** for **20 system cases plus memory** on macOS 26.6.2 arm64, with no skips or missing checks. The real Code Mode approval timeout took 60.18 s, the child deadline 45.16 s, and the real CLI/LSP gate 5.02 s. The owner-only evidence index is `.thras-m8-ticket15-tooling.IRqe8K/final-gate/reliability/summary.json` (SHA-256 `e3fd4817a1b450c070bf5bd3cd7ee13f98a33caf7bc65408e389c4d0f94e42c4`). It is a named test index, not a per-case production trace inventory; crash-test variants remain distinct from the pinned CLI.
+- Evaluator verification passed: `go vet ./...`, 362 Go test/subtest passes, and all 57 maintained Node tests with the pinned binaries and toolchain. The separate historical M7 broken-start test still rejects the known rounding bug. Suite logs are in the owner-only directory above.
+- Noninteractive access to the Standard runner is still unavailable (`sudo: a password is required`). Private qualification must not run without the OS boundary. The actual path denials, human Terminal approval/edit proof, exact replacement suite with reviewed provenance and qualification, and per-case final trace evidence remain open. Do not freeze the real package, draw a new holdout, or request live signoff on this record.
 
 ## Comparability follow-up
 

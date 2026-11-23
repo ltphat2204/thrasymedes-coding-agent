@@ -68,24 +68,40 @@ Stage only the binary and the inert proof scripts, never the real graders, refer
 
 ## Seal a fresh private holdout
 
-Use this only for a **prospective** suite. The original live smoke remains development evidence; a new seal cannot establish that an earlier split existed.
+Use this only for an independently reviewed **prospective** suite under the [signoff protocol](../../docs/spec/0001-go-coding-harness/ats.md#215-experimental-protocol-repeatability-baseline-and-ablation). The original [v1 receipt](holdout-receipt.json) is historical; do not open its assignment or use it to decide replacements. The evaluator does not establish provenance, oracle validity, comparable access, or OS isolation by itself.
 
-1. Use a clean checkout of the agreed public catalog revision. Before drawing, verify that tuning has used only the six published smoke cases. If other case inputs or grading data from the roster were exposed to tuning, stop and version the roster; do not redraw to get a preferred split.
-2. As the maintainer, create a local owner-only directory outside the checkout. Keep it out of backups or sync targets shared with the runner. No extra custodian account or encryption is required. Seal once:
+1. The evaluation custodian creates a fresh owner-only directory outside the checkout, out of storage shared with the runner, and sets `sealed` to its absolute path. Use a clean checkout of the agreed evaluator/catalog revision. Establish actual runner isolation before private CLI qualification. Replace holdout candidates whose prior exposure cannot be ruled out; versioning alone does not restore eligibility. Retain the reference outcomes, oracle calibration, and 24-by-2 qualification evidence privately. The independent reviewer checks the exact inputs and shared rules, including [the pinned builds](signoff-preflight.md#verified-offline-on-the-earlier-preflight-revision), and verifies that public disclosures cannot identify the eventual holdout. Do not use the private findings for product tuning.
+2. Populate `final-inputs.json` as described below and freeze it before any tuning on the suite:
 
    ```sh
    umask 077
-   sealed=$(mktemp -d "$HOME/.thras-m8-holdout.XXXXXX")
-   (set -C; node evals/m8/seal-holdout.mjs "$sealed" > "$sealed/receipt.json")
+   node evals/m8/seal-holdout.mjs freeze "$sealed"
    ```
 
-   The draw chooses six cases across at least four families, excludes all six known smoke cases, and leaves 18 development cases. It writes `holdout.private.json` with mode `0600`; never share it, its nonce, or the full development list (the complement reveals the holdout). An existing seal cannot be overwritten in that directory.
-3. After a successful exit and **before the first tuning on this suite**, retain only `receipt.json` in the dated project record. The receipt binds the private manifest and catalog by digest. A hash created later does not establish an earlier seal. If publication is interrupted, preserve the private manifest; do not reroll.
-4. Verify the separate runner account cannot read the manifest without printing its contents. The solo maintainer commits not to open the manifest or ask an assistant to read it until the matched builds and grading protocol are frozen. Use the six known development smoke cases for tuning without opening the split. If the assignment is exposed early, keep the evidence and reseal for signoff. This is an operating commitment for the maintainer, not an access control. Before live work, finish calibration, confirm the grader boundary, pin inputs and get separate route, spend, and attempt authorization.
+   Freeze writes `schedule.private.json` and only accepts a byte-identical schedule on rerun. Before drawing, the independent evidence reviewer records the one authoritative package and its schedule digest in the dated **private** evidence index. Do not draw again from a copy. Then seal once in the recorded directory:
+
+   ```sh
+   receipt=$(node evals/m8/seal-holdout.mjs seal "$sealed") &&
+     (set -C; printf '%s\n' "$receipt" > "$sealed/receipt.json")
+   ```
+
+   The draw chooses six eligible cases across at least four families, excludes the six public smoke IDs, and leaves 18 development cases. It writes `holdout.private.json` once; neither the assignment, nonce, schedule, nor the development complement belongs in the public record.
+3. Publish only the redacted `receipt.json` in the dated project record. If publication is interrupted after sealing, recover the same receipt with `node evals/m8/seal-holdout.mjs verify "$sealed"`; do not redraw. Before using the package, verify it again and compare the returned receipt to the dated original. The digest detects replacement only against that independent record. A fixture or protocol change requires a new version and prospective seal, preserving old evidence.
+4. Verify actual runner denial of the sealed private paths. Recheck oracle calibration before each live batch and complete the [signoff preflight](#signoff-preflight). Neither `seal` nor `verify` launches the product, counts as human approval or authorizes live inference.
+
+### Private final-input format
+
+All artifact references are `{ "path": "relative/path", "sha256": "<64 hex characters>" }` for owner-only regular files under the package directory. Archive all material required to reproduce each fixture and grader, including overlays and dependencies, rather than referencing mutable checkouts or external directories. The tool verifies file bytes, not the claims made inside the artifacts. Do not include credentials.
+
+- Root: `schema` (`thras.m8.final-inputs/v1`), `catalogSha256`, `builds`, `protocol`, `cases`, `repeated`, and `paired`. `builds.M7` and `builds.M8` each contain a pinned `revision` and a `binary` artifact. `protocol` contains `route`, `toolchain`, `operator`, and `budgets` artifacts; include actual launch flags, identities or aliases (not credentials), versions and content pins, inner/outer limits, and staffed approval rules. The ordered `repeated` and `paired` arrays each contain eight preregistered case IDs.
+- Each case: `id`, `baseCommit`, `workspace` (`git` or `plain`), `fixture`, `task`, `oracle`, `reference`, and `profiles.M7` and `profiles.M8`. The last six values are artifacts. Also supply `eligibility` with `status` (`eligible` or `development-only`) and an `evidence` artifact for private source/exposure provenance. Every eligible case must be omittable from a diverse draw.
+- Each case's `qualification` is an artifact containing a JSON object with `inputSha256`, `baseline: "reject"`, `reference: "accept"`, and `M7` and `M8` objects each with `route: "pass"` and a `trace` artifact. Retain the durable actions, budgets and independent oracle outcomes in those evidence bundles. `inputSha256` hashes the UTF-8 bytes (no newline) of `JSON.stringify([catalogSha256, builds, protocol, caseInput])`, using the objects exactly as serialized in `final-inputs.json`. Construct `caseInput` with keys in this order: `id`, `baseCommit`, `workspace`, `fixture`, `task`, `oracle`, `reference`, `profiles`.
+
+`THRAS_M7_BINARY=/absolute/pinned-m7 THRAS_M8_BINARY=/absolute/pinned-m8 node --test evals/m8/seal-holdout.test.mjs` checks the CLI with synthetic cases and the two pinned binaries. It does not read real custody data or execute the binaries.
 
 ## Signoff preflight
 
-Use the [ticket 15 preflight](signoff-preflight.md) before freezing a schedule or requesting live authorization. Before the first authorized live slot, reproduce the [v3 offline loopback check](live-smoke-v3.md) in the runner's actual Terminal with the pinned CLI: have the operator approve an inert edit at the production prompt, then verify both the approval event and the changed file. The scripted Expect drivers are not a substitute for this human check. Have the operator staff each started slot. Do not automate approvals; the inner turn deadline includes approval waits. Preserve local round exhaustion, approval cancellation, and provider quota rejection as separate outcomes. Continue only at never-started slots after verifying the prior receipts and trace hashes; preserve all failures and keep imports private.
+Use the [ticket 15 preflight](signoff-preflight.md) before freezing a schedule or requesting live authorization. Before the first authorized live slot, reproduce the [v3 offline loopback check](live-smoke-v3.md) in the runner's actual Terminal with the pinned CLI: have the operator approve an inert edit at the production prompt, then verify both the approval event and the changed file. The scripted Expect drivers are not a substitute for this human check. Have the operator staff each started slot. Do not automate approvals; the inner turn deadline includes approval waits. Preserve local round exhaustion, approval cancellation, and provider quota rejection as separate outcomes. For any separately authorized signoff, use the slot IDs and order from the verified private schedule, not a regenerated selection. Bind the private batch and all started/finished records to its recorded SHA-256. On continuation verify the seal against the dated receipt, the schedule digest against the batch, and the prior receipts and trace hashes before claiming any never-started slot. Preserve all failures and keep imports private. The controlled offline scorer below does not authorize execution or verify a sealed schedule.
 
 ## Prepare the OpenAI login for M8
 
