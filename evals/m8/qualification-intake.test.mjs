@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 const helper = fileURLToPath(new URL('./qualification-intake.mjs', import.meta.url));
 const run = (...args) => spawnSync(process.execPath, [helper, ...args], { encoding: 'utf8' });
 
-test('plans fresh sibling output paths compatible with the Standard runner launcher', () => {
+test('computes sibling output paths compatible with the Standard runner launcher', () => {
   const home = '/Users/standard-runner';
   for (const arm of ['M7', 'M8']) {
     const result = run('output', home, 'inert-123', arm);
