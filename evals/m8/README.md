@@ -66,6 +66,10 @@ sudo -H -u "$runner" /usr/local/bin/node "$stage/prove-isolation.mjs" \
 
 Stage only the binary and the proof scripts, never the real graders, references, holdout, or a provider credential. For the [actual-path checks](signoff-preflight.md#blocking-gaps), invoke the same script as the runner with `--actual /absolute/file ...` in groups of one to three. The custodian first confirms each target exists and is readable to the owner. The CLI must reject each path as outside the workspace; the plain-directory project process attempts a read-only open without reading bytes, and a missing file is not an access denial. Compare the target-list digest in the returned summary to the custodian's record and keep raw logs private. The inert proof alone is not sufficient. The proof asserts fixture readability, broker denial of all three private reads, and OS-level denial from a separately approved project process in the plain-directory profile. The Git profile instead verifies that the project check is blocked. Retain the result hashes and keep the runner's raw CLI traces private. See the [recorded evidence](isolation.md). This proof uses no live inference and does not authorize the live batch.
 
+## Qualify a private case offline
+
+Use the [private qualification runbook](private-case-qualification.md) before adding a case's receipts to the final-input package.
+
 ## Seal a fresh private holdout
 
 Use this only for an independently reviewed **prospective** suite under the [signoff protocol](../../docs/spec/0001-go-coding-harness/ats.md#215-experimental-protocol-repeatability-baseline-and-ablation). The original [v1 receipt](holdout-receipt.json) is historical; do not open its assignment or use it to decide replacements. The evaluator does not establish provenance, oracle validity, comparable access, or OS isolation by itself.
