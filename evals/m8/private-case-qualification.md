@@ -17,14 +17,14 @@ go build -trimpath -o "$GPT_REVIEW" ./evals/m8/gpt-review
 "$GPT_REVIEW" rehearse "$CUSTODY_ROOT" "$ACCOUNT_ID" "$GPT_MODEL"
 ```
 
-The launcher itself generates the three inert packets; a passing run emits only `{"status":"passed"}` and writes the custody-only gate. In the custody context prepare the following owner-only `0600` files after the pass. JSON files use compact canonical bytes with the fields in the shown order (no trailing newline). No file is read from a fallback path.
+The launcher itself generates the three inert packets; a passing run emits only `{"status":"passed"}` and writes the custody-only `rehearsal.json` gate, including the three attempt IDs. In the custody context prepare the following owner-only `0600` files after the pass. JSON files use compact canonical bytes with the fields in the shown order (no trailing newline). No file is read from a fallback path.
 
 | File | Contents |
 |---|---|
 | `manifest.json` | Object with `cases` (exactly 11 ordered rows). Each row has `ref` (random opaque 32 lowercase hex characters), `fixture`, `task`, `oracle`, `builds`, `profiles`; the latter five bind SHA-256 digests, with arrays ordered M7, M8. The exact manifest bytes determine `batchSha256`. Retain the supporting evidence locally. |
 | `packet.json` | Object with `cases` (same order). Each row has `ref`, `binding` (SHA-256 of the compact manifest row), `source` (`attested` or `missing`), `exposure` (`none`, `known`, or `unknown`), and `calibration` (`verified` or `unverified`). Use `attested`, `none`, and `verified` only when supported by custody evidence. This is the only evidence packet sent. |
 | `settings.txt` | Current custody-side attestation of the approved registration, model, applicable data controls and authorization scope, with the supporting evidence reference. This is reviewed by the custodian, not interpreted by the launcher and never sent. A file alone does not prove settings or retention. |
-| `release.json` | Object with `route` (object with `account`, `model`), `batchSha256`, `packetSha256`, and `settingsSha256`. The independently approved release digest and expected batch digest are required at dispatch. Stop if any setting, packet byte, manifest or approval changes. |
+| `release.json` | Object with `route` (object with `account`, `model`), `batchSha256`, `packetSha256`, `settingsSha256`, `rehearsalSha256` (exact gate bytes), and `expiresUnix` (approval expiry as a Unix timestamp in seconds). The independently approved release digest and expected batch digest are required at dispatch. The custodian must confirm settings are still current; the launcher verifies evidence binding and expiry, not live service policy. Stop if any setting, packet byte, manifest or approval changes. |
 
 ```sh
 "$GPT_REVIEW" review "$CUSTODY_ROOT" "$APPROVED_RELEASE_SHA256" "$BATCH_SHA256"

@@ -28,7 +28,10 @@ func signedInReview(ctx context.Context, pin route, batch, packet string, log io
 
 func oneTurn(ctx context.Context, model agent.Provider, instructions, packet string) (string, error) {
 	response, err := model.Stream(ctx, agent.ModelRequest{Instructions: instructions, History: []agent.Message{{Role: "user", Text: packet}}}, func(string) error { return nil })
-	if err != nil || response == nil || response.StopReason != "final" {
+	if err != nil {
+		return "", err
+	}
+	if response == nil || response.StopReason != "final" {
 		return "", rejected
 	}
 	text := ""
@@ -52,7 +55,8 @@ type outboundGuard struct {
 
 func (g *outboundGuard) RoundTrip(req *http.Request) (*http.Response, error) {
 	url := req.URL
-	if url.Scheme != "https" || url.User != nil || url.RawQuery != "" || url.Fragment != "" {
+	if url.Scheme != "https" || url.User != nil || url.RawQuery != "" || url.ForceQuery || url.Fragment != "" ||
+		url.Opaque != "" || url.RawPath != "" || (req.Host != "" && req.Host != url.Host) {
 		return nil, rejected
 	}
 	switch {
@@ -78,7 +82,7 @@ func (g *outboundGuard) RoundTrip(req *http.Request) (*http.Response, error) {
 		Input        []struct {
 			Role    string `json:"role"`
 			Content string `json:"content"`
-			Type    string `json:"type"`
+			Type    string `json:"type,omitempty"`
 		} `json:"input"`
 		Store   *bool    `json:"store"`
 		Stream  bool     `json:"stream"`
@@ -91,17 +95,23 @@ func (g *outboundGuard) RoundTrip(req *http.Request) (*http.Response, error) {
 		body.Input[0].Role != "user" || body.Input[0].Content != g.packet || (body.Input[0].Type != "" && body.Input[0].Type != "message") {
 		return nil, rejected
 	}
+	// Re-encode the allowlist; never forward ambiguous spellings or shadowed values.
+	approved := marshal(body)
 	request := req.Clone(req.Context())
-	request.Body = io.NopCloser(bytes.NewReader(data))
+	request.Body = io.NopCloser(bytes.NewReader(approved))
+	request.ContentLength = int64(len(approved))
+	request.GetBody = nil
 	g.sent = true
 	response, err := g.next.RoundTrip(request)
-	if err == nil && response != nil && response.Body != nil {
-		response.Body = loggedBody{io.TeeReader(response.Body, g.log), response.Body}
+	if err != nil || response == nil || response.Body == nil {
+		return response, err
 	}
-	return response, err
-}
-
-type loggedBody struct {
-	io.Reader
-	io.Closer
+	const maxProviderBody = 1 << 20
+	raw, err := io.ReadAll(io.TeeReader(io.LimitReader(response.Body, maxProviderBody+1), g.log))
+	closeErr := response.Body.Close()
+	if err != nil || closeErr != nil || len(raw) > maxProviderBody {
+		return nil, rejected
+	}
+	response.Body = io.NopCloser(bytes.NewReader(raw))
+	return response, nil
 }

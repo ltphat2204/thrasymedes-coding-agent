@@ -25,6 +25,8 @@ const maxFile = 32 << 10
 
 var (
 	refID    = regexp.MustCompile(`^[a-f0-9]{32}$`)
+	shaID    = regexp.MustCompile(`^[a-f0-9]{64}$`)
+	reviewID = regexp.MustCompile(`^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$`)
 	modelID  = regexp.MustCompile(`^gpt-[a-zA-Z0-9][a-zA-Z0-9_.:-]{0,194}$`)
 	rejected = errors.New("review gate rejected")
 )
@@ -60,15 +62,18 @@ type packet struct {
 }
 
 type release struct {
-	Route    route  `json:"route"`
-	Batch    string `json:"batchSha256"`
-	Packet   string `json:"packetSha256"`
-	Settings string `json:"settingsSha256"`
+	Route     route  `json:"route"`
+	Batch     string `json:"batchSha256"`
+	Packet    string `json:"packetSha256"`
+	Settings  string `json:"settingsSha256"`
+	Rehearsal string `json:"rehearsalSha256"`
+	Expires   int64  `json:"expiresUnix"`
 }
 
 type gate struct {
-	Route    route  `json:"route"`
-	Launcher string `json:"launcherSha256"`
+	Route    route     `json:"route"`
+	Launcher string    `json:"launcherSha256"`
+	Attempts [3]string `json:"attempts"`
 }
 
 type decision struct {
@@ -111,7 +116,7 @@ func run(ctx context.Context, args []string, out io.Writer, launcher string, rev
 	switch args[0] {
 	case "rehearse":
 		pin := route{args[2], args[3]}
-		if !valid(pin) || rehearse(ctx, root, gate{pin, launcher}, review) != nil {
+		if !valid(pin) || rehearse(ctx, root, gate{Route: pin, Launcher: launcher}, review) != nil {
 			return fail(out)
 		}
 		fmt.Fprintln(out, `{"status":"passed"}`)
@@ -151,12 +156,18 @@ func loadRelease(root, approvalSHA, expectedBatch, launcher string) (release, pa
 	var approved release
 	var outbound packet
 	if data, err := read(root, "release.json"); err != nil || sha(data) != approvalSHA || !canonical(data, &approved) ||
-		!valid(approved.Route) || approved.Batch != expectedBatch {
+		!valid(approved.Route) || approved.Batch != expectedBatch || time.Now().Unix() >= approved.Expires {
 		return approved, outbound, rejected
 	}
 	var rehearsal gate
-	if data, err := read(root, "rehearsal.json"); err != nil || !canonical(data, &rehearsal) || rehearsal != (gate{approved.Route, launcher}) {
+	if data, err := read(root, "rehearsal.json"); err != nil || sha(data) != approved.Rehearsal || !canonical(data, &rehearsal) ||
+		rehearsal.Route != approved.Route || rehearsal.Launcher != launcher {
 		return approved, outbound, rejected
+	}
+	for _, id := range rehearsal.Attempts {
+		if !reviewID.MatchString(id) {
+			return approved, outbound, rejected
+		}
 	}
 	if settings, err := read(root, "settings.txt"); err != nil || sha(settings) != approved.Settings {
 		return approved, outbound, rejected
@@ -178,7 +189,7 @@ func loadRelease(root, approvalSHA, expectedBatch, launcher string) (release, pa
 			return approved, outbound, rejected
 		}
 		for _, digest := range []string{exact.Fixture, exact.Task, exact.Oracle, exact.Builds[0], exact.Builds[1], exact.Profiles[0], exact.Profiles[1]} {
-			if !provider.ValidChatGPTAccountID(digest) { // same lowercase SHA-256 format
+			if !shaID.MatchString(digest) {
 				return approved, outbound, rejected
 			}
 		}
@@ -192,7 +203,7 @@ func rehearse(ctx context.Context, root string, pin gate, review reviewer) error
 	if _, err := os.Lstat(filepath.Join(root, "rehearsal.json")); !os.IsNotExist(err) {
 		return rejected
 	}
-	for _, mode := range []string{"complete", "exposed", "missing"} {
+	for number, mode := range []string{"complete", "exposed", "missing"} {
 		var sample packet
 		for i := range sample.Cases {
 			digest := sha([]byte(fmt.Sprintf("synthetic-%s-%d", mode, i)))
@@ -209,10 +220,11 @@ func rehearse(ctx context.Context, root string, pin gate, review reviewer) error
 		}
 		// Synthetic batch identity is domain separated from real manifest bytes.
 		batch := sha(append([]byte("ticket-20-synthetic:"), marshal(sample)...))
-		result, _, _, err := attempt(ctx, root, pin.Route, batch, sample, review)
+		result, _, id, err := attempt(ctx, root, pin.Route, batch, sample, review)
 		if err != nil || result != (decision{want, batch, cases, cases}) {
 			return rejected
 		}
+		pin.Attempts[number] = id
 	}
 	return put(root, "rehearsal.json", marshal(pin))
 }
@@ -227,12 +239,14 @@ func attempt(ctx context.Context, root string, pin route, batch string, evidence
 	if err != nil {
 		return decision{}, dir, id, err
 	}
-	defer log.Close()
 	prompt, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()
 	text, err := review(prompt, pin, batch, string(marshal(evidence)), log)
 	if err != nil {
-		fmt.Fprintln(log, "\nreview transport or stream failed")
+		_, writeErr := fmt.Fprintf(log, "\nreview transport or stream failed: %v\n", err)
+		err = errors.Join(err, writeErr)
+	}
+	if err := errors.Join(err, log.Close()); err != nil {
 		return decision{}, dir, id, err
 	}
 	answer, err := parseDecision(text, batch)
