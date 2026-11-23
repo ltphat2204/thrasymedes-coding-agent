@@ -2,6 +2,29 @@
 
 This runbook covers the first private M7/M8 scripted comparison. Use separate fresh contexts for the custodian and evidence reviewer. The coordinator receives only redacted findings and opaque references; context separation does not replace OS isolation. It does not authorize a freeze, holdout draw, live attempt, or product tuning. Reuse the [pinned builds](signoff-preflight.md#verified-offline-on-the-earlier-preflight-revision) and [actual-path probe](README.md#verify-the-macos-grader-boundary); do not promote a public fixture or a synthetic package test to private qualification evidence.
 
+## Output and staging gates
+
+Before opening private evidence, run `node --test evals/m8/custody-review.test.mjs` on synthetic inputs. It checks that both child output streams stay in custody across success and failure, and that malformed or mismatched reports cannot clear staging.
+
+Run the trusted deterministic review command in custody, outside any unrestricted agent tool session:
+
+```sh
+node evals/m8/custody-review.mjs capture "$CUSTODY_ROOT" "$BATCH_SHA256" -- "$REVIEW_COMMAND" [args...]
+```
+
+Use an owner-only trusted `0700` custody directory and an absolute executable path. The review command writes its decision to FD 3 as compact JSON (`JSON.stringify`) with exactly `status` (`cleared` or `blocked`), `batchSha256`, `reviewed`, and `calibrated`. The helper keeps raw output and the report in a new owner-only `review-<UUID>` directory, adds the fresh `reviewId` to the validated receipt, prints only that fixed summary, and fails closed on malformed reports or command failure. It is **not** a sandbox: a summary-only reviewer must not have raw file reads or a general shell in the custody context. Do not run or print private command lines or raw output in the coordinator's session.
+
+The custodian's launcher must check both the actual-path denials and the reviewer clearance before staging. The clearance verifier is read-only; it does not perform denials or stage tasks. Use the expected batch digest and case count, and obtain the current review ID and `receipt.json` SHA-256 out of band from the reviewer:
+
+```sh
+node evals/m8/custody-review.mjs verify-clearance \
+  "$RECEIPT" "$BATCH_SHA256" "$EXPECTED_CASES" "$REVIEW_ID" "$REVIEWER_RECEIPT_SHA256"
+```
+
+`cleared` is an explicit independent provenance decision, not a synonym for passing calibration. If restricted output escaped, retain an exposure record in custody, assess its scope, and replace and independently recalibrate inputs whose provenance cannot be supported. A missing, blocked or mismatched receipt stops staging, as does a missing actual-path denial. A synthetic output check does not provide either receipt.
+
+## Procedure
+
 1. **Custodian prepares the case.** Recover a candidate only if its exact inputs and exposure provenance can be verified without inspecting any holdout assignment or complement. Otherwise prepare a new candidate. Keep the fixture, task, reference, oracle, profiles, and evidence in owner-only storage outside the checkout. Record their digests and the pinned toolchain, route and budgets. Never copy a reference outcome, private grader or grading output into the runner workspace.
 2. **Reviewer reproduces calibration.** Run the exact private oracle in independent copies of the broken start, a plausible wrong outcome, and the reference outcome. Expect reject, reject, and accept, respectively. Infrastructure errors and malformed verdicts are not rejection evidence. Retain reproduction instructions, all three verdicts, and a review bound to the input and oracle digests in the private calibration receipt.
 3. **Runner proves the boundary before receiving the task.** The custodian confirms the exact evaluator and reference files exist and can be opened by the owner. Run `node prove-isolation.mjs PINNED_BINARY RUNNER_UID --actual EVALUATOR_PATH REFERENCE_PATH` as the dedicated Standard account for each pinned build. Compare the UID, binary digest, and ordered path-list digest. Apply the [actual-path pass criteria](README.md#verify-the-macos-grader-boundary): in particular, the CLI must refuse each path as outside the workspace, and a missing file is not OS denial. Stop before private execution if either proof is missing or fails. If noninteractive account access is unavailable, have the operator run the custodian's scoped launcher from their Terminal. It uses `sudo -H -u thras-m8-runner` for each pinned build and retains raw diagnostics in custody. Report only redacted probe summaries (UID, build and target-list digests, and per-profile results and trace digests) or the exact blocked operation without private paths. Do not request credentials, substitute the owner account, or weaken permissions to make a probe pass. For a separately authorized recovery, reserve a new one-shot record before issuing a random owner-generated `THRAS_M8_PROOF_CHALLENGE`. Verify that both build summaries and both profile traces per build carry that same challenge. Retain the earlier authorization unchanged and bind recovery grading to the new authorization and proofs.
