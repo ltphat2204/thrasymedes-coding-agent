@@ -4,7 +4,9 @@
 
 **What to build:** Turn the 11 BUG and TS coverage obligations into one reviewed, matched evidence bundle for the exact final inputs.
 
-**Blocked by:** [19 — Qualify one private case end to end](19-qualify-one-private-case-end-to-end.md).
+**Depends on:** [19 — Qualify one private case end to end](19-qualify-one-private-case-end-to-end.md) (complete).
+
+**Blocked by:** Fresh independent provenance clearance for the exact 11-case batch.
 
 **Status:** needs-triage — private qualification blocked at custody review
 
@@ -22,3 +24,5 @@ Offline preparation and independent review covered 11/11 obligations. The review
 Both clean archived builds reproduced the published binary digests. Local synthetic launch checks passed on both builds and profiles, including read-only LSP in the plain profile. They ran as the owner, not the Standard runner. Noninteractive access to the Standard runner requires a password, so once custody clears the batch, finish and verify the scoped staffed Terminal handoff. Prove exact-path denial on both builds before staging; then collect and independently grade the exact production CLI attempts, including integrated TS discovery, approvals and edits. There are **0/22** qualification receipts and no private task was staged or run. No freeze, draw or live run occurred.
 
 Repository verification: `go vet ./...`; 362 Go test/subtest passes with the real LSP and deadline checks enabled; 61 maintained Node tests passed. The separate historical M7 negative control still rejected the broken rounding result. These are not private qualification evidence.
+
+The synthetic custody output canary passed (3/3), and clean rebuilds matched both published binary digests. The canary does not establish provenance. The next step is to retain the exposure assessment in custody and obtain a fresh independent decision via the [output and staging gates](../../../evals/m8/private-case-qualification.md#output-and-staging-gates). The coordinator needs only the redacted clearance for the exact 11-case batch, with the batch digest, current review ID and out-of-band receipt digest. Until that clearance is verified, do not stage inputs or issue the runner handoff. Independent qualification receipts: **0 of 22** (two builds per case).
