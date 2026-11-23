@@ -6,7 +6,27 @@ This runbook covers the first private M7/M8 scripted comparison. Use separate fr
 
 Before opening private evidence, run `node --test evals/m8/custody-review.test.mjs` on synthetic inputs. It checks that both child output streams stay in custody across success and failure, and that malformed or mismatched reports cannot clear staging.
 
-Run the trusted deterministic review command in custody, outside any unrestricted agent tool session:
+### Ticket 20: restricted reviewer launch
+
+From a separate custody context on macOS, rehearse with the exact trusted Pi **JavaScript CLI entry point** and Node runtime to be used for review (not the shell shim that tracks the latest version):
+
+```sh
+M8_REVIEW_PI="$PI_CLI_JS" node --test evals/m8/restricted-review.test.mjs
+```
+
+A skipped or failed rehearsal blocks opening private evidence. The test uses a synthetic loopback provider, not a real provenance reviewer. Before using private inputs, the custodian must verify that the real provider is a trusted local inference service under custody, listening only on loopback at the selected port, serving model ID `custody-reviewer`, with no forwarding, telemetry, or logs outside custody. Rehearse with synthetic data on that deployment as well. Do not substitute an external API, proxy or ordinary subagent.
+
+The custodian assembles `review-packet.md` (owner-only `0600`, in the trusted `0700` custody root), including the complete provenance and calibration evidence and the exact ordered 11-case manifest and its fixture, task, oracle, build and profile bindings. Do not include a holdout assignment or complement. The expected batch digest is the SHA-256 of these exact packet bytes. Before staging, independently check that the manifest in the reviewed packet matches the exact inputs to be staged; a structurally valid receipt alone does not prove provenance or actual-path denial.
+
+```sh
+node evals/m8/custody-review.mjs review-ticket-20 "$CUSTODY_ROOT" "$BATCH_SHA256" "$PI_CLI_JS" "$REVIEW_PORT"
+```
+
+The launcher verifies and snapshots the packet, starts fresh Pi without tools, MCP, project context or saved sessions, and restricts network access to the selected loopback port using macOS `sandbox-exec`. It trusts the pinned Pi/Node code: this is not filesystem isolation from the custody OS account. The reviewer sees only the supplied packet; if more evidence or independent reproduction is needed, block rather than enabling tools. The JSON event stream and stderr stay in the owner-only attempt directory. Only a validated decision and receipt metadata leave via stdout; launch or validation failure emits only `{"status":"error"}` and creates no receipt. Run privately: the coordinator must not see the invocation, packet, raw streams or provider logs.
+
+### Deterministic capture helper
+
+For a trusted deterministic command (not a substitute for the Ticket 20 reviewer), use the capture helper in custody, outside any unrestricted agent tool session:
 
 ```sh
 node evals/m8/custody-review.mjs capture "$CUSTODY_ROOT" "$BATCH_SHA256" -- "$REVIEW_COMMAND" [args...]
