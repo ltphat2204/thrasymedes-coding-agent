@@ -11,16 +11,19 @@ Before opening private evidence, run `node --test evals/m8/custody-review.test.m
 From a separate custody context on macOS, rehearse with the exact trusted Pi **JavaScript CLI entry point** and Node runtime to be used for review (not the shell shim that tracks the latest version):
 
 ```sh
-M8_REVIEW_PI="$PI_CLI_JS" node --test evals/m8/restricted-review.test.mjs
+(umask 077; M8_REVIEW_PI="$PI_CLI_JS" node --test evals/m8/restricted-review.test.mjs \
+  >"$SYNTHETIC_CUSTODY_ROOT/rehearsal.log" 2>&1)
 ```
 
-A skipped or failed rehearsal blocks opening private evidence. The test uses a synthetic loopback provider, not a real provenance reviewer. Before using private inputs, the custodian must verify that the real provider is a trusted local inference service under custody, listening only on loopback at the selected port, serving model ID `custody-reviewer`, with no forwarding, telemetry, or logs outside custody. Rehearse with synthetic data on that deployment as well. Do not substitute an external API, proxy or ordinary subagent.
+A skipped or failed rehearsal blocks opening private evidence; require zero skips and zero failures in the custody-local test report. Report only pass or blocked to the coordinator, not the test log. The test uses a synthetic loopback provider, not a real provenance reviewer. Before using private inputs, the custodian must verify that the real provider is a trusted local inference service under custody, listening only on loopback at the selected port, serving model ID `custody-reviewer`, with no forwarding, telemetry, or logs outside custody. Do not substitute an external API, proxy or ordinary subagent.
 
 The custodian assembles `review-packet.md` (owner-only `0600`, in the trusted `0700` custody root), including the complete provenance and calibration evidence and the exact ordered 11-case manifest and its fixture, task, oracle, build and profile bindings. Do not include a holdout assignment or complement. The expected batch digest is the SHA-256 of these exact packet bytes. Before staging, independently check that the manifest in the reviewed packet matches the exact inputs to be staged; a structurally valid receipt alone does not prove provenance or actual-path denial.
 
 ```sh
 node evals/m8/custody-review.mjs review-ticket-20 "$CUSTODY_ROOT" "$BATCH_SHA256" "$PI_CLI_JS" "$REVIEW_PORT"
 ```
+
+Before preparing a private packet, run that same command with fresh synthetic-only custody roots against the real deployment: one packet with complete synthetic evidence and one with a known synthetic exposure. Require respectively a validated `cleared` receipt (exit 0) and a validated `blocked` receipt (exit 1), both with the expected packet digest and counts and no raw output outside custody. The custodian enforces this stop before making private inputs available; the launcher does not attest to local provider behavior.
 
 The launcher verifies and snapshots the packet, starts fresh Pi without tools, MCP, project context or saved sessions, and restricts network access to the selected loopback port using macOS `sandbox-exec`. It trusts the pinned Pi/Node code: this is not filesystem isolation from the custody OS account. The reviewer sees only the supplied packet; if more evidence or independent reproduction is needed, block rather than enabling tools. The JSON event stream and stderr stay in the owner-only attempt directory. Only a validated decision and receipt metadata leave via stdout; launch or validation failure emits only `{"status":"error"}` and creates no receipt. Run privately: the coordinator must not see the invocation, packet, raw streams or provider logs.
 
@@ -34,7 +37,7 @@ node evals/m8/custody-review.mjs capture "$CUSTODY_ROOT" "$BATCH_SHA256" -- "$RE
 
 Use an owner-only trusted `0700` custody directory and an absolute executable path. The review command writes its decision to FD 3 as compact JSON (`JSON.stringify`) with exactly `status` (`cleared` or `blocked`), `batchSha256`, `reviewed`, and `calibrated`. The helper keeps raw output and the report in a new owner-only `review-<UUID>` directory, adds the fresh `reviewId` to the validated receipt, prints only that fixed summary, and fails closed on malformed reports or command failure. It is **not** a sandbox: a summary-only reviewer must not have raw file reads or a general shell in the custody context. Do not run or print private command lines or raw output in the coordinator's session.
 
-The custodian's launcher must check both the actual-path denials and the reviewer clearance before staging. The clearance verifier is read-only; it does not perform denials or stage tasks. Use the expected batch digest and case count, and obtain the current review ID and `receipt.json` SHA-256 out of band from the reviewer:
+The custodian's launcher must check both the actual-path denials and the reviewer clearance before staging. The clearance verifier is read-only; it does not perform denials or stage tasks. Use the expected batch digest and case count, and obtain the current review ID and `receipt.json` SHA-256 out of band from the independent reviewer context. In custody, that context hashes the retained file (`shasum -a 256 "$RECEIPT"`) and delivers only the digest and review ID over the agreed separate channel, not the command output containing the path. Do not derive this attestation from the coordinator's copy of stdout. Verify in custody:
 
 ```sh
 node evals/m8/custody-review.mjs verify-clearance \

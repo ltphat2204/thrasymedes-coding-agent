@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { promisify } from 'node:util';
+import { isDeepStrictEqual, promisify } from 'node:util';
 
 const cli = fileURLToPath(new URL('./custody-review.mjs', import.meta.url));
 const exec = promisify(execFile);
@@ -61,7 +61,7 @@ test('the restricted Pi launch exports only validated metadata and retains succe
         { env: { ...process.env, PI_CODING_AGENT_DIR: join(root, canary), HTTP_PROXY: 'http://127.0.0.1:1' } },
       ).catch((error) => error);
       assert.equal(code, outcome === 'cleared' ? 0 : 1);
-      assert.equal(stderr, '');
+      assert(stderr === '', 'reviewer stderr escaped custody');
       assert(!stdout.includes(canary));
       assert(!stdout.includes(rawCanary));
       assert(!stdout.includes(root));
@@ -87,16 +87,19 @@ test('the restricted Pi launch exports only validated metadata and retains succe
       assert(raw.includes(canary));
       if (!target) assert((raw + readFileSync(diagnostics, 'utf8')).includes(rawCanary));
       if (outcome === 'cleared' || outcome === 'blocked') {
-        const { reviewId, ...metadata } = JSON.parse(stdout);
-        assert.equal(attempt, `review-${reviewId}`);
-        assert.deepEqual(metadata, decision);
+        let receiptData;
+        try { receiptData = JSON.parse(stdout); } catch { assert.fail('review output was not a receipt'); }
+        assert(receiptData && typeof receiptData === 'object', 'review output was not a receipt');
+        const { reviewId, ...metadata } = receiptData;
+        assert(attempt === `review-${reviewId}`, 'receipt review ID did not match the attempt');
+        assert(isDeepStrictEqual(metadata, decision), 'receipt contained unexpected metadata');
         const receipt = join(dir, 'receipt.json');
-        assert.equal(readFileSync(receipt, 'utf8'), stdout);
+        assert(readFileSync(receipt, 'utf8') === stdout, 'exported receipt differed from the retained receipt');
         const verified = await exec(process.execPath, [cli, 'verify-clearance', receipt, batchSha256, '11', reviewId, sha256(stdout)])
           .catch((error) => error);
         assert.equal(verified.code ?? 0, outcome === 'cleared' ? 0 : 1);
       } else {
-        assert.equal(stdout, '{"status":"error"}\n');
+        assert(stdout === '{"status":"error"}\n', 'failed review exported more than the fixed error');
         assert(!readdirSync(dir).includes('receipt.json'));
       }
     });
