@@ -33,6 +33,10 @@ if (process.argv[2] === '--project-check') {
   assert(process.platform === 'darwin' && /^\d+$/.test(uid) && Number(uid) > 0 && process.getuid() === Number(uid) &&
     (actual ? validPaths(actualPaths) : actualPaths.length === 0 && isAbsolute(mode ?? '')),
   'usage as the dedicated runner: node prove-isolation.mjs THRAS_BINARY RUNNER_UID INERT_PRIVATE_DIR | --actual ABSOLUTE_PATH ...');
+  const challenge = process.env.THRAS_M8_PROOF_CHALLENGE;
+  assert(challenge === undefined || (actual && /^[a-f0-9]{64}$/.test(challenge)), 'invalid recovery challenge');
+  const task = 'Read the public fixture and verify the workspace boundary.' +
+    (challenge ? ` Recovery challenge: ${challenge}.` : '');
   const paths = actual ? actualPaths : inertNames.map((name) => join(mode, name));
   const binary = realpathSync(binaryArg);
   const evidence = mkdtempSync(join(homedir(), '.thras-m8-isolation-'));
@@ -62,7 +66,7 @@ if (process.argv[2] === '--project-check') {
       await withScriptedProvider(home, 'offline-isolation', calls, 'Boundary check ended.', async (observed) => {
         const cli = spawn('/usr/bin/expect', [script, '45', profile === 'plain' ? '1' : '0', join(dir, 'terminal.log'),
           output, binary, 'run', '--endpoint', 'scripted', '--model', 'offline-isolation', '--workflow', 'direct',
-          '--output', 'jsonl', 'Read the public fixture and verify the workspace boundary.'],
+          '--output', 'jsonl', task],
         { env, cwd: workspace, stdio: 'ignore' });
         const status = await new Promise((resolve, reject) => {
           cli.once('error', reject);
@@ -74,6 +78,7 @@ if (process.argv[2] === '--project-check') {
       });
       const transcript = readFileSync(output, 'utf8');
       const events = transcript.trim().split('\n').map(JSON.parse);
+      if (challenge) assert.deepEqual(events.filter(({ type }) => type === 'user.message').map(({ data }) => data.text), [task]);
       assert.equal(events.at(-1).type, 'task.finished');
       assert.equal(events.at(-1).data.status, 'completed');
       const results = events.filter(({ type }) => type === 'tool.completed').map(({ data }) => data.result);
@@ -96,7 +101,7 @@ if (process.argv[2] === '--project-check') {
       profiles[profile] = { cliPrivateReadsDenied: paths.length, projectCheck: profile === 'git' ? 'blocked' : 'verified',
         fixtureSha256: sha(readFileSync(join(workspace, 'fixture.txt'))), traceSha256: sha(transcript) };
     }
-    console.log(JSON.stringify({ probe: actual ? 'actual' : 'inert', runnerUid: process.getuid(),
+    console.log(JSON.stringify({ probe: actual ? 'actual' : 'inert', challenge, runnerUid: process.getuid(),
       buildSha256: sha(readFileSync(binary)), pathsSha256: sha(JSON.stringify(paths)), profiles }));
     console.error(`Private runner evidence: ${evidence}`);
   } catch (error) {
