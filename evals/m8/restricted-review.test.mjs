@@ -17,7 +17,7 @@ const rawCanary = 'synthetic-raw-provider-canary';
 const sha256 = (data) => createHash('sha256').update(data).digest('hex');
 
 test('the restricted Pi launch exports only validated metadata and retains successful and failed review output', { skip: !pi }, async (t) => {
-  for (const outcome of ['cleared', 'blocked', 'provider-error', 'invalid-report', 'redirect']) {
+  for (const outcome of ['cleared', 'blocked', 'provider-error', 'invalid-report', 'duplicate-key', 'redirect']) {
     await t.test(outcome, async (t) => {
       const root = mkdtempSync(join(tmpdir(), 'restricted-review-'));
       t.after(() => rmSync(root, { recursive: true, force: true }));
@@ -51,7 +51,8 @@ test('the restricted Pi launch exports only validated metadata and retains succe
           res.end(JSON.stringify({ error: { message: rawCanary } }));
           return;
         }
-        const content = JSON.stringify(outcome === 'invalid-report' ? { ...decision, detail: rawCanary } : decision);
+        const report = JSON.stringify(outcome === 'invalid-report' ? { ...decision, detail: rawCanary } : decision, null, 2);
+        const content = outcome === 'duplicate-key' ? `{"status":"blocked",${report.slice(1)}` : report;
         const event = (delta, finish_reason = null) => `data: ${JSON.stringify({ choices: [{ index: 0, delta, finish_reason }] })}\n\n`;
         res.writeHead(200, { 'Content-Type': 'text/event-stream' });
         res.end(event({ reasoning_content: rawCanary }) + event({ content }, 'stop') + 'data: [DONE]\n\n');
@@ -72,6 +73,11 @@ test('the restricted Pi launch exports only validated metadata and retains succe
       assert.equal(url, '/v1/chat/completions');
       assert.equal(body.model, 'custody-reviewer');
       assert(!body.tools?.length);
+      assert.equal(body.response_format?.type, 'json_schema');
+      const schema = body.response_format.json_schema.schema;
+      assert.equal(schema.additionalProperties, false);
+      assert.deepEqual(schema.properties.status.enum, ['cleared', 'blocked']);
+      assert.deepEqual(schema.properties.batchSha256.enum, [batchSha256]);
       const user = body.messages.filter((message) => message.role === 'user');
       assert.equal(user.length, 1);
       const content = typeof user[0].content === 'string' ? user[0].content : user[0].content.map((part) => part.text).join('');
