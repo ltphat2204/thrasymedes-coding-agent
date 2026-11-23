@@ -10,6 +10,14 @@ Before opening private evidence, run `node --test evals/m8/custody-review.test.m
 
 [ADR 0019](../../docs/adr/0019-scope-gpt-disclosure-for-ticket-20.md) authorizes only an approved minimum-disclosure packet to signed-in GPT after synthetic rehearsal on that exact route. Follow the [working spec](../../.scratch/m8-internal-benchmark/ticket-20-gpt-reviewer-spec.md). Run privately in the custody context. Do not invoke a real review until the custodian has verified the approved route and its applicable account/service data controls, and verified and approved the exact packet. No local model or fallback.
 
+#### Verify the account before release
+
+In the user's signed-in browser, select the same ChatGPT account and workspace as the Thrasymedes registration. Check the app's connection in [Settings → Usage](https://chatgpt.com/settings/usage) and verify applicable [Data Controls](https://help.openai.com/en/articles/7730893-data-controls-in-chatgpt) (including **Improve the model for everyone** for a personal workspace, or the applicable managed workspace policy). Record the workspace type, observed control state, check date, and supporting evidence in custody. Do not send screenshots, account identities, cookies, or tokens to the coordinator. If the registration or the controls that apply to it cannot be verified, keep the release blocked.
+
+The [Sign in with ChatGPT route guide](https://developers.openai.com/siwc/token-sharing-open-source) binds the OAuth registration to the selected workspace and documents `store: false` for plan Responses requests. Neither that flag nor the training toggle establishes zero retention. Do not assume that API-key retention terms or documentation for a first-party ChatGPT/Codex interface apply to this signed-in route; record only what is verified and obtain clarification before dispatch if applicability remains unknown.
+
+#### Rehearse and release
+
 Build the maintainer-only launcher and rehearse before adding private inputs to a fresh owner-only `0700` custody root. Use the explicit active registration ID configured for the approved review (`thras accounts list openai` in custody) and exact approved GPT model slug. Do not put credentials into any input file. Reuse the exact built binary and root for the authorized review; account/model or binary changes require a fresh rehearsal.
 
 ```sh
