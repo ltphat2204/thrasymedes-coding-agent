@@ -37,6 +37,22 @@ The runner records the tested source and reference build digest, per-package Go 
 
 The map identifies regression checks for the catalog. Final-build evidence must still establish every catalog assertion, preserve inspectable traces, and record the environment. The single-user offline runner does not establish the separate grader isolation requirement.
 
+## Pinned production trace evidence (partial)
+
+Run the standalone LSP proof with the exact M8 signoff binary, a [pinned TS-01 toolchain](../ts-01/README.md), and a new owner-only directory outside the checkout:
+
+```sh
+private=$(mktemp -d "$HOME/.thras-m8-production-lsp.XXXXXX")
+node evals/m8/prove-production-lsp.mjs "$PINNED_M8" "$TOOLS" "$private"
+```
+
+This uses a fresh plain copy of the TS-01 fixture and a local scripted provider. It runs the **production CLI**, not a Go test executable, with the real language server and again without a server on the executable path. It saves both JSONL streams, the advertised tool lists, the per-session journals, and a summary binding the CLI and trace digests.
+
+- **SYS-LSP-01, navigation and fallback:** The pinned M8 executable passed on macOS with TypeScript 5.8.3 and Language Server 4.4.1. The real server returned one app-to-core definition, seven references spanning three packages, and zero diagnostics on the clean fixture. When the server was unavailable, LSP tools were not offered and an ordinary source read still worked. Owner-only index: `.thras-m8-production-traces.uvmUrG/recheck/production-lsp/summary.json`, SHA-256 `2f15538735d529e033eebc2d92abc4d5716e9be1b8975abcfd900039499a9db3`. Stale diagnostics and process cancellation are still only covered by the named test runs.
+- **SYS-CTX-03, normal continuation only:** The pinned production CLI completed the public CTX-02 fixture in two processes. The resumed phase reopened the same journal with its prior prefix intact; the independent oracle accepted the two separately approved edits. Owner-only receipt: `.thras-m8-production-traces.uvmUrG/context/CTX-02/attempt.json`, SHA-256 `9e09a7189d1a8b1b31c9c354c9c163f3be438e80a49e7c47508f8b0e42992576`. This is a clean restart, not the required crash, concurrent writer, or truncated-journal evidence.
+
+These are public-fixture offline traces; they do not qualify the private exact suite or clear the full per-case final-build trace gate.
+
 ## Development evidence
 
 On macOS 26.6.2 arm64, Go 1.25.5 and Node.js 26.9.0, targeted checks on the M7-based development checkout passed for bounded provider cooldown, interrupted provider streams, account isolation, compaction and crash recovery, Code Mode worker verification and cancellation, memory, writer leases, interrupted child edits, worktree creation, and workspace restore. The BUG-04 and TS-01 independent gates passed. TS-01 used pnpm 10.22.0, TypeScript 5.8.3, and TypeScript Language Server 4.4.1.
