@@ -8,6 +8,34 @@ Before opening private evidence, run `node --test evals/m8/custody-review.test.m
 
 ### Ticket 20: restricted reviewer launch
 
+[ADR 0019](../../docs/adr/0019-scope-gpt-disclosure-for-ticket-20.md) authorizes only an approved minimum-disclosure packet to signed-in GPT after synthetic rehearsal on that exact route. Follow the [working spec](../../.scratch/m8-internal-benchmark/ticket-20-gpt-reviewer-spec.md). Run privately in the custody context. Do not invoke a real review until the custodian has verified the approved route and its applicable account/service data controls, and verified and approved the exact packet. No local model or fallback.
+
+Build the maintainer-only launcher and rehearse before adding private inputs to a fresh owner-only `0700` custody root. Use the explicit active registration ID configured for the approved review (`thras accounts list openai` in custody) and exact approved GPT model slug. Do not put credentials into any input file. Reuse the exact built binary and root for the authorized review; account/model or binary changes require a fresh rehearsal.
+
+```sh
+go build -trimpath -o "$GPT_REVIEW" ./evals/m8/gpt-review
+"$GPT_REVIEW" rehearse "$CUSTODY_ROOT" "$ACCOUNT_ID" "$GPT_MODEL"
+```
+
+The launcher itself generates the three inert packets; a passing run emits only `{"status":"passed"}` and writes the custody-only gate. In the custody context prepare the following owner-only `0600` files after the pass. JSON files use compact canonical bytes with the fields in the shown order (no trailing newline). No file is read from a fallback path.
+
+| File | Contents |
+|---|---|
+| `manifest.json` | Object with `cases` (exactly 11 ordered rows). Each row has `ref` (random opaque 32 lowercase hex characters), `fixture`, `task`, `oracle`, `builds`, `profiles`; the latter five bind SHA-256 digests, with arrays ordered M7, M8. The exact manifest bytes determine `batchSha256`. Retain the supporting evidence locally. |
+| `packet.json` | Object with `cases` (same order). Each row has `ref`, `binding` (SHA-256 of the compact manifest row), `source` (`attested` or `missing`), `exposure` (`none`, `known`, or `unknown`), and `calibration` (`verified` or `unverified`). Use `attested`, `none`, and `verified` only when supported by custody evidence. This is the only evidence packet sent. |
+| `settings.txt` | Current custody-side attestation of the approved registration, model, applicable data controls and authorization scope, with the supporting evidence reference. This is reviewed by the custodian, not interpreted by the launcher and never sent. A file alone does not prove settings or retention. |
+| `release.json` | Object with `route` (object with `account`, `model`), `batchSha256`, `packetSha256`, and `settingsSha256`. The independently approved release digest and expected batch digest are required at dispatch. Stop if any setting, packet byte, manifest or approval changes. |
+
+```sh
+"$GPT_REVIEW" review "$CUSTODY_ROOT" "$APPROVED_RELEASE_SHA256" "$BATCH_SHA256"
+```
+
+The provider request is one guarded, tool-free GPT turn with the allowlisted packet, fixed instructions, and required protocol data. The reviewer process uses the saved sign-in only for transport; it does not read instructions from project context. Raw inference bodies and diagnostics remain in owner-only attempt logs; OpenAI may independently retain data it receives. A validated decision retains a receipt and exposes only its metadata; all other failures expose a fixed error and no receipt. Use the existing clearance verifier and separately supplied receipt digest below. Do not issue the runner handoff without a valid fresh clearance.
+
+The local-only launcher and rehearsal below are historical tooling evidence and do not qualify the GPT route.
+
+#### Historical local-only launcher
+
 From a separate custody context on macOS, rehearse with the exact trusted Pi **JavaScript CLI entry point** and Node runtime to be used for review (not the shell shim that tracks the latest version):
 
 ```sh

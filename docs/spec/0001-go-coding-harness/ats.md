@@ -1,6 +1,6 @@
 # ATS-0001 — Thrasymedes acceptance test specification
 
-**Status:** Draft · **Revision:** 0.20
+**Status:** Draft · **Revision:** 0.21
 
 Source requirements are in the [SRS](srs.md) and expected behavior is in the [FSD](fsd.md). Section numbers from RFC-0001 v0.9 are retained for traceability. The cases and phase gates below describe planned evidence.
 
@@ -116,6 +116,16 @@ M7 delivers [PR-08](prd.md#product-requirements) through [SR-08](srs.md#sr-08). 
 - Validate macOS isolation backends, provider recovery, nested-tool authorization, LSP process handling, worktree/undo conflict behavior, approval persistence, memory and child session recovery.
 - Compare sequential core with/without lightweight delegation on equivalent code tasks and budgets; evaluate accepted changes, interventions, cost, test success, bugs and time.
 - **Exit:** pass the explicit Level 1 benchmark + hard safety invariants in §21.6, with traces and comparable baseline; this is permission to invite a few testers, *not* a production release.
+
+#### Ticket 20 GPT custody review
+
+These [ADR 0019](../../adr/0019-scope-gpt-disclosure-for-ticket-20.md) scenarios support [SR-10](srs.md#sr-10), M8-AC-01 and M8-AC-05. They are planned acceptance evidence, not a completed rehearsal or a waiver of [runner isolation](#212-eval-runner-and-data-contracts).
+
+| Evidence | Expected result |
+|---|---|
+| M8-AC-01 — Signed-in route rehearsal | On the exact selected GPT route, run synthetic-only complete-evidence, known-exposure and missing-provenance packets with all 11 calibrations valid. Verify `cleared`, `blocked`, `blocked` respectively, exact digest bindings and 11 reviewed / 11 calibrated for each. A failed or skipped rehearsal stops real dispatch. |
+| M8-AC-01 — Disclosure boundary | At the provider-facing request boundary, allow only the approved minimum packet and required protocol data. Excluded evidence canaries, packet drift, unapproved account/route, or a missing rehearsal must not cause a real send. No fallback or automatic context sharing. |
+| M8-AC-05 — Output and staging | Validate bounded decision/receipt metadata. A provider failure or malformed/extra reply yields only a fixed error and no clearance; keep raw diagnostics in custody. Reject stale, blocked or mismatched clearance receipts. A current exact clearance cannot substitute for actual-path denials on either pinned build. |
 
 ### M8.5 — Level 2 small developer pilot (CLI; not a third architecture milestone)
 

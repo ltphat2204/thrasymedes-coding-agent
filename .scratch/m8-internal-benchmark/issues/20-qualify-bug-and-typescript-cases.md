@@ -6,9 +6,9 @@
 
 **Depends on:** [19 — Qualify one private case end to end](19-qualify-one-private-case-end-to-end.md) (complete).
 
-**Blocked by:** Fresh independent provenance clearance for the exact 11-case batch.
+**Status:** ready-for-agent — the [scoped GPT reviewer](../ticket-20-gpt-reviewer-spec.md) is implemented and the signed-in synthetic rehearsal passed; private qualification remains blocked.
 
-**Status:** needs-triage — private qualification blocked at custody review
+**Private qualification blocked by:** Verified account/service data controls and a custody-approved release, then fresh independent provenance clearance for the exact 11-case batch.
 
 - [ ] Review private source/exposure provenance and retain all BUG and TS coverage. Replace inputs as required by the custody protocol. Reuse the qualified public candidates where appropriate without treating their development receipts as final qualification or proof of holdout eligibility.
 - [ ] Resolve fragmented TS-01–04 evidence against the exact final inputs and exercise the required discovery, approvals and actions on both pinned builds in the verified runner boundary. Verify actual private path denials before use.
@@ -16,6 +16,8 @@
 - [ ] Report aggregate coverage and reviewed opaque evidence references only. Do not disclose the candidate pool or development complement, freeze the suite, or start live signoff.
 
 ## Comments
+
+**Current decision (supersedes local-only next steps below):** The maintainer authorized disclosure to OpenAI of only the approved minimum evidence packet for this ticket, using signed-in GPT, not a local model. See [ADR 0019](../../../docs/adr/0019-scope-gpt-disclosure-for-ticket-20.md) and the [working spec](../ticket-20-gpt-reviewer-spec.md). The exact signed-in GPT route passed the synthetic rehearsal. No real evidence was sent, no runner handoff was issued, and private receipts remain at 0/22.
 
 Offline preparation and independent review covered 11/11 obligations. The reviewer verified the exact input, profile and build bindings, independently reproduced all 33 calibration verdicts (broken and plausible wrong outcomes rejected; references accepted), and replayed 11 standalone route plans. This did not exercise the exact routes through the pinned production CLIs. Opaque review: `r-5801a3f6192dc2bb6d50cec6.json` (SHA-256 `8da5b88d5cc91b7948c454a47a328fde6e3a764f476df77fb9ecf4ec69c59d48`).
 

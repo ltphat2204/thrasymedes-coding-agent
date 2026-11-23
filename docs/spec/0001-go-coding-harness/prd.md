@@ -1,7 +1,7 @@
 # PRD-0001 — Thrasymedes
 
 - **Status**: Draft
-- **Revision**: 0.15
+- **Revision**: 0.16
 - **Source**: [RFC-0001 v0.9](rfc.md)
 - **Evaluation input**: [Evaluation case catalog](../../../evals/case-catalog.yaml)
 
@@ -37,7 +37,7 @@ Thrasymedes targets the author and a small group of opt-in developers working on
 
 - **First working CLI (M0)**. Fix one TypeScript or JavaScript bug using a live configured provider, run a project test, and resume the session.
 - **Coding core (M0–M7)**. Deliver PR-01 through PR-08. Each milestone includes deterministic checks, at least one end-to-end coding fixture, captured metrics, and a documented failure review.
-- **Level 1 internal evaluation (M8)**. Run reproducible macOS TypeScript and JavaScript tasks against a comparable baseline. Use independent checks to assess patch and test outcomes, and record interventions, time, and cost. Apply the safety invariants and pilot-entry criteria in [ATS §21.6](ats.md#216-level-1-exit-gate--invite-a-tiny-pilot-not-production).
+- **Level 1 internal evaluation (M8)**. Run reproducible macOS TypeScript and JavaScript tasks against a comparable baseline. Use independent checks to assess patch and test outcomes, and record interventions, time, and cost. Apply the safety invariants and pilot-entry criteria in [ATS §21.6](ats.md#216-level-1-exit-gate--invite-a-tiny-pilot-not-production). [ADR 0019](../../adr/0019-scope-gpt-disclosure-for-ticket-20.md) allows only a minimum-disclosure Ticket 20 provenance packet to the selected signed-in GPT reviewer after [synthetic rehearsal](ats.md#ticket-20-gpt-custody-review), without changing independent grading or runner isolation.
 - **Level 2 developer pilot (M8.5)**. Observe opt-in developers doing real CLI tasks. Track accepted outcomes, interventions, review and repair time, and feedback on usefulness and trust. Use the retrospective to prioritize changes and decide when to start the TUI.
 - **TUI (M9)**. Verify parity with CLI permissions, approvals, and session handling. Use the same Level 2 protocol for TUI usability.
 
