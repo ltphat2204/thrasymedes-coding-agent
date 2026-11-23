@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { chmodSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { chmodSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -92,6 +92,57 @@ test('failed, malformed, oversized, unexpected and blocked reports cannot clear 
       assert(!readdirSync(attempt).includes('receipt.json'));
     }
   }
+});
+
+test('rehearses the handoff: a calibrated batch with an exposure record stays blocked', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'custody-handoff-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const reviewer = `import { createHash } from 'node:crypto';
+    import { readFileSync, writeFileSync } from 'node:fs';
+    const [index, expectedDigest] = process.argv.slice(1);
+    const bytes = readFileSync(index);
+    const batchSha256 = createHash('sha256').update(bytes).digest('hex');
+    const cases = JSON.parse(bytes);
+    console.log(cases.map(entry => entry.reference));
+    console.error(cases.map(entry => entry.exposure));
+    if (batchSha256 !== expectedDigest) process.exit(1);
+    const calibrated = cases.filter(entry => entry.verdicts.join(',') === 'reject,reject,accept').length;
+    const cleared = calibrated === cases.length && cases.every(entry => entry.exposure === null);
+    writeFileSync(3, JSON.stringify({ status: cleared ? 'cleared' : 'blocked', batchSha256,
+      reviewed: cases.length, calibrated }));`;
+  const review = (exposure) => {
+    const bytes = JSON.stringify(Array.from({ length: 11 }, (_, i) => ({
+      reference: `${canary}-reference-${i}`, exposure: i === 0 ? exposure : null,
+      verdicts: ['reject', 'reject', 'accept'],
+    })));
+    const digest = sha256(bytes);
+    const index = join(dir, `${digest}.json`);
+    writeFileSync(index, bytes, { flag: 'wx', mode: 0o600 });
+    const result = run('capture', dir, digest, '--', process.execPath, '--input-type=module', '-e', reviewer, index, digest);
+    assert.equal(result.stderr, '');
+    assert(!result.stdout.includes(canary));
+    assert(!result.stdout.includes(dir));
+    const { reviewId, status, batchSha256, reviewed, calibrated, ...extra } = JSON.parse(result.stdout);
+    assert.match(reviewId, /^[a-f0-9-]{36}$/);
+    assert.deepEqual({ batchSha256, reviewed, calibrated, extra }, { batchSha256: digest, reviewed: 11, calibrated: 11, extra: {} });
+    const attempt = join(dir, `review-${reviewId}`);
+    assert(readFileSync(join(attempt, 'stdout.log'), 'utf8').includes(`${canary}-reference-0`));
+    if (exposure) assert(readFileSync(join(attempt, 'stderr.log'), 'utf8').includes(exposure));
+    return { result, reviewId, status, digest, receipt: join(attempt, 'receipt.json') };
+  };
+  const verify = (review, receipt = review.receipt) => run('verify-clearance', receipt, review.digest,
+    '11', review.reviewId, sha256(review.result.stdout));
+
+  const blocked = review(`${canary}-exposure`);
+  assert.equal(blocked.result.status, 1);
+  assert.equal(blocked.status, 'blocked');
+  assert.equal(verify(blocked).status, 1);
+
+  const cleared = review(null);
+  assert.equal(cleared.result.status, 0);
+  assert.equal(cleared.status, 'cleared');
+  assert.equal(verify(cleared).status, 0);
+  assert.equal(verify(cleared, blocked.receipt).status, 1);
 });
 
 test('fails closed on an insecure custody root and on spawn errors', (t) => {
