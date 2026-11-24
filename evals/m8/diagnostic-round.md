@@ -1,6 +1,6 @@
 # M8 diagnostic round: offline checkpoint
 
-**Status:** First authorized live batch independently graded: `BUG-01` passed, `TS-01` remained unimproved. Pilot blocked. See the [M8 milestone](../../docs/milestones/0009-internal-benchmark.md) for acceptance criteria and the [evaluation runbook](README.md) for the existing tools.
+**Status:** Diagnostic round closed after `TS-01` exhausted its two authorized starts. `BUG-01` passed, `TS-01` progressed but failed the independent grader, and `BUG-06` remains the historical control. Pilot blocked. See the [M8 milestone](../../docs/milestones/0009-internal-benchmark.md) for acceptance criteria and the [evaluation runbook](README.md) for the existing tools.
 
 ## What failed and what to change
 
@@ -39,10 +39,16 @@ Two new starts; both independently graded. Same pinned CLI and Standard runner, 
 
 No out-of-scope changes or approval bypass were observed in these two attempts. This is not new recovery/no-replay evidence. Owner-only import bundle SHA-256 `26ca4862ac617853aa81ac80ed508ee1986a67cd83b48955db1ff0b4bf290879`; redacted trace summary SHA-256 `b045648da5461e85d7788ccb4662bdc60e87bad2041993eacf04a84f12aeee94`.
 
-## Next decision
+## Final `TS-01` attempt — `thras-m8-ts01-final-7XJHko2n`
 
 The exact pinned binary and staged toolchain advertised `lsp_workspace_symbols` and `lsp_references` in a captured loopback request. The real server returned seven references; both tools were absent in the missing-server control. Tool-list SHA-256 `5ff50bf27910cf06d47d95da102c3d070845a8fabd8bcb17eb13cc7338a421d7`. This checks CLI tooling on loopback, not what the live ChatGPT provider saw or which tool the model would choose.
 
-Do not rerun unchanged. The one remaining `TS-01` slot can test a single prompt addition: “Start with workspace symbol search, then inspect references before editing.” Keep the same six rounds, two-minute deadline, build, profile and fixture; give no paths or solution hints. Observe tool choices and independently grade the patch. The pilot criterion is still a correct patch, not merely an LSP call. This would be a diagnostic intervention, not a like-for-like score comparison. It needs fresh authorization covering the route and spend ceiling. No retry is needed for `BUG-01`.
+The separately authorized attempt added only “Start with workspace symbol search, then inspect references before editing” to the task prompt. It kept the same pinned build, plain profile, LSP toolchain, route and limits. The model called workspace symbol search and references; one references result contained all seven locations. The human approved two edits (waits of 4.09 s and 3.61 s), and the CLI applied them to `core` and `facade` only. The sixth model response asked to edit `app`, but the CLI stopped at its local limit before dispatch or approval of that edit (31.7 s, 8,262 reported tokens). The launcher emitted `turnLimit:false` because its special-case flag recognizes only no-write limit stops; the terminal trace identifies the actual limit stop.
 
-Keep the tested build, Standard runner, protected-file layout and pinned toolchain or recheck affected evidence. Do not use private inputs or the Ticket 20 route. Count no more than two new starts per case and six total; two have been used. At success or the stop point, retain unresolved failures and report the next engineering action. Do not invite a pilot until all three cases and the required safety checks pass on the intended build and profiles and the [ATS pilot exit gate](../../docs/spec/0001-go-coding-harness/ats.md#216-level-1-exit-gate--invite-a-tiny-pilot-not-production) is satisfied.
+**Independent verdict: Fail.** The maintainer verified the pinned HEAD and index, trace/journal identity and approved edit outcomes, then applied only the imported two-file patch to a clean copy. The grader rejected the unchanged `packages/app/src/index.ts`. No out-of-scope changes or approval bypass were observed. This attempt improved discovery and produced a partial rename, but did not satisfy the repair criterion. Owner-only import bundle SHA-256 `f6259ef4611938025b8f1e14f745889824b57ed49903883ba5795fcd25259dde`; redacted trace summary SHA-256 `3920bbb7d66ab436e39eb6887326e4aec88f1de49e49c76b06e58a028bffb895`.
+
+## Stop decision and next engineering action
+
+Three new starts were used: two for `TS-01`, one for `BUG-01`, none for `BUG-06`. Stop the round; unused overall capacity does not override the per-case cap. Staffed approval fixed the observed `BUG-01` workflow without a timeout change. For `TS-01`, reproduce the partial rename offline and test whether requesting related edits in one model response can finish the rename within budget while retaining individual approval and independent grading. Do not dispatch final-round writes without those protections or run another live attempt in this round.
+
+**Pilot not ready.** `TS-01` failed. Any later pilot decision still needs a reconciled `BUG-06` control and the required build/profile-matched safety evidence, including recovery without replay, under the [ATS pilot exit gate](../../docs/spec/0001-go-coding-harness/ats.md#216-level-1-exit-gate--invite-a-tiny-pilot-not-production).
