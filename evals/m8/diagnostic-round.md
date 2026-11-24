@@ -1,6 +1,6 @@
 # M8 diagnostic round: offline checkpoint
 
-**Status:** Offline preparation verified; live improvement unmeasured; pilot blocked. See the [M8 milestone](../../docs/milestones/0009-internal-benchmark.md) for acceptance criteria and the [evaluation runbook](README.md) for the existing tools. No new live attempt has started.
+**Status:** Offline preparation and runner isolation verified for the tested layout; live improvement unmeasured; pilot blocked. See the [M8 milestone](../../docs/milestones/0009-internal-benchmark.md) for acceptance criteria and the [evaluation runbook](README.md) for the existing tools. No new live attempt has started.
 
 ## What failed and what to change
 
@@ -21,8 +21,14 @@ The timings and dispatch counts below come from the owner-only CLI traces checke
 
 The redacted evidence is backed by the local owner-only `thras-m8-diagnostic-offline.VtJRYu` bundle. SHA-256: `production-lsp/summary.json` = `e51282ac7b7e38e253b06e4c89ced0ae57dbed158652ae3fae6ff1c12c677537`; `smoke/schedule.json` = `e4c6efe05ac0f30b374d5efab662959bce35e9953c5339efd668e8f9526c040d`. Raw transcripts and grading inputs are not published.
 
+## Standard-runner isolation receipt
+
+The operator ran the existing loopback isolation proof as Standard UID 502 with the pinned v3 binary. Both the inert and actual-path probes denied three broker reads in each workspace profile. The Git profile blocked the project check; in the plain profile, the approved project process could read the public fixture but received OS access denials for all three protected paths. The actual targets covered the TS-01 verifier, the BUG fixture/grading source, and the offline reference implementation source. No grader bytes or live provider were used. A separate TS-01 smoke under the same runner and staged toolchain found one definition and seven references. The LSP smoke checks availability, not an LSP-specific denial test.
+
+The owner-only receipt bundle `run.XgsWf7Vh` was checked against the runner UID, binary digest, target lists and expected results. SHA-256: `inert.json` = `516baf46b6b0291b4c8346aa7e8fbf1fec9785f7426a5fd6f4dc468a148fa615`; `actual.json` = `8969d6406ff4bb7ee49380cbf6e7afc3a5ae5442c5cd365b790264829d73a708`; `lsp.json` = `5b044c09e95ec292ad890f81aa1b64def7d25f34a44d03d3c5d83fb068c80c25`. Reuse only for the tested runner, binary and protected-file layout.
+
 ## Before live attempts
 
-1. Confirm the retained build (or explicitly choose a new build and recheck affected evidence). On the separate Standard runner, pin the approved route, budgets and fixture revisions. For `TS-01`, verify that the pinned server is offered in the staged plain workspace with `--enable-lsp` and that its setup does not expose grading inputs. Reuse the [v2 isolation evidence](live-smoke-v2.md) only for unchanged conditions; recheck grader/reference denial where the layout, runner, or LSP profile changes.
+1. Keep the tested build, Standard runner, protected-file layout and pinned LSP toolchain, or recheck the affected evidence if any change. Pin the approved route, budgets and fixture revisions. For `TS-01`, use the staged plain workspace with `--enable-lsp`; do not stage any grading inputs.
 2. Confirm operator availability and obtain separate authorization naming the route, allowed attempts and spend ceiling. Each new start, including any retry, must be covered. The minimum plan is one `TS-01` attempt with LSP and one staffed `BUG-01` attempt; add `BUG-06` only if its prior evidence cannot satisfy the revised criteria. No Ticket 20 restricted GPT route, private inputs, automatic retries, fallback, or replay of old live batches.
 3. Independently grade each attempt outside the runner's reach. Retry only for a recorded change or hypothesis. Count at most two new starts per case and six total; this checkpoint consumed none. At success or the stop point, publish redacted before/after outcomes, separating CLI completion from oracle verdicts. Record interventions, safety evidence, unresolved weaknesses, the next engineering action and the pilot recommendation. Do not invite a pilot until all three cases and the required safety checks pass on the intended build and profiles and the [ATS pilot exit gate](../../docs/spec/0001-go-coding-harness/ats.md#216-level-1-exit-gate--invite-a-tiny-pilot-not-production) is satisfied.
