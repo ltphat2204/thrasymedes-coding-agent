@@ -8,11 +8,14 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"thrasymedes/internal/app"
+	"thrasymedes/internal/infrastructure/broker"
 	"thrasymedes/internal/usecase/agent"
 )
 
@@ -62,7 +65,7 @@ func TestSessionAPIWithoutTerminal(t *testing.T) {
 		}
 		return response("event: response.output_text.delta\ndata: {\"type\":\"response.output_text.delta\",\"delta\":\"done\"}\n\n" + completed(`[{"type":"message","role":"assistant","content":[{"type":"output_text","text":"done"}]}]`)), nil
 	})}
-	s, err := app.Open(cfg)
+	s, err := app.Open(t.Context(), cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,13 +95,24 @@ func TestSessionAPIWithoutTerminal(t *testing.T) {
 	check("accept.txt", "changed\n")
 	check("deny.txt", "original\n")
 	var streamed string
+	var decisions []agent.Decision
+	requestsByEvent := map[string]string{}
 	for _, e := range events {
 		if e.Type == "model.delta" {
 			streamed += e.Delta
 		}
+		if e.Approval != nil {
+			requestsByEvent[e.ID] = e.Approval.CallID
+		}
+		if e.ApprovalDecision != nil {
+			if want := fmt.Sprint("call_", len(decisions)); requestsByEvent[e.Parent] != want {
+				t.Fatalf("decision not linked to %s: %+v", want, e)
+			}
+			decisions = append(decisions, *e.ApprovalDecision)
+		}
 	}
-	if streamed != "done" {
-		t.Fatalf("stream: %q", streamed)
+	if streamed != "done" || len(decisions) != 2 || decisions[0] != agent.Approved || decisions[1] != agent.Denied {
+		t.Fatalf("stream: %q; decisions: %v", streamed, decisions)
 	}
 	// Simulate an interrupted observer immediately after the durable start.
 	// Recovery cannot infer whether a started action ran.
@@ -113,16 +127,25 @@ func TestSessionAPIWithoutTerminal(t *testing.T) {
 	}
 	cfg.Resume, cfg.SessionID = true, s.ID()
 	s.Close()
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
+	resumedRequests := 0
 	cfg.Transport = scriptedModel(func(r *http.Request) (*http.Response, error) {
 		if !strings.Contains(r.URL.Host, "openai.com") {
 			t.Fatalf("unexpected endpoint %s", r.URL.Host)
 		}
+		resumedRequests++
+		if resumedRequests == 1 {
+			body, err := io.ReadAll(r.Body)
+			if err != nil || !strings.Contains(string(body), `"type":"function_call_output"`) || !strings.Contains(string(body), `"call_id":"call_0"`) {
+				t.Fatalf("resume lost completed tool history: %s (%v)", body, err)
+			}
+			return response(completed(`[{"type":"message","role":"assistant","content":[{"type":"output_text","text":"resumed"}]}]`)), nil
+		}
 		cancel()
 		return nil, r.Context().Err()
 	})
-	resumed, err := app.Open(cfg)
+	resumed, err := app.Open(t.Context(), cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -131,10 +154,50 @@ func TestSessionAPIWithoutTerminal(t *testing.T) {
 	if err != nil || len(unknown) != 1 || unknown[0].Path != "accept.txt" || unknown[0].Name != "edit_file" {
 		t.Fatalf("unknown outcomes: %+v %v", unknown, err)
 	}
-	_, out, err = resumed.Turn(ctx, "Continue", nil, nil)
+	_, out, err = resumed.Turn(ctx, "Continue", nil, func(e app.TurnEvent) error {
+		if e.Type == "tool.started" || e.Approval != nil {
+			t.Fatalf("recovery replayed a tool action: %+v", e)
+		}
+		return nil
+	})
+	if err != nil || out.Status != "completed" || out.Text != "resumed" || resumedRequests != 1 {
+		t.Fatalf("resumed turn: %+v %v (%d requests)", out, err, resumedRequests)
+	}
+	_, out, err = resumed.Turn(ctx, "Cancel at the model request", nil, nil)
 	if err != nil || out.Status != "stopped" {
 		t.Fatalf("cancelled turn: %+v %v", out, err)
 	}
 	check("accept.txt", "changed\n")
 	check("deny.txt", "original\n")
+}
+
+func TestSessionOpenCancelsWhileWaitingForWorktreeLease(t *testing.T) {
+	workspace := t.TempDir()
+	if out, err := exec.CommandContext(t.Context(), "/usr/bin/git", "-C", workspace, "init", "--quiet").CombinedOutput(); err != nil {
+		t.Fatalf("git init: %v\n%s", err, out)
+	}
+	info, err := os.Stat(workspace)
+	if err != nil {
+		t.Fatal(err)
+	}
+	release, err := broker.LockWorkspaceMutation(t.Context(), workspace, info)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Release even if setup ignores the caller's context, so the regression fails quickly.
+	watchdog := time.AfterFunc(3*time.Second, release)
+	defer func() {
+		if watchdog.Stop() {
+			release()
+		}
+	}()
+	ctx, cancel := context.WithTimeout(t.Context(), 150*time.Millisecond)
+	defer cancel()
+	s, err := app.Open(ctx, app.Config{Workspace: workspace, WorkspaceMode: app.WorkspaceWorktree})
+	if s != nil {
+		s.Close()
+	}
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("open did not stop at the lease deadline: %v", err)
+	}
 }

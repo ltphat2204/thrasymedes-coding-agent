@@ -38,7 +38,7 @@ func headerMode(saved session.Header) string {
 	return saved.WorkspaceMode
 }
 
-func createWorktree(source string) (saved session.Header, rollback func(), err error) {
+func createWorktree(ctx context.Context, source string) (saved session.Header, rollback func(), err error) {
 	// Require the same conventional layout permitted by the direct broker,
 	// then ask Git to confirm this exact directory is the top-level checkout.
 	original, err := broker.Open(source, "")
@@ -57,7 +57,8 @@ func createWorktree(source string) (saved session.Header, rollback func(), err e
 	if info, err := os.Lstat(filepath.Join(gitDir, "worktrees")); (err == nil && !info.IsDir()) || (err != nil && !errors.Is(err, os.ErrNotExist)) {
 		return saved, nil, errors.New("could not verify the source Git worktree registry")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	deadline := time.Now().Add(2 * time.Minute)
+	ctx, cancel := context.WithDeadline(ctx, deadline)
 	defer cancel()
 	release, err := broker.LockWorkspaceMutation(ctx, source, sourceInfo)
 	if err != nil {
@@ -105,10 +106,20 @@ func createWorktree(source string) (saved session.Header, rollback func(), err e
 			cleanup()
 		}
 	}()
-	if err := git.command(ctx, "worktree", "add", "--no-checkout", "--no-track", "-b", branch, "--", path, commit).Run(); err != nil {
+	if err := ctx.Err(); err != nil {
+		return saved, nil, err
+	}
+	// Defer caller cancellation during registration so rollback knows whether Git added it.
+	register, stop := context.WithDeadline(context.WithoutCancel(ctx), deadline)
+	addErr := git.command(register, "worktree", "add", "--no-checkout", "--no-track", "-b", branch, "--", path, commit).Run()
+	stop()
+	if addErr != nil {
 		return saved, nil, errors.New("could not create the managed Git worktree")
 	}
 	added = true
+	if err := ctx.Err(); err != nil {
+		return saved, nil, err
+	}
 	root, err := os.OpenRoot(path)
 	if err != nil {
 		return saved, nil, errors.New("could not open the managed checkout")

@@ -185,8 +185,9 @@ func (b *Workspace) runCheck(turn context.Context, start func() (string, error),
 			return agent.ToolResult{Error: err.Error()}, nil
 		}
 	}
-	if _, err := start(); err != nil {
-		return agent.ToolResult{}, err
+	runID, startErr := start()
+	if startErr != nil {
+		return agent.ToolResult{}, startErr
 	}
 	if !b.workspaceStillSelected() {
 		return agent.ToolResult{Error: stale}, nil
@@ -213,7 +214,7 @@ func (b *Workspace) runCheck(turn context.Context, start func() (string, error),
 		return agent.ToolResult{Error: "turn stopped before project check started"}, nil
 	}
 	if err := cmd.Start(); err != nil {
-		return agent.ToolResult{Check: &agent.CheckResult{Status: "start_failed"}, Error: "could not start the configured project check; verify the executable and workspace"}, nil
+		return agent.ToolResult{Check: &agent.CheckResult{RunID: runID, Status: "start_failed"}, Error: "could not start the configured project check; verify the executable and workspace"}, nil
 	}
 	// CommandContext stops watching when the launcher exits, before Wait
 	// drains pipes that an ordinary same-group worker may still hold open.
@@ -239,7 +240,7 @@ func (b *Workspace) runCheck(turn context.Context, start func() (string, error),
 	err := cmd.Wait()
 	close(drained)
 	<-watcherDone
-	observed := &agent.CheckResult{Status: "passed"}
+	observed := &agent.CheckResult{RunID: runID, Status: "passed"}
 	if state := cmd.ProcessState; state != nil {
 		if code := state.ExitCode(); code >= 0 {
 			observed.ExitCode = &code

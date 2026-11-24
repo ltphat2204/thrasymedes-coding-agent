@@ -14,8 +14,6 @@ import (
 	"thrasymedes/internal/domain/textsafe"
 )
 
-// Legacy CLI workflow tests decode the persisted QA action.
-
 func ticketWorkflowCommand(ctx context.Context, args []string, stdout, stderr io.Writer, transport http.RoundTripper) int {
 	flags := flag.NewFlagSet("workflow "+args[0], flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
@@ -101,12 +99,7 @@ func renderTicketWorkflow(output presentation, key string, result app.TicketWork
 		return 0
 	}
 	if result.Turn != nil {
-		switch result.Turn.Outcome.Status {
-		case "stopped":
-			return 130
-		case "approval_required":
-			return 3
-		}
+		return failedTurnExit(result.Turn.Outcome.Status)
 	}
 	return 1
 }

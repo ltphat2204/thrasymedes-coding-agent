@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 
 	"thrasymedes/internal/infrastructure/codeintel"
 )
@@ -22,7 +23,10 @@ const (
 // QueryWorkspaceLSP requires invocation-local developer opt-in. beforeEnable,
 // when provided, announces the trust boundary after workspace validation and
 // before enabling the toolchain.
-func QueryWorkspaceLSP(ctx context.Context, req WorkspaceRequest, query LSPRequest, beforeEnable func()) (LSPResult, error) {
+func QueryWorkspaceLSP(ctx context.Context, req WorkspaceRequest, query LSPRequest, enable bool, beforeEnable func()) (LSPResult, error) {
+	if !enable {
+		return LSPResult{}, errors.New("LSP is disabled; pass --enable-lsp for this invocation")
+	}
 	_, tools, _, err := inspectWorkspace(req, false)
 	if err != nil {
 		return LSPResult{}, err

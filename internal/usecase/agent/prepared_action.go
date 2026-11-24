@@ -83,9 +83,6 @@ func ExecutePreparedAction(ctx context.Context, call Call, parent string, approv
 			}
 		}
 	}
-	if result.Check != nil && call.Name == "run_project_check" {
-		result.Check.RunID = parent
-	}
 	message := Message{Role: "tool", CallID: call.ID, Result: &result}
 	_, err := emit("tool.completed", parent, message)
 	return message, blocked, err

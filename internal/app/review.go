@@ -48,7 +48,7 @@ func Review(ctx context.Context, req ReviewRequest) (id string, report ReviewRep
 	if err := checkWorkspace(source, workspace, info); err != nil {
 		return "", report, err
 	}
-	s, err := Open(Config{Workspace: workspace, reviewSource: &source, WorkflowSource: req.WorkflowSource, Provider: req.Provider, Endpoint: req.Endpoint,
+	s, err := Open(ctx, Config{Workspace: workspace, reviewSource: &source, WorkflowSource: req.WorkflowSource, Provider: req.Provider, Endpoint: req.Endpoint,
 		Model: req.Model, OpenAIKey: req.OpenAIKey, Transport: req.Transport})
 	if err != nil {
 		return "", report, err

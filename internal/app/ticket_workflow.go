@@ -58,8 +58,8 @@ const (
 	TicketTurnFinished
 )
 
-// TicketWorkflowEvent reports durable progress. Observers run synchronously;
-// if one returns an error, no further workflow steps are dispatched.
+// TicketWorkflowEvent reports progress. Observers run synchronously;
+// TicketImplementing is announced before recording intent to start the turn.
 type TicketWorkflowEvent struct {
 	Stage                      TicketWorkflowStage
 	RunID, TicketID, SessionID string
@@ -315,9 +315,6 @@ func StartTicketWorkflow(ctx context.Context, req StartTicketWorkflowRequest, op
 // ResumeTicketWorkflow reopens a durable run. Correct explicitly authorizes a
 // fresh attempt for a QA-rejected ticket; unknown effects are never replayed.
 func ResumeTicketWorkflow(ctx context.Context, req ResumeTicketWorkflowRequest, opts TicketWorkflowOptions) (TicketWorkflowResult, error) {
-	if err := ctx.Err(); err != nil {
-		return TicketWorkflowResult{}, err
-	}
 	workspace, err := ticketWorkspace(req.Workspace)
 	if err != nil {
 		return TicketWorkflowResult{}, err
@@ -511,7 +508,7 @@ func runTicketWorkflow(ctx context.Context, log *session.Log, tools *broker.Work
 	if aligning != nil && aligning.SpecDigest != specDigest {
 		return fail(errors.New("ticket spec changed since the pending safety decision"))
 	}
-	s, err := Open(cfg)
+	s, err := Open(ctx, cfg)
 	if err != nil {
 		return fail(err)
 	}
@@ -526,16 +523,16 @@ func runTicketWorkflow(ctx context.Context, log *session.Log, tools *broker.Work
 			return fail(err)
 		}
 	}
+	if err := notify(TicketWorkflowEvent{Stage: TicketImplementing, TicketID: next.ID, SessionID: sourceID}); err != nil {
+		s.Close()
+		return result, err
+	}
 	if aligning == nil {
 		state.Active = &ticketAttempt{ID: next.ID, Implementation: sourceID, SpecDigest: specDigest}
 		if err := persist(); err != nil {
 			s.Close()
 			return fail(err)
 		}
-	}
-	if err := notify(TicketWorkflowEvent{Stage: TicketImplementing, TicketID: next.ID, SessionID: sourceID}); err != nil {
-		s.Close()
-		return result, err
 	}
 	prompt, _ := json.Marshal(struct {
 		Ticket    workflowTicket `json:"ticket"`

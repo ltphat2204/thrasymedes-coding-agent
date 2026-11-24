@@ -39,7 +39,7 @@ var ErrCompactionCanceled = errors.New("compaction cancelled")
 
 // CompactSession opens and compacts an existing session without starting a turn.
 func CompactSession(ctx context.Context, req CompactionRequest) (CompactionResult, error) {
-	s, err := Open(Config{Workspace: req.Workspace, SessionID: req.SessionID, Resume: true,
+	s, err := Open(ctx, Config{Workspace: req.Workspace, SessionID: req.SessionID, Resume: true,
 		OpenAIKey: req.OpenAIKey, ProjectCheck: req.ProjectCheck, Transport: req.Transport})
 	if err != nil {
 		return CompactionResult{}, err

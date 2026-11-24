@@ -20,6 +20,9 @@ type presentation struct {
 }
 
 func (p presentation) emit(event app.TurnEvent) error {
+	if strings.HasPrefix(event.Type, "code.") {
+		return nil // Legacy JSONL does not include records from the private trace.
+	}
 	if result := event.ToolResult; result != nil && result.Code != nil {
 		if result.Code.Status == "unavailable" {
 			if _, err := fmt.Fprintln(p.stderr, "Code Mode unavailable; direct tools remain available:", terminalText(result.Error)); err != nil {
@@ -44,16 +47,16 @@ func (p presentation) emit(event app.TurnEvent) error {
 	switch p.format {
 	case "jsonl":
 		return json.NewEncoder(p.stdout).Encode(struct {
-			Version   int             `json:"schema_version"`
-			ID        string          `json:"id"`
-			SessionID string          `json:"session_id"`
-			TaskID    string          `json:"task_id,omitempty"`
-			Sequence  uint64          `json:"seq"`
-			Timestamp time.Time       `json:"timestamp"`
-			Type      string          `json:"type"`
-			Parent    string          `json:"parent,omitempty"`
-			Data      json.RawMessage `json:"data"`
-		}{1, event.ID, event.SessionID, event.TaskID, event.Sequence, event.Timestamp, event.Type, event.Parent, event.CLIData()})
+			Version   int       `json:"schema_version"`
+			ID        string    `json:"id"`
+			SessionID string    `json:"session_id"`
+			TaskID    string    `json:"task_id,omitempty"`
+			Sequence  uint64    `json:"seq"`
+			Timestamp time.Time `json:"timestamp"`
+			Type      string    `json:"type"`
+			Parent    string    `json:"parent,omitempty"`
+			Data      any       `json:"data"`
+		}{1, event.ID, event.SessionID, event.TaskID, event.Sequence, event.Timestamp, event.Type, event.Parent, jsonlTurnData(event)})
 	case "text":
 		switch event.Type {
 		case "model.delta":
@@ -76,6 +79,27 @@ func (p presentation) emit(event app.TurnEvent) error {
 		}
 	}
 	return nil
+}
+
+func jsonlTurnData(event app.TurnEvent) any {
+	switch {
+	case event.Approval != nil:
+		return struct {
+			CallID string `json:"call_id"`
+			Tool   string `json:"tool"`
+			Title  string `json:"title"`
+		}{event.Approval.CallID, event.Approval.Tool, event.Approval.Title}
+	case event.ApprovalDecision != nil:
+		return struct {
+			Decision agent.Decision `json:"decision"`
+		}{*event.ApprovalDecision}
+	case event.Response != nil:
+		return event.Response
+	case event.Outcome != nil:
+		return event.Outcome
+	default:
+		return event.Details()
+	}
 }
 
 func reportPlanUsage(w io.Writer, response *agent.ModelResponse) error {

@@ -95,7 +95,7 @@ func workspaceCommand(ctx context.Context, cmd string, args []string, stdout, st
 		}
 	case "lsp":
 		var result app.LSPResult
-		result, err = app.QueryWorkspaceLSP(ctx, workspace, request, func() { fmt.Fprintln(stderr, lspTrustNotice) })
+		result, err = app.QueryWorkspaceLSP(ctx, workspace, request, enable, func() { fmt.Fprintln(stderr, lspTrustNotice) })
 		if err == nil {
 			err = encoder.Encode(result)
 		}

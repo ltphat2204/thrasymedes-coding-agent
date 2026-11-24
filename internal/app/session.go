@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"os"
 	"regexp"
-	"strings"
 	"syscall"
 	"time"
 
@@ -63,7 +62,10 @@ type Session struct {
 
 func (s *Session) GitBacked() bool { return s.tools.GitBacked() }
 
-func Open(cfg Config) (*Session, error) {
+func Open(ctx context.Context, cfg Config) (*Session, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	if cfg.Delegate && (cfg.Resume || cfg.WorkflowSource != nil || cfg.TicketWorkflowOwner != "" || cfg.reviewSource != nil) {
 		return nil, errors.New("delegation requires a fresh one-shot task")
 	}
@@ -149,11 +151,17 @@ func Open(cfg Config) (*Session, error) {
 		selected = cfg.reviewSource
 	}
 	if selected == nil && cfg.WorkspaceMode == session.WorkspaceWorktree {
-		managed, cleanup, err := createWorktree(workspace)
+		managed, cleanup, err := createWorktree(ctx, workspace)
 		if err != nil {
+			if ctx.Err() != nil {
+				return nil, ctx.Err()
+			}
 			return nil, err
 		}
 		workspace, selected, rollback = managed.Workspace, &managed, cleanup
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
 	}
 	route, err := resolveRoute(cfg, workspace)
 	if err != nil {
@@ -379,7 +387,7 @@ func (s *Session) turn(ctx context.Context, prompt string, approve agent.Approve
 		if err != nil {
 			return "", err
 		}
-		if present != nil && !strings.HasPrefix(kind, "code.") && present(turnEvent(event, data)) != nil {
+		if present != nil && isTurnProgress(kind) && present(turnEvent(event, data)) != nil {
 			return "", errors.New("could not present task event")
 		}
 		return event.ID, nil

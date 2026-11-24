@@ -327,7 +327,7 @@ func run(ctx context.Context, command string, args []string, stdout, stderr io.W
 	if *providerName == "" || *providerName == "openai" {
 		apiKey = os.Getenv("OPENAI_API_KEY")
 	}
-	s, err := app.Open(app.Config{
+	s, err := app.Open(ctx, app.Config{
 		Delegate: delegate, HandoffID: handoffID, WorkspaceMode: workspaceMode, WorkflowMode: *workflowMode, ModelResponseLimit: modelResponseLimit, DocsHosts: docsHosts, Skill: *skill,
 		PreferenceTask: *prefTask, PreferenceLanguage: *prefLanguage, PreferencePath: *prefPath, TaskPreferenceFile: *prefTaskFile,
 		Provider: *providerName, Endpoint: *endpoint, Model: *model, ExplicitModel: explicitModel, OpenAIKey: apiKey,
@@ -421,9 +421,14 @@ func finishTurn(s *app.Session, output presentation, finished app.TurnEvent, out
 		fmt.Fprintln(output.stderr, "could not write CLI output")
 		return 1
 	}
-	switch outcome.Status {
-	case "completed":
+	if outcome.Status == "completed" {
 		return 0
+	}
+	return failedTurnExit(outcome.Status)
+}
+
+func failedTurnExit(status string) int {
+	switch status {
 	case "stopped":
 		return 130
 	case "approval_required":

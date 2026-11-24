@@ -101,10 +101,25 @@ func TestTicketWorkflowAPIWaitsForQAAndResumesInDependencyOrder(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	observe := opts.ObserveWorkflow
+	disconnected := errors.New("client disconnected before dispatch")
+	opts.ObserveWorkflow = func(e app.TicketWorkflowEvent) error {
+		if e.Stage == app.TicketImplementing {
+			return disconnected
+		}
+		return observe(e)
+	}
 	result, err := app.StartTicketWorkflow(ctx, req, opts)
-	first := assertWaiting(result, err, "first", 2)
+	if !errors.Is(err, disconnected) || calls != 0 || result.RunID == "" {
+		t.Fatalf("pre-dispatch stop: %+v, %v, %d calls", result, err, calls)
+	}
+	opts.ObserveWorkflow = observe
 	resume := app.ResumeTicketWorkflowRequest{Workspace: req.Workspace, RunID: result.RunID}
 	result, err = app.ResumeTicketWorkflow(ctx, resume, opts)
+	first := assertWaiting(result, err, "first", 2)
+	cancelled, stop := context.WithCancel(ctx)
+	stop()
+	result, err = app.ResumeTicketWorkflow(cancelled, resume, opts)
 	if gate := assertWaiting(result, err, "first", 2); gate.ID != first.ID || gate.Fingerprint != first.Fingerprint {
 		t.Fatalf("original QA gate not preserved: %+v", gate)
 	}
@@ -170,7 +185,7 @@ func TestResumeRouteReusesApprovedPlanWorkflow(t *testing.T) {
 		return ticketModelAnswer(responses[calls-1]), nil
 	})}
 	cfg := app.Config{Workspace: req.Workspace, Model: req.Model, WorkflowMode: "auto", OpenAIKey: opts.OpenAIKey, Transport: opts.Transport}
-	s, err := app.Open(cfg)
+	s, err := app.Open(t.Context(), cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -188,7 +203,7 @@ func TestResumeRouteReusesApprovedPlanWorkflow(t *testing.T) {
 	}
 	var runID, gateID string
 	for _, status := range []session.GateStatus{session.GateApproved, session.GateFinished} {
-		s, err := app.Open(cfg)
+		s, err := app.Open(t.Context(), cfg)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -21,7 +21,7 @@ func TestM5SessionHooksObserveModelAndCompaction(t *testing.T) {
 		answer(w, "complete", nil)
 	}))
 	defer server.Close()
-	s, err := app.Open(app.Config{Workspace: t.TempDir(), Model: "gpt-4.1-mini", OpenAIKey: testKey, Transport: scriptedTransport(server.URL), Hooks: agent.Hooks{
+	s, err := app.Open(t.Context(), app.Config{Workspace: t.TempDir(), Model: "gpt-4.1-mini", OpenAIKey: testKey, Transport: scriptedTransport(server.URL), Hooks: agent.Hooks{
 		OnSessionStart: func(event agent.SessionObservation) {
 			order = append(order, "start")
 			if event.ID == "" {

@@ -13,6 +13,15 @@ import (
 	"thrasymedes/internal/usecase/agent"
 )
 
+func TestWorkspaceLSPRequiresExplicitOptIn(t *testing.T) {
+	_, err := app.QueryWorkspaceLSP(t.Context(), app.WorkspaceRequest{Workspace: t.TempDir()}, app.LSPRequest{}, false, func() {
+		t.Fatal("about to enable the language server without consent")
+	})
+	if err == nil || !strings.Contains(err.Error(), "LSP is disabled") {
+		t.Fatalf("query without consent: %v", err)
+	}
+}
+
 func TestWorkspaceAPIInspectsAndRestoresExistingCheckpoint(t *testing.T) {
 	workspace, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
