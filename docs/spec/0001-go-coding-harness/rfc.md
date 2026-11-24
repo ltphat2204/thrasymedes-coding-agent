@@ -1,6 +1,6 @@
-# RFC-0001 v0.11 — Thrasymedes Go Coding Harness
+# RFC-0001 v0.12 — Thrasymedes Go Coding Harness
 
-**Status** — Proposed system architecture, with accepted decisions below. This revision updates M8 evaluation scope and the order of TUI acceptance and pilot delivery; it does not change the runtime architecture of v0.9.
+**Status** — Proposed system architecture, with accepted decisions below. This revision records the Clean Architecture target for the shared CLI and TUI core. See the [SAD](sad.md#5-go-package-and-module-boundaries) for the implementation status.
 
 **Original proposal date** — 2026-11-19.
 
@@ -23,6 +23,7 @@ See the [feature index](README.md) for the product scope, requirements, architec
 - [ADR-0015](../../adr/0015-isolate-internal-benchmark-grading.md) · Isolate internal benchmark grading from the coding agent
 - [ADR-0020](../../adr/0020-use-m8-to-diagnose-core-weaknesses.md) · Scope M8 to a bounded diagnostic benchmark and separate readiness evidence
 - [ADR-0022](../../adr/0022-verify-tui-before-the-developer-pilot.md) · Finish M8, verify the TUI internally, then run the developer pilot
+- [ADR-0023](../../adr/0023-share-the-application-and-tool-broker-between-presentations.md) · Adopt Clean Architecture for the shared CLI and TUI core
 
 The four interview decisions referenced as ADR-011 through ADR-014 in RFC v0.9 are recorded here as ADR-0003 through ADR-0006 in repository order.
 
