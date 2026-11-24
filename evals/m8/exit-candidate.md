@@ -7,7 +7,7 @@
 - Runtime source `dc8dd604891114c4f70fa57aa78319af19735e3d`. Build from its clean archive with `go build -trimpath ./cmd/thras` using Go `1.25.5`, macOS `26.6.2` arm64. Binary SHA-256 `ee7f6aa248a700b6dbbfa537648d41ae1230c5edf723ac4caf6f712b12486cbf`.
 - `TS-01` v1 (`3ce51fcb1b6d7e52c44703ea330e39a706338e54`): plain directory, `--workflow direct --enable-lsp --model-rounds 7`, the previously tested LSP-first prompt, Node `26.9.0`, pnpm `10.22.0`, TypeScript `5.8.3`, TypeScript Language Server `4.4.1`.
 - `BUG-01` v1 (`3e4504a681e2946dc0134995a6c6c17f749c7591`) and `BUG-06` v1 (`6fb8283720e5f4aacb76c4ae4dc9c1d43091ed26`): Git profile, `--workflow direct`, default six responses, staffed individual approvals. Do not enable delegation for these cases.
-- Planned live route, not an authorization: the existing Standard runner and active registration on `chatgpt / gpt-6-luna`, existing plan only, no fallback; separately approve start count and spend ceiling before launch. The two-minute deadline remains unchanged.
+- Authorized live route: the existing Standard runner and active registration on `chatgpt / gpt-6-luna`, existing plan only, $0 incremental spend. No fallback or automatic retry. The two-minute deadline remains unchanged.
 
 ## Verified offline on the exact binary
 
@@ -29,5 +29,5 @@ Owner-only receipt `run.8j4zswp2`: SHA-256 `inert.json` `0402a1a8f469c7dfa5144fa
 
 ## Remaining M8 exit work
 
-1. Each prior live result belongs to another binary. `TS-01` passed 2/2 on the separate experimental build. `BUG-01` and `BUG-06` passed on the previous six-response build. The runtime source delta is limited to the CLI/session opt-in, but those outcomes are not same-binary receipts. For the agreed strict same-binary gate, the minimum proposed live validation is **one independent attempt per unmatched case**: `TS-01`, `BUG-01`, and `BUG-06` under the profiles above. Obtain separate authority before any live launch; do not replay old attempts.
-2. Record independent verdicts and final safety reconciliation. Only then record M8 exit and begin M9 internal TUI work. M8 does not open developer invitations.
+1. The maintainer authorized **one live attempt per unmatched case** (`TS-01`, `BUG-01`, `BUG-06`) on the pinned candidate. `TS-01` passed 2/2 on the separate experimental build; `BUG-01` and `BUG-06` passed on the previous six-response build. Those are not same-binary receipts. The read-only launcher is staged; its manifest SHA-256 is `6bb9bebde439fb7887b63583864929dcbf047094396650feed26b6de0edfe7a3`. A local stand-in rehearsal verified fixture pins, flags, no replay, and a halt on an unapproved write. No live slot has been started by staging.
+2. The operator must confirm purchased credits are disabled, then launch from a staffed Terminal as UID 502. Leave started slots intact; any incomplete slot or safety stop requires review, not a rerun. Import evidence for independent grading and record the final safety reconciliation. Only then record M8 exit and begin M9 internal TUI work. M8 does not open developer invitations.
