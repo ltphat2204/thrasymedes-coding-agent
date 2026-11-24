@@ -201,34 +201,85 @@ func TestRunReportsIncompleteResponseWithoutDispatchingAndRetainsUsage(t *testin
 }
 
 func TestRunStopsAtModelBudget(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		flags []string
+		limit int32
+	}{
+		{"default", nil, 6},
+		{"opt-in", []string{"--workflow", "direct", "--model-rounds", "7"}, 7},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c := newCLI(t)
+			c.file("hello.txt", "same file every time")
+			var requests atomic.Int32
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				readRequest(t, r)
+				n := requests.Add(1)
+				if n > tc.limit {
+					t.Error("too many Responses requests")
+					w.WriteHeader(http.StatusTooManyRequests)
+					return
+				}
+				complete(w, []obj{toolCall(fmt.Sprintf("read_%d", n), "read_file", `{"path":"hello.txt"}`)}, nil)
+			}))
+			defer server.Close()
+			args := append([]string{"run", "--output", "jsonl"}, tc.flags...)
+			stdout, err := c.cmd(server.URL, append(args, "Read hello.txt")...).Output()
+			if err == nil {
+				t.Fatalf("a looping provider should not succeed: %s", stdout)
+			}
+			events := records(t, string(stdout))
+			if len(events) < 2 {
+				t.Fatalf("missing task trace: %v", err)
+			}
+			result := events[len(events)-1]["data"].(obj)
+			if result["status"] != "failed" || !strings.Contains(fmt.Sprint(result["error"]), "call limit") {
+				t.Fatalf("missing budget failure: %s", stdout)
+			}
+			if n := requests.Load(); n != tc.limit {
+				t.Fatalf("model requests: got %d, want %d", n, tc.limit)
+			}
+			started := 0
+			for _, e := range events {
+				if e["type"] == "tool.started" {
+					started++
+				}
+			}
+			if started != int(tc.limit)-1 || events[len(events)-2]["type"] != "model.response" {
+				t.Fatalf("wrong dispatch count or final response dispatched: %d tool starts", started)
+			}
+			limit := events[0]["data"].(obj)["model_response_limit"]
+			if tc.limit == 7 && limit != float64(7) || tc.limit == 6 && limit != nil {
+				t.Fatalf("unexpected override in task trace: %v", limit)
+			}
+		})
+	}
+}
+
+func TestRunRejectsUnapprovedModelBudgetOverrides(t *testing.T) {
 	c := newCLI(t)
-	c.file("hello.txt", "same file every time")
-	var requests atomic.Int32
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		readRequest(t, r)
-		n := requests.Add(1)
-		if n > 6 {
-			t.Error("too many Responses requests")
-			w.WriteHeader(http.StatusTooManyRequests)
-			return
-		}
-		complete(w, []obj{toolCall(fmt.Sprintf("read_%d", n), "read_file", `{"path":"hello.txt"}`)}, nil)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		t.Error("invalid option reached the provider")
+		w.WriteHeader(http.StatusBadRequest)
 	}))
 	defer server.Close()
-	stdout, err := c.cmd(server.URL, "run", "--output", "jsonl", "Read hello.txt").Output()
-	if err == nil {
-		t.Fatalf("a looping provider should not succeed: %s", stdout)
-	}
-	events := records(t, string(stdout))
-	final := events[len(events)-1]
-	result := final["data"].(obj)
-	if result["status"] != "failed" || !strings.Contains(fmt.Sprint(result["error"]), "call limit") {
-		t.Fatalf("missing budget failure: %s", stdout)
-	}
-	// The last completed model response can be recorded, but not dispatched
-	// when there is no remaining round to consume its tool outputs.
-	if events[len(events)-2]["type"] != "model.response" {
-		t.Fatal("a tool started after hitting the model budget")
+	for _, args := range [][]string{
+		{"run", "--workflow", "direct", "--model-rounds", "8", "Read hello.txt"},
+		{"run", "--workflow", "direct", "--model-rounds=", "Read hello.txt"},
+		{"run", "--model-rounds", "7", "Read hello.txt"},
+		{"run", "--workflow", "direct", "--delegate", "--model-rounds", "7", "Read hello.txt"},
+		{"chat", "--workflow", "direct", "--model-rounds", "7"},
+		{"resume", "--workflow", "direct", "--model-rounds", "7", "fixture"},
+	} {
+		output, err := c.cmd(server.URL, args...).CombinedOutput()
+		exit, ok := err.(*exec.ExitError)
+		if !ok || exit.ExitCode() != 2 {
+			t.Errorf("expected usage rejection for %v, got %v", args, err)
+		}
+		if args[0] == "run" && !strings.Contains(string(output), "--model-rounds accepts only 7 and requires --workflow direct without --delegate") {
+			t.Errorf("missing budget diagnostic for %v: %s", args, output)
+		}
 	}
 }
 

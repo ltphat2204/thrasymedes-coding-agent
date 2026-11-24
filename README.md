@@ -132,6 +132,8 @@ An active scoped preference can request an optional phase with `workflow_phase: 
 
 All three commands can read files and propose replacements of existing regular UTF-8 files. An edit shows the workspace, target and complete quoted before/after contents on stderr. Type `yes` and press Enter to approve just that proposal. Stdin and stderr must refer to the same terminal; stdout can be redirected independently. JSONL approval events identify the request, tool and decision without the rendered review or prompt. `--non-interactive` or unavailable approval records the blocked request and exits **3** (`approval_required`), including for nested edits. Denied or stale edits leave the file unchanged and return a refusal to the model. Cancellation exits **130** and does not undo published changes.
 
+For a multi-file task, use `thras run --workflow direct --model-rounds 7 'Rename an export across packages'` to allow one extra model response for that run. The default remains six. This option is not available with delegation, chat or resume, and does not change the two-minute deadline or edit approvals.
+
 ### Lightweight delegation
 
 Use `thras run --delegate 'Inspect the parser and its tests independently, then report what you found'` to let a one-shot coding task delegate. The parent waits for up to two read-only jobs (explorers or one reviewer), or one scoped writer. A writer needs a fresh terminal approval for each edit; noninteractive runs cannot approve writes. Reviewers see pinned evidence from a completed writer under that parent, not its transcript. The writer owns the patch and its checkpoints.

@@ -27,6 +27,7 @@ type Config struct {
 	Provider, Endpoint                        string
 	WorkspaceMode                             string
 	WorkflowMode                              string
+	ModelResponseLimit                        int
 	ExplicitModel, Resume, Delegate           bool
 	SessionID                                 string
 	TicketWorkflowOwner                       string
@@ -56,6 +57,7 @@ type Session struct {
 	preferences                              session.TaskPreferences
 	workflowPreferences                      []workflow.PreferenceInput
 	workflowMode, workflowTask, workflowPath string
+	modelResponseLimit                       int
 	delegate                                 bool
 }
 
@@ -71,11 +73,14 @@ func Open(cfg Config) (*Session, error) {
 	if cfg.WorkflowMode != "" && cfg.WorkflowMode != "auto" && cfg.WorkflowMode != "direct" {
 		return nil, errors.New("--workflow must be auto or direct")
 	}
+	if cfg.ModelResponseLimit != 0 && (cfg.ModelResponseLimit != 7 || cfg.WorkflowMode != "direct" || cfg.Delegate || cfg.Resume || cfg.WorkflowSource != nil || cfg.TicketWorkflowOwner != "" || cfg.reviewSource != nil) {
+		return nil, errors.New("the seven-response budget requires a fresh non-delegated direct task")
+	}
 	workspace, err := canonicalWorkspace(cfg.Workspace)
 	if err != nil {
 		return nil, err
 	}
-	s := &Session{workflowMode: cfg.WorkflowMode, workflowTask: cfg.PreferenceTask, workflowPath: cfg.PreferencePath, delegate: cfg.Delegate}
+	s := &Session{workflowMode: cfg.WorkflowMode, workflowTask: cfg.PreferenceTask, workflowPath: cfg.PreferencePath, modelResponseLimit: cfg.ModelResponseLimit, delegate: cfg.Delegate}
 	opened := false
 	var rollback func()
 	defer func() {
@@ -389,8 +394,9 @@ func (s *Session) turn(ctx context.Context, prompt string, approve agent.Approve
 		Provider  string `json:"provider"`
 		Model     string `json:"model"`
 		session.TaskPreferences
-		WorkflowDecision workflow.Decision `json:"workflow_decision"`
-	}{header.Workspace, header.Provider, header.Model, s.preferences, decision})
+		WorkflowDecision   workflow.Decision `json:"workflow_decision"`
+		ModelResponseLimit int               `json:"model_response_limit,omitempty"`
+	}{header.Workspace, header.Provider, header.Model, s.preferences, decision, s.modelResponseLimit})
 	if err == nil && aligned == nil && !header.PinnedReview && selectedPlanning(decision) {
 		gate, planErr := s.draftPlan(ctx, taskID, prompt, decision, session.Gate{}, "")
 		out := agent.Outcome{Status: string(session.GatePending)}
@@ -465,7 +471,7 @@ func (s *Session) turn(ctx context.Context, prompt string, approve agent.Approve
 		case err != nil:
 			outcome = agent.Outcome{Status: "failed", Error: err.Error()}
 		default:
-			window := agent.TurnContext{Budget: s.budget, PriorCalls: priorCalls, Guidance: s.guidance}
+			window := agent.TurnContext{Budget: s.budget, PriorCalls: priorCalls, Guidance: s.guidance, ModelLimit: s.modelResponseLimit}
 			if !header.PinnedReview {
 				evidence, _ := projectmemory.Evidence(s.WorkspacePath(), s.redact(prompt))
 				window.Evidence = s.redact(evidence)

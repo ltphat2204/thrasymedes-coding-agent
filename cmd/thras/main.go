@@ -227,7 +227,7 @@ const usage = `Usage: thras run [OPTIONS] [--delegate] 'question'
        thras accounts logout openai
        thras models list --provider chatgpt | --endpoint ENDPOINT
        thras models probe (--provider chatgpt | --endpoint ENDPOINT) --model MODEL
-Options: --provider openai|chatgpt, --endpoint ENDPOINT, --model MODEL_OR_ROUTE, --output text|json|jsonl, --non-interactive, --workspace direct|worktree (run/chat), --workflow auto|direct, --enable-lsp, --skill NAME, --docs-host HOST (repeatable), --pref-task KIND, --pref-language LANGUAGE, --pref-path PATH, --pref-task-file FILE`
+Options: --provider openai|chatgpt, --endpoint ENDPOINT, --model MODEL_OR_ROUTE, --output text|json|jsonl, --non-interactive, --workspace direct|worktree (run/chat), --workflow auto|direct, --model-rounds 7 (direct run without delegation), --enable-lsp, --skill NAME, --docs-host HOST (repeatable), --pref-task KIND, --pref-language LANGUAGE, --pref-path PATH, --pref-task-file FILE`
 
 const maxPrompt = 32768
 
@@ -257,7 +257,9 @@ func run(ctx context.Context, command string, args []string, stdout, stderr io.W
 	enableLSP := flags.Bool("enable-lsp", false, "trust and use the installed TypeScript language server")
 	var handoffID string
 	var delegate bool
+	var modelRounds string
 	if command == "run" {
+		flags.StringVar(&modelRounds, "model-rounds", "", "opt into seven responses for a direct coding run")
 		flags.BoolVar(&delegate, "delegate", false, "enable bounded foreground coding delegation")
 		flags.StringVar(&handoffID, "handoff", "", "start a fresh session from a saved handoff")
 	}
@@ -275,12 +277,21 @@ func run(ctx context.Context, command string, args []string, stdout, stderr io.W
 		fmt.Fprintln(stderr, "--workflow must be auto or direct")
 		return 2
 	}
-	explicitModel, explicitHandoff, explicitWorkspace := false, false, false
+	explicitModel, explicitHandoff, explicitWorkspace, explicitRounds := false, false, false, false
 	flags.Visit(func(f *flag.Flag) {
+		explicitRounds = explicitRounds || f.Name == "model-rounds"
 		explicitModel = explicitModel || f.Name == "model"
 		explicitHandoff = explicitHandoff || f.Name == "handoff"
 		explicitWorkspace = explicitWorkspace || f.Name == "workspace"
 	})
+	var modelResponseLimit int
+	if explicitRounds {
+		if modelRounds != "7" || *workflowMode != "direct" || delegate {
+			fmt.Fprintln(stderr, "--model-rounds accepts only 7 and requires --workflow direct without --delegate")
+			return 2
+		}
+		modelResponseLimit = 7
+	}
 	if explicitWorkspace && workspaceMode != session.WorkspaceDirect && workspaceMode != session.WorkspaceWorktree {
 		fmt.Fprintln(stderr, "--workspace must be direct or worktree")
 		return 2
@@ -335,7 +346,7 @@ func run(ctx context.Context, command string, args []string, stdout, stderr io.W
 		apiKey = os.Getenv("OPENAI_API_KEY")
 	}
 	s, err := app.Open(app.Config{
-		Delegate: delegate, HandoffID: handoffID, WorkspaceMode: workspaceMode, WorkflowMode: *workflowMode, DocsHosts: docsHosts, Skill: *skill,
+		Delegate: delegate, HandoffID: handoffID, WorkspaceMode: workspaceMode, WorkflowMode: *workflowMode, ModelResponseLimit: modelResponseLimit, DocsHosts: docsHosts, Skill: *skill,
 		PreferenceTask: *prefTask, PreferenceLanguage: *prefLanguage, PreferencePath: *prefPath, TaskPreferenceFile: *prefTaskFile,
 		Provider: *providerName, Endpoint: *endpoint, Model: *model, ExplicitModel: explicitModel, OpenAIKey: apiKey,
 		ProjectCheck: os.Getenv("THRAS_PROJECT_CHECK"), Resume: command == "resume", SessionID: sessionID, Transport: transport,
