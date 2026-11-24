@@ -9,7 +9,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"thrasymedes/internal/session"
+	"thrasymedes/internal/infrastructure/session"
 )
 
 func TestM6ChangedSensitiveEditNeedsItsOwnDecision(t *testing.T) {

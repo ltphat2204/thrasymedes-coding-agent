@@ -16,7 +16,7 @@ import (
 	"testing"
 	"time"
 
-	"thrasymedes/internal/session"
+	"thrasymedes/internal/infrastructure/session"
 )
 
 const fixtureGitHub = "https://github.com/thras-fixture/reviewed.git"

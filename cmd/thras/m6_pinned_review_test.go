@@ -8,7 +8,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"thrasymedes/internal/session"
+	"thrasymedes/internal/infrastructure/session"
 )
 
 func TestM6FreshPinnedReviewReceivesEvidenceAndCannotWrite(t *testing.T) {

@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"thrasymedes/internal/session"
+	"thrasymedes/internal/infrastructure/session"
 )
 
 func TestPushCLIStatusAndApprovalAreOffline(t *testing.T) {

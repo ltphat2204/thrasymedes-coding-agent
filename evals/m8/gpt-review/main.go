@@ -17,7 +17,7 @@ import (
 	"time"
 
 	"golang.org/x/sys/unix"
-	"thrasymedes/internal/provider"
+	"thrasymedes/internal/infrastructure/provider"
 )
 
 const cases = 11

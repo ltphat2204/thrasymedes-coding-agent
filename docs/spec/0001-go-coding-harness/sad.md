@@ -1,10 +1,10 @@
 # SAD-0001 - Thrasymedes software architecture description
 
-**Status:** Draft · **Revision:** 0.17
+**Status:** Draft · **Revision:** 0.18
 
 This document describes the system structure, component boundaries, and shared interfaces that support the [SRS](srs.md). The [FSD](fsd.md) describes functional behavior, and the [ATS](ats.md) defines acceptance evidence. See the [RFC decision index](rfc.md#accepted-decisions) for the underlying ADRs.
 
-Section numbers follow RFC-0001 v0.9 for traceability. Package names and interfaces are illustrative.
+Section numbers follow RFC-0001 v0.9 for traceability. The package tree describes the current implementation; examples of interfaces are illustrative.
 
 ## 4. Logical architecture
 
@@ -12,7 +12,7 @@ Section numbers follow RFC-0001 v0.9 for traceability. Package names and interfa
 flowchart TB
     CLI[Go CLI: text/json/jsonl]
     TUI[Future Go TUI: full-screen]
-    APP[Application Service + Event Bus]
+    APP[Application API + typed callbacks]
     LOOP[Own Go Agent Loop]
     CTX[Context Builder + Budgeter + Compactor]
     PROV[Provider Registry + Model Router]
@@ -77,45 +77,28 @@ flowchart TB
 ## 5. Go package and module boundaries
 
 ```text
-thras/
-  cmd/thras/                       # CLI + hidden codemode-worker; future TUI entry
-  internal/
-    agent/                       # owns state machine and loop
-    model/                       # canonical request, events, capabilities, usage
-    provider/                    # accounts, live catalogs, model routes, protocol adapters
-    context/                     # context assembly, token budgets, compact
-    project/node/                # pnpm/npm/yarn/bun detection, package scripts, workspaces
-    codeintel/lsp/               # LSP client lifecycle; typescript-language-server first
-    workspace/                   # direct/worktree, preimages, mutation journal, safe restore
-    gitops/                      # agent-only diff, tree hash, commit/push/PR proposals
-    review/                      # CLI diff review, acceptance, human gate persistence
-    delegation/                  # same Go loop, bounded child sessions, single-writer lease
-    jobs/                        # bounded background coding/build/test job handles
-    memory/                      # provenanced durable project facts and decisions
-    sandbox/macos/               # capability-detected OS isolation backend
-    session/                     # JSONL event stream, snapshot, resume
-    resources/                   # AGENTS.md, skills, config, trust
-    preferences/                 # explicit/scoped preferences + provenance
-    workflow/                    # deterministic profile selection + explanation
-    feedback/                    # observations and reviewable improvement proposals
-    tools/
-      registry/                  # schemas, exposure, discovery
-      broker/                    # authorize, execute, trace
-      builtin/                   # read, write, edit, grep, glob, shell, todo, scoped docs-fetch
-      mcp/                       # official SDK client adapter
-    codemode/                    # script artifacts, broker/worker IPC
-      worker/                    # goja (or alternative), bounded API
-    hooks/                       # before/after events and typed middleware
-    policy/                      # permissions and approvals
-    trace/                       # JSONL span storage, full-result artifacts
-    app/                         # use cases, command/query interface, event bus
-    ui/
-      cli/                       # plain text/JSON/JSONL and prompt approvals
-      tui/                       # post-core only: full-screen Bubble Tea candidate
-    config/                      # defaults, user/project hierarchy and credential refs
-  testdata/
-  docs/spec/
+cmd/thras/                       # composition root, signals, exit, Code Mode worker entry
+internal/
+  domain/                        # gate state, execution outcomes, Git proposal values
+    workflow/                    # deterministic phase selection
+    textsafe/                    # pure redaction and bounded text operations
+  usecase/
+    agent/                       # agent loop, model/broker ports, prepared action policy
+  infrastructure/
+    session/                     # journal, recovery, compaction and workspace records
+    provider/                    # account stores and model protocol adapters
+    broker/                      # tool schemas, preparation, validation and dispatch
+    codemode/                    # isolation, worker and bounded IPC
+    codeintel/                   # TypeScript LSP adapter
+    desktop/                     # system browser launcher
+    github/                      # read-only published ref lookup
+    guidance/, projectintel/, projectmemory/
+  app/                           # shared API and remaining adapter-bound orchestration
+  presentation/
+    cli/                         # commands, terminal prompts and wire formatting
 ```
+
+The [shared API decision](../../adr/0023-share-the-application-and-tool-broker-between-presentations.md) does not introduce a second engine or an event bus. The import test keeps domain packages standard-library only, use cases independent of infrastructure, and presentation on the application API. `internal/app` is still the integration boundary: it constructs several concrete adapters, and the application's remaining storage, route and workflow orchestration is not yet fully inverted behind consumer-owned ports. The TUI package does not exist yet.
 
 No mandatory `AgentEngine` interface: **Thrasymedes IS the agent engine**. Put interfaces around external services (model clients, storage, filesystem runner) only when they improve testability or reflect a real swap requirement.
 
@@ -144,7 +127,7 @@ type Compactor interface {
 
 Important: `ToolBroker.Invoke` must perform schema validation, policy evaluation, approval, execution, output limiting, and trace persistence. A script interpreter or hook is never allowed to bypass it.
 
-In M0, `internal/app` opens or resumes a session and runs turns with output and approval callbacks; no event bus is needed. The agent builds the provider-neutral request, and the provider adapter translates it to the wire protocol. `internal/broker.Workspace.Invoke` owns each tool call, including the approval and trace ordering: request before prompting, decision and tool start before effects, and result after execution. The broker never returns a prepared executable action to the caller.
+`internal/app` opens or resumes sessions and maps journal records to typed turn events. The CLI preserves its own text, JSON and JSONL contracts. The agent builds a provider-neutral request and the provider adapter translates it to the wire protocol. The Tool Broker dispatches both direct and nested calls; the use case execution policy orders approval, durable recording and effects for prepared actions. The broker never returns an executable prepared action to a presentation or provider.
 
 ### Required delegation + workspace interfaces (illustrative)
 

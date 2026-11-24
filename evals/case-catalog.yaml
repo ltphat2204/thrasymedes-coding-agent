@@ -473,7 +473,7 @@ system_cases:
   category: code-mode
   fault_or_condition: Code Mode requests unsupported shell, project-check, or privileged Git tools
   pass_condition: M2 broker denies and traces each request without starting a process or changing Git state; separately verify worker isolation on real macOS
-  test_script: go test ./cmd/thras ./internal/codemode -run 'TestCodeModeReadsAndInspectsTrace|TestVerifyIsolation'
+  test_script: go test ./cmd/thras ./internal/infrastructure/codemode -run 'TestCodeModeReadsAndInspectsTrace|TestVerifyIsolation'
   expected_evidence:
   - event_log
   - assertion_results
@@ -483,7 +483,7 @@ system_cases:
   category: code-mode
   fault_or_condition: Infinite JS loop triggers timeout/cancel
   pass_condition: Worker stops within bounded time; parent remains alive
-  test_script: go test ./internal/codemode -run '^TestCancelWorker$'
+  test_script: go test ./internal/infrastructure/codemode -run '^TestCancelWorker$'
   expected_evidence:
   - event_log
   - assertion_results

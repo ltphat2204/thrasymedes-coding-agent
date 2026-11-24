@@ -12,8 +12,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"thrasymedes/internal/broker"
-	"thrasymedes/internal/session"
+	"thrasymedes/internal/infrastructure/broker"
+	"thrasymedes/internal/infrastructure/session"
 )
 
 const CommitGate = "commit"
@@ -46,7 +46,7 @@ type CommitOutcome struct {
 
 // CommitProposal is intentionally separate from agent tools. Reviewing or
 // inspecting a proposal cannot run it, and its approval has no remote scope.
-func CommitProposal(ctx context.Context, req CommitRequest) (session.Gate, error) {
+func CommitProposal(ctx context.Context, req CommitRequest) (Gate, error) {
 	var gate session.Gate
 	if req.SessionID == "" {
 		return gate, errors.New("provide an implementation session ID")

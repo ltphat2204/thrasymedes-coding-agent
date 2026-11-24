@@ -10,19 +10,27 @@ import (
 	"sync"
 	"time"
 
-	"thrasymedes/internal/agent"
-	"thrasymedes/internal/broker"
-	"thrasymedes/internal/session"
-	"thrasymedes/internal/textsafe"
-	"thrasymedes/internal/workflow"
+	"thrasymedes/internal/domain/textsafe"
+	"thrasymedes/internal/domain/workflow"
+	"thrasymedes/internal/infrastructure/broker"
+	"thrasymedes/internal/infrastructure/session"
+	"thrasymedes/internal/usecase/agent"
 )
 
 const delegateTool = "delegate"
 
-func DelegationStatus(id string) (session.DelegationReport, error) {
-	workspace, info, err := reviewWorkspace("")
+// DelegationReport is a read-only view of the recorded child session.
+type DelegationReport = session.DelegationReport
+
+func DelegationStatus(id string) (DelegationReport, error) {
+	return WorkspaceDelegationStatus("", id)
+}
+
+// WorkspaceDelegationStatus reads the recorded outcome without resuming the child.
+func WorkspaceDelegationStatus(path, id string) (DelegationReport, error) {
+	workspace, info, err := reviewWorkspace(path)
 	if err != nil {
-		return session.DelegationReport{}, err
+		return DelegationReport{}, err
 	}
 	h, report, err := session.InspectDelegation(id, info)
 	if err == nil {

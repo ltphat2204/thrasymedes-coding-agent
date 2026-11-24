@@ -15,7 +15,7 @@ import (
 	"strings"
 	"syscall"
 
-	"thrasymedes/internal/session"
+	"thrasymedes/internal/infrastructure/session"
 )
 
 type commitGit struct{ workspace string }

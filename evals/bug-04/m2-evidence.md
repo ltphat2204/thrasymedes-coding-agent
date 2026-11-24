@@ -12,11 +12,11 @@ Run on macOS from the harness checkout, with a cgo-capable Go toolchain, Git and
 # All deterministic tests, including the real 60-second approval wait.
 THRAS_TEST_M2_DEADLINE=1 GORACE=atexit_sleep_ms=0 go test -race -v ./... -count=1
 # Verify that lack of cgo keeps direct tools available and never runs source.
-CGO_ENABLED=0 go test ./cmd/thras ./internal/codemode -run 'TestCodeModeUnverified|TestUnavailable' -count=1
+CGO_ENABLED=0 go test ./cmd/thras ./internal/infrastructure/codemode -run 'TestCodeModeUnverified|TestUnavailable' -count=1
 # Repeat the OS boundary tests against the production CLI executable.
 tmp=$(mktemp -d)
 go build -o "$tmp/thras" ./cmd/thras
-THRAS_TEST_WORKER_EXECUTABLE="$tmp/thras" go test -v ./internal/codemode \
+THRAS_TEST_WORKER_EXECUTABLE="$tmp/thras" go test -v ./internal/infrastructure/codemode \
   -run 'TestVerifyIsolation|TestBrokerIPC|TestRejectAmbientDescriptor|TestWorkerAbruptExitClosesIPC' -count=1
 ```
 

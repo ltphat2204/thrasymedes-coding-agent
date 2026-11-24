@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"thrasymedes/internal/session"
+	"thrasymedes/internal/infrastructure/session"
 )
 
 type commitFixture struct {

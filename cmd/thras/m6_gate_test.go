@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"thrasymedes/internal/session"
+	"thrasymedes/internal/infrastructure/session"
 )
 
 // The verifier is a separate executable invocation and reads Git and files

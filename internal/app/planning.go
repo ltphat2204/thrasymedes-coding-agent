@@ -5,12 +5,14 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"os"
 	"strings"
 	"time"
 
-	"thrasymedes/internal/agent"
-	"thrasymedes/internal/session"
-	"thrasymedes/internal/workflow"
+	"thrasymedes/internal/domain/workflow"
+	"thrasymedes/internal/infrastructure/broker"
+	"thrasymedes/internal/infrastructure/session"
+	"thrasymedes/internal/usecase/agent"
 )
 
 const PlanAlignmentGate = "plan_alignment"
@@ -221,27 +223,91 @@ func (s *Session) RevisePlan(ctx context.Context, feedback string) (session.Gate
 	return s.draftPlan(ctx, gate.TaskID, draft.Prompt, draft.Decision, gate, feedback)
 }
 
-// ConsumeTicketPlan binds the approved draft to a durable runner before the
-// runner may dispatch. A failed or interrupted transfer is never replayed.
-func (s *Session) ConsumeTicketPlan(ctx context.Context, gate session.Gate, create func(PlanDraft, session.Header) (string, error)) (string, error) {
+type planWorkflowReceipt struct {
+	Workflow string `json:"workflow_session"`
+}
+
+// ResumePlannedTickets binds an approved plan to a durable workflow, or
+// reopens the workflow recorded by an already consumed planning gate.
+func (s *Session) ResumePlannedTickets(ctx context.Context, gate Gate, opts TicketWorkflowOptions) (TicketWorkflowResult, error) {
+	if err := ctx.Err(); err != nil {
+		return TicketWorkflowResult{}, err
+	}
+	stored, err := s.Alignment()
+	if err != nil {
+		return TicketWorkflowResult{}, err
+	}
+	if stored.ID != gate.ID || stored.Fingerprint != gate.Fingerprint || stored.Kind != PlanAlignmentGate {
+		return TicketWorkflowResult{}, errors.New("no matching planning gate")
+	}
+	workspace := s.WorkspacePath()
+	info, err := os.Stat(workspace)
+	if err != nil {
+		return TicketWorkflowResult{}, err
+	}
+	var log *session.Log
+	switch stored.Status {
+	case session.GateApproved:
+		log, err = s.consumeTicketPlan(ctx, stored, info)
+	case session.GateFinished:
+		var receipt planWorkflowReceipt
+		if json.Unmarshal(stored.Outcome, &receipt) != nil || receipt.Workflow == "" {
+			return TicketWorkflowResult{}, errors.New("missing workflow session receipt")
+		}
+		log, err = session.Open(receipt.Workflow, info)
+	default:
+		return TicketWorkflowResult{Gate: &stored}, nil
+	}
+	if err != nil {
+		return TicketWorkflowResult{}, err
+	}
+	defer log.Close()
+	tools, err := broker.OpenForSession(workspace, "", log.Header, opts.OpenAIKey)
+	if err != nil {
+		return TicketWorkflowResult{}, err
+	}
+	defer tools.Close()
+	state, err := loadTicketWorkflowState(log)
+	if err != nil || !log.Header.TicketWorkflow || state.Draft == nil {
+		return TicketWorkflowResult{}, errors.New("missing adaptive ticket workflow state")
+	}
+	return runTicketWorkflow(ctx, log, tools, info, state, false, opts)
+}
+
+// The runner is persisted before the gate receives its finish receipt and
+// before it may dispatch. An interrupted transfer is never replayed.
+func (s *Session) consumeTicketPlan(ctx context.Context, gate session.Gate, info os.FileInfo) (*session.Log, error) {
 	draft, err := s.approvedPlan(ctx, gate)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	if len(draft.Manifest.Tickets) == 0 {
-		return "", errors.New("approved plan does not contain tickets")
+		return nil, errors.New("approved plan does not contain tickets")
 	}
 	finish, err := s.log.StartGate(gate.ID, PlanAlignmentGate, gate.Fingerprint)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
-	id, err := create(draft, s.log.Header)
+	header := s.log.Header
+	header.TicketWorkflow, header.AdaptiveTicketWorkflow = true, true
+	log, err := session.Create(header, info)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
-	return id, finish(struct {
-		Workflow string `json:"workflow_session"`
-	}{id})
+	state := ticketWorkflowState{Draft: &draft, GitBacked: header.GitBacked}
+	state.Plan.Standards = draft.Manifest.Standards
+	for _, ticket := range draft.Manifest.Tickets {
+		state.Plan.Tickets = append(state.Plan.Tickets, workflowTicket(ticket))
+	}
+	if err := recordTicketWorkflowState(log, state); err != nil {
+		log.Close()
+		return nil, err
+	}
+	if err := finish(planWorkflowReceipt{Workflow: log.ID}); err != nil {
+		log.Close()
+		return nil, err
+	}
+	return log, nil
 }
 
 func (s *Session) approvedPlan(ctx context.Context, gate session.Gate) (PlanDraft, error) {

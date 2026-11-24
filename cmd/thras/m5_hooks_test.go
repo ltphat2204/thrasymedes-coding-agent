@@ -7,9 +7,8 @@ import (
 	"reflect"
 	"testing"
 
-	"thrasymedes/internal/agent"
 	"thrasymedes/internal/app"
-	"thrasymedes/internal/session"
+	"thrasymedes/internal/usecase/agent"
 )
 
 func TestM5SessionHooksObserveModelAndCompaction(t *testing.T) {
@@ -46,7 +45,7 @@ func TestM5SessionHooksObserveModelAndCompaction(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s.Close()
-	_, outcome, err := s.Turn(context.Background(), "Answer once", nil, func(session.Event, any) error { return nil })
+	_, outcome, err := s.Turn(context.Background(), "Answer once", nil, nil)
 	if err != nil || outcome.Status != "completed" {
 		t.Fatalf("turn %v: %v", outcome, err)
 	}

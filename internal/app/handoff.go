@@ -6,15 +6,29 @@ import (
 	"path/filepath"
 	"strings"
 
-	"thrasymedes/internal/provider"
-	"thrasymedes/internal/session"
-	"thrasymedes/internal/textsafe"
+	"thrasymedes/internal/domain/textsafe"
+	"thrasymedes/internal/infrastructure/provider"
+	"thrasymedes/internal/infrastructure/session"
 )
 
-// SaveHandoff is deliberately local: publishing a developer-authored record
-// does not need the source provider or a valid provider credential.
+// Handoff contains work context and historical check receipts, not approval state.
+type Handoff = session.Handoff
+
+const HandoffCheckLimit = session.HandoffCheckLimit
+
+func ShowHandoff(id string) (Handoff, error) {
+	h, _, err := session.ReadHandoff(id, nil)
+	return h, err
+}
+
 func SaveHandoff(sourceID, decisions, next string, checks []string, openAIKey string) (string, error) {
-	workspace, err := os.Getwd()
+	return SaveWorkspaceHandoff("", sourceID, decisions, next, checks, openAIKey)
+}
+
+// SaveWorkspaceHandoff is local: it does not resolve the source provider.
+// The workspace is the exact directory, or the current directory when empty.
+func SaveWorkspaceHandoff(workspace, sourceID, decisions, next string, checks []string, openAIKey string) (string, error) {
+	workspace, err := filepath.Abs(workspace)
 	if err == nil {
 		workspace, err = filepath.EvalSymlinks(workspace)
 	}

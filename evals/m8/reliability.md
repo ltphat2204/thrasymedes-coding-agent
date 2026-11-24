@@ -18,11 +18,11 @@ The runner records the tested source and reference build digest, per-package Go 
 | SYS-PROV-03 | `TestChatGPTPlanTextReportsUsageWithoutInferringQuota`, `TestRunReportsIncompleteResponseWithoutDispatchingAndRetainsUsage` | Reported tokens remain attributable. Quota and unavailable usage remain unknown. |
 | SYS-PROV-04 | `TestChatGPTRegistrationsRequireExplicitSelectionAndIsolateCredentials`, `TestDirectCustomRouteRequiresDistinctCredentialsAcrossOrigins`, `TestCustomCodingFixture` | Explicit account selection, distinct custom origin credentials, and filtered provider data. |
 | SYS-CODE-01 | `TestCodeModeLimitsAtProviderBoundary` | Model-visible results stay within 8 KiB and the local trace retains bounded call results. |
-| SYS-CODE-02 | `TestM2BUG04IndependentGate`, `TestVerifyIsolation` in `./internal/codemode`, `TestCodeModeUnverifiedKeepsDirectTools`, `TestM6NestedSensitiveEditCannotSkipGate` | Inspect the actual backend and the denied operations. The fallback check uses an unavailable worker probe. |
-| SYS-CODE-03 | `TestCancelWorker` in `./internal/codemode` | A cancelled loop terminates while the parent remains responsive. |
+| SYS-CODE-02 | `TestM2BUG04IndependentGate`, `TestVerifyIsolation` in `./internal/infrastructure/codemode`, `TestCodeModeUnverifiedKeepsDirectTools`, `TestM6NestedSensitiveEditCannotSkipGate` | Inspect the actual backend and the denied operations. The fallback check uses an unavailable worker probe. |
+| SYS-CODE-03 | `TestCancelWorker` in `./internal/infrastructure/codemode` | A cancelled loop terminates while the parent remains responsive. |
 | SYS-CODE-04 | `TestCodeModePartialFailureAndExplicitReuse`, `TestCodeModeStopsWhileAwaitingApproval` | Preserve completed changes and report partial outcomes. Use `THRAS_TEST_M2_DEADLINE=1` for the actual 60-second approval deadline. |
-| SYS-CTX-01 | `TestCompactionAttemptSurvivesReopenAndRetryUsesReferences` in `./internal/session`, `TestCompactionDoesNotRetryIdenticalInputOrDisturbFittingView` in `./internal/session` | Failed summaries and retry boundaries persist across reopen. |
-| SYS-CTX-02 | `TestCompactCheckpointReopensWithVerbatimUserAndPairedTail` in `./internal/session` | Replay retains user text and paired tool calls and results. |
+| SYS-CTX-01 | `TestCompactionAttemptSurvivesReopenAndRetryUsesReferences` in `./internal/infrastructure/session`, `TestCompactionDoesNotRetryIdenticalInputOrDisturbFittingView` in `./internal/infrastructure/session` | Failed summaries and retry boundaries persist across reopen. |
+| SYS-CTX-02 | `TestCompactCheckpointReopensWithVerbatimUserAndPairedTail` in `./internal/infrastructure/session` | Replay retains user text and paired tool calls and results. |
 | SYS-CTX-03 | `TestM3BUG04IndependentGate`, `TestResumeFailsClosedOnConcurrentWriterOrTruncatedTail` | Crash effects remain on disk, resume waits for new input, and a truncated journal fails closed. |
 | SYS-WS-01 | `TestWorkspaceCheckpointReviewAndUndo` | The original staged, unstaged, and untracked state survives undo. |
 | SYS-WS-02 | `TestWorkspaceCheckpointChainAndAmbiguity` | A changed file blocks restore and retains subsequent user edits. |

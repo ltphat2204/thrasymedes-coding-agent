@@ -7,8 +7,8 @@ import (
 	"io"
 	"net/http"
 
-	"thrasymedes/internal/agent"
-	"thrasymedes/internal/provider"
+	"thrasymedes/internal/infrastructure/provider"
+	"thrasymedes/internal/usecase/agent"
 )
 
 func signedInReview(ctx context.Context, pin route, batch, packet string, log io.Writer) (string, error) {

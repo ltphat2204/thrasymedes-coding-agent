@@ -7,8 +7,8 @@ import (
 	"fmt"
 	"strings"
 
-	"thrasymedes/internal/agent"
-	"thrasymedes/internal/provider"
+	"thrasymedes/internal/infrastructure/provider"
+	"thrasymedes/internal/usecase/agent"
 )
 
 // resolvedRoute keeps adapter construction and route identity together at the

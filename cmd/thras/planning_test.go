@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"thrasymedes/internal/app"
-	"thrasymedes/internal/session"
+	"thrasymedes/internal/infrastructure/session"
 )
 
 func getPlanGate(t *testing.T, raw []byte) (session.Gate, app.PlanDraft) {

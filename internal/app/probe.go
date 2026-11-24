@@ -7,9 +7,9 @@ import (
 	"net/http"
 	"time"
 
-	"thrasymedes/internal/agent"
-	"thrasymedes/internal/provider"
-	"thrasymedes/internal/textsafe"
+	"thrasymedes/internal/domain/textsafe"
+	"thrasymedes/internal/infrastructure/provider"
+	"thrasymedes/internal/usecase/agent"
 )
 
 // ProbeCustomTools sends one synthetic request to a named endpoint and model.

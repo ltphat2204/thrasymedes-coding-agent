@@ -10,8 +10,8 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"thrasymedes/internal/session"
-	"thrasymedes/internal/workflow"
+	"thrasymedes/internal/domain/workflow"
+	"thrasymedes/internal/infrastructure/session"
 )
 
 func TestM6WorkflowDefaultCLI(t *testing.T) {

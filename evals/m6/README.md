@@ -32,10 +32,10 @@ The CLI test creates two dependent tickets and a disposable dirty Git checkout. 
 |---|---|
 | M6-AC-01 | [Workflow selection tests](../../cmd/thras/workflow_test.go), [compaction regression](../../cmd/thras/compact_test.go), [direct override and edit-specific escalation](../../cmd/thras/m6_escalation_test.go). |
 | M6-AC-02 | [Independent ticket fixture](../../cmd/thras/m6_gate_test.go), [plain and read-only Git tickets](../../cmd/thras/ticket_workflow_test.go), [fresh pinned review](../../cmd/thras/m6_pinned_review_test.go). |
-| M6-AC-03 | [Durable alignment and explicit decisions](../../cmd/thras/m6_alignment_test.go), [expiry and non-replay](../../internal/session/gate_test.go), [actual subprocess interruption after commit publication](../../cmd/thras/m6_commit_test.go). |
+| M6-AC-03 | [Durable alignment and explicit decisions](../../cmd/thras/m6_alignment_test.go), [expiry and non-replay](../../internal/infrastructure/session/gate_test.go), [actual subprocess interruption after commit publication](../../cmd/thras/m6_commit_test.go). |
 | M6-AC-04 | [Commit attribution, stale state, helper refusal, and preserved user work](../../cmd/thras/m6_commit_test.go), [independent Git verifier](verify.mjs). |
 | M6-AC-05 | [Startup refusal and launch/connection markers](../../cmd/thras/m6_git_boundary_test.go), [direct and managed-worktree nested refusal](../../cmd/thras/lsp_codemode_test.go), [nested sensitive edit](../../cmd/thras/m6_escalation_codemode_test.go). |
-| M6-AC-06 | [Controlled Git HTTP push](../../internal/app/push_test.go), [manual PR handoff, including retired approvals](../../cmd/thras/pull_request_test.go), [read-only GitHub API query](../../internal/app/pull_request_gh_test.go). |
+| M6-AC-06 | [Controlled Git HTTP push](../../internal/app/push_test.go), [manual PR handoff, including retired approvals](../../cmd/thras/pull_request_test.go), [read-only GitHub API query](../../internal/infrastructure/github/pull_request_gh_test.go). |
 | M6-AC-07 | [Scripted CLI fixture](../../cmd/thras/m6_gate_test.go), independent verifier and the captured run above. |
 
 ## Failure review and remaining limitations

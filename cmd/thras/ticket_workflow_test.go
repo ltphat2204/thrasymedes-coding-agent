@@ -11,7 +11,8 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"thrasymedes/internal/session"
+	"thrasymedes/internal/app"
+	"thrasymedes/internal/infrastructure/session"
 )
 
 const twoTicketManifest = `{
@@ -126,7 +127,7 @@ func TestM6TicketWorkflowWaitsForQAAndStartsFreshDependent(t *testing.T) {
 		return []byte(wait(3))
 	}
 	id, first := workflowGate(t, c, approveEdit(true, "workflow", "run", "workflow.json"))
-	var firstQA ticketQAAction
+	var firstQA app.TicketQAAction
 	if err := json.Unmarshal(first.Action, &firstQA); err != nil {
 		t.Fatal(err)
 	}
@@ -154,7 +155,7 @@ func TestM6TicketWorkflowWaitsForQAAndStartsFreshDependent(t *testing.T) {
 	c.file("work.txt", "first result\n")
 	_, second := workflowGate(t, c, approveEdit(false, "workflow", "resume", id))
 	c.content("work.txt", "second result\n")
-	var secondQA ticketQAAction
+	var secondQA app.TicketQAAction
 	if err := json.Unmarshal(second.Action, &secondQA); err != nil {
 		t.Fatal(err)
 	}

@@ -6,10 +6,10 @@ import (
 	"path/filepath"
 	"sort"
 
-	"thrasymedes/internal/agent"
-	"thrasymedes/internal/broker"
-	"thrasymedes/internal/provider"
-	"thrasymedes/internal/session"
+	"thrasymedes/internal/infrastructure/broker"
+	"thrasymedes/internal/infrastructure/provider"
+	"thrasymedes/internal/infrastructure/session"
+	"thrasymedes/internal/usecase/agent"
 )
 
 func LoadContextBudget(workspace string, header session.Header) (agent.ContextBudget, error) {
@@ -48,7 +48,7 @@ func LoadContextBudget(workspace string, header session.Header) (agent.ContextBu
 	return budget, nil
 }
 
-type contextContributor struct {
+type ContextContributor struct {
 	Kind           string `json:"kind"`
 	EstimatedInput int    `json:"estimated_input"`
 }
@@ -58,16 +58,21 @@ type ContextExplanation struct {
 	Budget              agent.ContextBudget  `json:"budget"`
 	SoftLimit           int                  `json:"soft_limit"`
 	EstimatedInput      int                  `json:"estimated_input"`
-	LargestContributors []contextContributor `json:"largest_contributors"`
+	LargestContributors []ContextContributor `json:"largest_contributors"`
 	SummaryVersions     []string             `json:"summary_versions"`
 	EstimateNote        string               `json:"estimate_note"`
 	OutputLimitMode     string               `json:"output_limit_mode,omitempty"`
 }
 
-// ExplainContext reads only local state and does not resolve provider credentials.
 func ExplainContext(id string) (ContextExplanation, error) {
+	return ExplainWorkspaceContext("", id)
+}
+
+// ExplainWorkspaceContext reads only local state and does not resolve provider
+// credentials. The workspace is exact, or the current directory when empty.
+func ExplainWorkspaceContext(workspace, id string) (ContextExplanation, error) {
 	var out ContextExplanation
-	workspace, err := os.Getwd()
+	workspace, err := filepath.Abs(workspace)
 	if err == nil {
 		workspace, err = filepath.EvalSymlinks(workspace)
 	}
@@ -124,7 +129,7 @@ func ExplainContext(id string) (ContextExplanation, error) {
 		out.SummaryVersions = append(out.SummaryVersions, checkpoint.ID)
 	}
 	for kind, size := range sizes {
-		out.LargestContributors = append(out.LargestContributors, contextContributor{kind, size})
+		out.LargestContributors = append(out.LargestContributors, ContextContributor{kind, size})
 		out.EstimatedInput += size
 	}
 	sort.Slice(out.LargestContributors, func(i, j int) bool {

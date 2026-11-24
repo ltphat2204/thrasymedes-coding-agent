@@ -5,8 +5,8 @@ import (
 	"net/http"
 	"strings"
 
-	"thrasymedes/internal/agent"
-	"thrasymedes/internal/provider"
+	"thrasymedes/internal/infrastructure/provider"
+	"thrasymedes/internal/usecase/agent"
 )
 
 func resolveCustomRoute(cfg Config, workspace string) (resolvedRoute, bool, error) {

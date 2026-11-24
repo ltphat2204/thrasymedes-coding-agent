@@ -1,6 +1,6 @@
 # ATS-0001 — Thrasymedes acceptance test specification
 
-**Status:** Draft · **Revision:** 0.26
+**Status:** Draft · **Revision:** 0.27
 
 Source requirements are in the [SRS](srs.md) and expected behavior is in the [FSD](fsd.md). Section numbers from RFC-0001 v0.9 are retained for traceability. The cases and phase gates below describe planned evidence.
 
@@ -148,6 +148,8 @@ Start after M8 exit. Use the same application/event APIs for streaming chat, cod
 |---|---|---|
 | M9-AC-01 | On the intended macOS build, complete a real end-to-end task through the TUI. Observe progress and review the diff before approval; verify the result independently. | [SR-09](srs.md#sr-09), [FSD §7.2](fsd.md#72-tui-acceptance-gate) |
 | M9-AC-02 | Verify CLI-equivalent permissions and sessions. Approval is bound to the reviewed action, denial leaves the workspace unchanged, stop halts active work, and recovery does not replay applied actions. Verify the actual workspace state. | [SR-04](srs.md#sr-04), [SR-09](srs.md#sr-09), [FSD §7.2](fsd.md#72-tui-acceptance-gate) |
+
+**Preparatory evidence (not TUI acceptance):** The [terminal-free session regression](../../../internal/app/session_api_test.go) checks typed streaming, per-action consent, denial, active cancellation, and unknown outcomes without replay against a real temporary workspace. The [legacy journal regression](../../../cmd/thras/legacy_journal_test.go) reads and resumes a version 1 journal captured at `6cc97b1` with the pinned model route, and verifies the existing bytes remain unchanged. The [import test](../../../internal/architecture_test.go) checks the package boundaries described in the [SAD](sad.md#5-go-package-and-module-boundaries). These offline tests support [ADR 0023](../../adr/0023-share-the-application-and-tool-broker-between-presentations.md); M9-AC-01 and M9-AC-02 still require the actual macOS TUI build.
 
 <a id="m85--level-2-small-developer-pilot-cli-not-a-third-architecture-milestone"></a>
 

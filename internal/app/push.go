@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"thrasymedes/internal/broker"
-	"thrasymedes/internal/session"
+	"thrasymedes/internal/infrastructure/broker"
+	"thrasymedes/internal/infrastructure/session"
 )
 
 const PushGate = "push"
@@ -46,7 +46,7 @@ type pushTransport interface {
 }
 
 // PushProposal operates only on the Git push gate; it cannot open a PR.
-func PushProposal(ctx context.Context, req PushRequest) (session.Gate, error) {
+func PushProposal(ctx context.Context, req PushRequest) (Gate, error) {
 	return pushProposal(ctx, req, commitReceiptForPush, githubPush{})
 }
 

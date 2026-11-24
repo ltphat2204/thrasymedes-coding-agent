@@ -3,8 +3,8 @@ package app
 import (
 	"context"
 
-	"thrasymedes/internal/agent"
-	"thrasymedes/internal/session"
+	"thrasymedes/internal/infrastructure/session"
+	"thrasymedes/internal/usecase/agent"
 )
 
 type observedModel struct {

@@ -12,9 +12,9 @@ import (
 	"strings"
 	"time"
 
-	"thrasymedes/internal/broker"
-	"thrasymedes/internal/guidance"
-	"thrasymedes/internal/session"
+	"thrasymedes/internal/infrastructure/broker"
+	"thrasymedes/internal/infrastructure/guidance"
+	"thrasymedes/internal/infrastructure/session"
 )
 
 func canonicalWorkspace(workspace string) (string, error) {

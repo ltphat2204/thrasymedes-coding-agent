@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"thrasymedes/internal/session"
+	"thrasymedes/internal/infrastructure/session"
 )
 
 func delegateWriterCall(assignment string, paths ...string) obj {

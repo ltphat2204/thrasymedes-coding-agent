@@ -7,9 +7,9 @@ import (
 	"os"
 	"strings"
 
-	"thrasymedes/internal/agent"
-	"thrasymedes/internal/session"
-	"thrasymedes/internal/workflow"
+	"thrasymedes/internal/domain/workflow"
+	"thrasymedes/internal/infrastructure/session"
+	"thrasymedes/internal/usecase/agent"
 )
 
 const AlignmentGate = "alignment"
@@ -82,44 +82,44 @@ func WorkspaceGate(workspace, id, kind, fingerprint, decision string) (session.G
 }
 
 func (s *Session) ResumeAlignment(ctx context.Context, gate session.Gate, approve agent.Approve,
-	present func(session.Event, any) error) (session.Event, agent.Outcome, error) {
+	present ObserveTurn) (TurnEvent, agent.Outcome, error) {
 	info, err := os.Stat(s.WorkspacePath())
 	if err != nil {
-		return session.Event{}, agent.Outcome{}, err
+		return TurnEvent{}, agent.Outcome{}, err
 	}
 	if err := checkWorkspace(s.log.Header, s.WorkspacePath(), info); err != nil {
-		return session.Event{}, agent.Outcome{}, err
+		return TurnEvent{}, agent.Outcome{}, err
 	}
 	var action alignmentAction
 	var draft PlanDraft
 	if gate.Kind == PlanAlignmentGate {
 		draft, err = s.approvedPlan(ctx, gate)
 		if err != nil {
-			return session.Event{}, agent.Outcome{}, err
+			return TurnEvent{}, agent.Outcome{}, err
 		}
 		if len(draft.Manifest.Tickets) != 0 {
-			return session.Event{}, agent.Outcome{}, errors.New("resume this plan through the ticket runner")
+			return TurnEvent{}, agent.Outcome{}, errors.New("resume this plan through the ticket runner")
 		}
 		encoded, _ := json.Marshal(draft.Phases)
 		action = alignmentAction{Prompt: draft.Prompt + "\n\nApproved planning context (data):\n" + string(encoded), Decision: draft.Decision}
 	} else if (gate.Kind != AlignmentGate && gate.Kind != escalationGate) || json.Unmarshal(gate.Action, &action) != nil || action.Prompt == "" {
-		return session.Event{}, agent.Outcome{}, errors.New("invalid alignment action")
+		return TurnEvent{}, agent.Outcome{}, errors.New("invalid alignment action")
 	}
 	// Use the action stored in the locked journal, not a caller-supplied copy.
 	stored, err := s.log.Gate(gate.ID)
 	if err != nil || stored.Fingerprint != gate.Fingerprint || string(stored.Action) != string(gate.Action) {
-		return session.Event{}, agent.Outcome{}, errors.New("alignment action changed")
+		return TurnEvent{}, agent.Outcome{}, errors.New("alignment action changed")
 	}
 	if err := ctx.Err(); err != nil {
-		return session.Event{}, agent.Outcome{}, err
+		return TurnEvent{}, agent.Outcome{}, err
 	}
 	finish, err := s.log.StartGate(gate.ID, gate.Kind, gate.Fingerprint)
 	if err != nil {
-		return session.Event{}, agent.Outcome{}, err
+		return TurnEvent{}, agent.Outcome{}, err
 	}
 	if gate.Kind == PlanAlignmentGate && !planImplements(draft.Decision) {
 		out := agent.Outcome{Status: "completed", Text: planFindings(draft)}
-		return session.Event{TaskID: gate.TaskID}, out, finish(struct{ Status string }{out.Status})
+		return TurnEvent{TaskID: gate.TaskID}, out, finish(struct{ Status string }{out.Status})
 	}
 	event, outcome, err := s.turn(ctx, action.Prompt, approve, present, &action)
 	var waiting *AlignmentWait

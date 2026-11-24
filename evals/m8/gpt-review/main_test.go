@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"thrasymedes/internal/provider"
+	"thrasymedes/internal/infrastructure/provider"
 )
 
 type wireFunc func(*http.Request) (*http.Response, error)

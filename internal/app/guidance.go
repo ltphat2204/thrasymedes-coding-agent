@@ -6,10 +6,10 @@ import (
 	"path/filepath"
 	"strings"
 
-	"thrasymedes/internal/guidance"
-	"thrasymedes/internal/session"
-	"thrasymedes/internal/textsafe"
-	"thrasymedes/internal/workflow"
+	"thrasymedes/internal/domain/textsafe"
+	"thrasymedes/internal/domain/workflow"
+	"thrasymedes/internal/infrastructure/guidance"
+	"thrasymedes/internal/infrastructure/session"
 )
 
 func (s *Session) loadGuidance(workspace string, cfg Config) error {
@@ -111,19 +111,26 @@ func (s *Session) journalPreferences(context guidance.PreferenceContext, pins []
 	return result
 }
 
+// PreferenceHistory is the latest recorded preference evaluation for a session.
+type PreferenceHistory = session.PreferenceHistory
+
 // ExplainSessionPreferences inspects the journal without opening a provider,
 // loading preferences, or acquiring a session writer lock.
-func ExplainSessionPreferences(workspace, id string) (session.PreferenceHistory, error) {
+func ExplainSessionPreferences(start, id string) (PreferenceHistory, error) {
+	workspace, err := guidance.Workspace(start)
+	if err != nil {
+		return PreferenceHistory{}, err
+	}
 	identity, err := os.Stat(workspace)
 	if err != nil {
-		return session.PreferenceHistory{}, errors.New("could not identify the workspace directory")
+		return PreferenceHistory{}, errors.New("could not identify the workspace directory")
 	}
 	header, report, err := session.InspectPreferences(id, identity)
 	if err != nil {
-		return session.PreferenceHistory{}, err
+		return PreferenceHistory{}, err
 	}
 	if err := checkWorkspace(header, workspace, identity); err != nil {
-		return session.PreferenceHistory{}, err
+		return PreferenceHistory{}, err
 	}
 	return report, nil
 }

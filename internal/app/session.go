@@ -12,12 +12,12 @@ import (
 	"syscall"
 	"time"
 
-	"thrasymedes/internal/agent"
-	"thrasymedes/internal/broker"
-	"thrasymedes/internal/projectmemory"
-	"thrasymedes/internal/session"
-	"thrasymedes/internal/textsafe"
-	"thrasymedes/internal/workflow"
+	"thrasymedes/internal/domain/textsafe"
+	"thrasymedes/internal/domain/workflow"
+	"thrasymedes/internal/infrastructure/broker"
+	"thrasymedes/internal/infrastructure/projectmemory"
+	"thrasymedes/internal/infrastructure/session"
+	"thrasymedes/internal/usecase/agent"
 )
 
 var validModel = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}$`)
@@ -355,23 +355,23 @@ func (s *Session) UnknownOutcomes() ([]session.Unknown, error) {
 // Turn restores context and records the task and its outcome. It returns an
 // error instead of a finish event if the session could not be read or written.
 func (s *Session) Turn(ctx context.Context, prompt string, approve agent.Approve,
-	present func(session.Event, any) error) (session.Event, agent.Outcome, error) {
+	present ObserveTurn) (TurnEvent, agent.Outcome, error) {
 	gate, err := s.Alignment()
 	if err != nil {
-		return session.Event{}, agent.Outcome{}, err
+		return TurnEvent{}, agent.Outcome{}, err
 	}
 	switch gate.Status {
 	case session.GatePending, session.GateApproved, session.GateRejected, session.GateExpired, session.GateUnknown, session.GateStale:
-		return session.Event{}, agent.Outcome{}, &AlignmentWait{Gate: gate}
+		return TurnEvent{}, agent.Outcome{}, &AlignmentWait{Gate: gate}
 	}
 	return s.turn(ctx, prompt, approve, present, nil)
 }
 
 func (s *Session) turn(ctx context.Context, prompt string, approve agent.Approve,
-	present func(session.Event, any) error, aligned *alignmentAction) (session.Event, agent.Outcome, error) {
+	present ObserveTurn, aligned *alignmentAction) (TurnEvent, agent.Outcome, error) {
 	history, priorCalls, err := s.log.ContextHistory()
 	if err != nil {
-		return session.Event{}, agent.Outcome{}, err
+		return TurnEvent{}, agent.Outcome{}, err
 	}
 	taskID := s.log.NextTaskID()
 	emit := func(kind, parent string, data any) (string, error) {
@@ -379,7 +379,7 @@ func (s *Session) turn(ctx context.Context, prompt string, approve agent.Approve
 		if err != nil {
 			return "", err
 		}
-		if present != nil && !strings.HasPrefix(kind, "code.") && present(event, data) != nil {
+		if present != nil && !strings.HasPrefix(kind, "code.") && present(turnEvent(event, data)) != nil {
 			return "", errors.New("could not present task event")
 		}
 		return event.ID, nil
@@ -406,18 +406,18 @@ func (s *Session) turn(ctx context.Context, prompt string, approve agent.Approve
 			var draft PlanDraft
 			record, ok := s.log.LastRecord("planning.draft")
 			if !ok || record.TaskID != taskID || json.Unmarshal(record.Data, &draft) != nil {
-				return session.Event{}, agent.Outcome{}, errors.New("missing recorded planning findings")
+				return TurnEvent{}, agent.Outcome{}, errors.New("missing recorded planning findings")
 			}
 			out = agent.Outcome{Status: "completed", Text: planFindings(draft)}
 			if _, err := emit("model.delta", taskID, struct{ Text string }{out.Text}); err != nil {
-				return session.Event{}, agent.Outcome{}, err
+				return TurnEvent{}, agent.Outcome{}, err
 			}
 		}
 		finished, recordErr := s.log.Record(taskID, "task.finished", taskID, out)
 		if recordErr != nil || planErr != nil || gate.ID == "" {
-			return finished, out, recordErr
+			return turnEvent(finished, out), out, recordErr
 		}
-		return finished, out, &AlignmentWait{Gate: gate}
+		return turnEvent(finished, out), out, &AlignmentWait{Gate: gate}
 	}
 	if err == nil && aligned == nil && !header.PinnedReview {
 		for _, phase := range decision.Phases {
@@ -426,13 +426,13 @@ func (s *Session) turn(ctx context.Context, prompt string, approve agent.Approve
 			}
 			gate, err := s.log.RequestGate(taskID, AlignmentGate, alignmentAction{Prompt: s.redact(prompt), Decision: decision}, time.Now().Add(24*time.Hour))
 			if err != nil {
-				return session.Event{}, agent.Outcome{}, err
+				return TurnEvent{}, agent.Outcome{}, err
 			}
 			out := agent.Outcome{Status: string(session.GatePending)}
 			if _, err := s.log.Record(taskID, "task.finished", taskID, out); err != nil {
-				return session.Event{}, agent.Outcome{}, err
+				return TurnEvent{}, agent.Outcome{}, err
 			}
-			return session.Event{TaskID: taskID}, out, &AlignmentWait{Gate: gate}
+			return TurnEvent{TaskID: taskID}, out, &AlignmentWait{Gate: gate}
 		}
 	}
 	var outcome agent.Outcome
@@ -492,7 +492,7 @@ func (s *Session) turn(ctx context.Context, prompt string, approve agent.Approve
 		}
 	}
 	if pauseErr != nil {
-		return session.Event{}, agent.Outcome{}, pauseErr
+		return TurnEvent{}, agent.Outcome{}, pauseErr
 	}
 	if paused.ID != "" {
 		outcome.Status = string(session.GatePending)
@@ -501,5 +501,5 @@ func (s *Session) turn(ctx context.Context, prompt string, approve agent.Approve
 	if err == nil && paused.ID != "" {
 		err = &AlignmentWait{Gate: paused}
 	}
-	return finished, outcome, err
+	return turnEvent(finished, outcome), outcome, err
 }

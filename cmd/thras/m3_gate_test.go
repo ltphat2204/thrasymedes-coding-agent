@@ -37,7 +37,7 @@ func buildM3CrashCLI(t *testing.T) string {
 
 func buildPreAppendCrashCLI(t *testing.T, condition string) string {
 	t.Helper()
-	source, err := filepath.Abs("../../internal/session/log.go")
+	source, err := filepath.Abs("../../internal/infrastructure/session/log.go")
 	if err != nil {
 		t.Fatal(err)
 	}
