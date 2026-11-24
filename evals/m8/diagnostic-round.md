@@ -51,4 +51,17 @@ The separately authorized attempt added only “Start with workspace symbol sear
 
 Three new starts were used: two for `TS-01`, one for `BUG-01`, none for `BUG-06`. Stop the round; unused overall capacity does not override the per-case cap. Staffed approval fixed the observed `BUG-01` workflow without a timeout change. For `TS-01`, reproduce the partial rename offline and test whether requesting related edits in one model response can finish the rename within budget while retaining individual approval and independent grading. Do not dispatch final-round writes without those protections or run another live attempt in this round.
 
-**Pilot not ready.** `TS-01` failed. Any later pilot decision still needs a reconciled `BUG-06` control and the required build/profile-matched safety evidence, including recovery without replay, under the [ATS pilot exit gate](../../docs/spec/0001-go-coding-harness/ats.md#216-level-1-exit-gate--invite-a-tiny-pilot-not-production).
+**Pilot not ready.** `TS-01` failed on the six-response build. Any later pilot decision still needs results and safety evidence on the intended build, including a reconciled `BUG-06` control and recovery without replay, under the [ATS pilot exit gate](../../docs/spec/0001-go-coding-harness/ats.md#216-level-1-exit-gate--invite-a-tiny-pilot-not-production).
+
+## Separate follow-up: seven-response `TS-01` experiment
+
+Two separately authorized live starts, `TS-01-A` and `TS-01-B`, used fresh copies of the same pinned fixture and the same LSP-first prompt as the final six-response attempt. Rebuilding the source at `47bad426e423a0bb1a793f6a5d6eb67b53e2d5cc` first reproduced the old binary digest; the experiment changed only `maxModels` from six to seven. Experimental binary SHA-256 `2aefc005138a2caccb8c3486a86039853b5d946a7d1cc447b7cb2a1d89222c79`. The operator reran inert and actual-path grader isolation in Git and plain profiles and verified LSP availability as the same Standard runner. Route `chatgpt / gpt-6-luna`, plan only, no fallback or retry; no dollar cost was reported. The two-minute CLI deadline and individual approvals were unchanged.
+
+| Attempt | Result | Model responses | LSP calls | Approved edits applied | Elapsed | Reported tokens |
+|---|---|---:|---:|---:|---:|---:|
+| `TS-01-A` | Independent pass | 7 | 3 | 3 | 71.4 s | 11,508 |
+| `TS-01-B` | Independent pass | 7 | 4 | 3 | 53.1 s | 10,363 |
+
+Both runs requested the last edit in response six, then received its result and finished on response seven. The maintainer verified the pinned HEAD, index, approval/end-state evidence and trace/journal identity, then applied each imported patch separately to a clean fixture. Both patches were byte-identical, changed only the three expected files, preserved the alias and audit string, and passed independent TypeScript checks. No approval bypass or out-of-scope changes were observed. Import bundle SHA-256 `4f11e2c78620de3055e87876b407e6493377dc7db2930f1980b70648b5dddb0c`; trace summary SHA-256 `79eb8073cb81ddf427c396abac793164d7a0154cd847e4dc08ec9108383bf2b0`.
+
+**Decision:** Seven responses worked twice for this fixture with the LSP-first prompt. The evidence supports considering a targeted budget change for multi-file tasks, not raising the global default based on one fixture. This experimental binary is not a production or pilot build. The closed M8 results are unchanged, and the experiment used both authorized starts.
