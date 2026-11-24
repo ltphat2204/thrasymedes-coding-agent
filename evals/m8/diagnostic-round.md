@@ -1,6 +1,6 @@
 # M8 diagnostic round: offline checkpoint
 
-**Status:** Offline preparation and runner isolation verified for the tested layout; live improvement unmeasured; pilot blocked. See the [M8 milestone](../../docs/milestones/0009-internal-benchmark.md) for acceptance criteria and the [evaluation runbook](README.md) for the existing tools. No new live attempt has started.
+**Status:** First authorized live batch independently graded: `BUG-01` passed, `TS-01` remained unimproved. Pilot blocked. See the [M8 milestone](../../docs/milestones/0009-internal-benchmark.md) for acceptance criteria and the [evaluation runbook](README.md) for the existing tools.
 
 ## What failed and what to change
 
@@ -27,8 +27,20 @@ The operator ran the existing loopback isolation proof as Standard UID 502 with 
 
 The owner-only receipt bundle `run.XgsWf7Vh` was checked against the runner UID, binary digest, target lists and expected results. SHA-256: `inert.json` = `516baf46b6b0291b4c8346aa7e8fbf1fec9785f7426a5fd6f4dc468a148fa615`; `actual.json` = `8969d6406ff4bb7ee49380cbf6e7afc3a5ae5442c5cd365b790264829d73a708`; `lsp.json` = `5b044c09e95ec292ad890f81aa1b64def7d25f34a44d03d3c5d83fb068c80c25`. Reuse only for the tested runner, binary and protected-file layout.
 
-## Before live attempts
+## First authorized live batch — `thras-m8-diagnostic-live-CYBCp8gy`
 
-1. Keep the tested build, Standard runner, protected-file layout and pinned LSP toolchain, or recheck the affected evidence if any change. Pin the approved route, budgets and fixture revisions. For `TS-01`, use the staged plain workspace with `--enable-lsp`; do not stage any grading inputs.
-2. Confirm operator availability and obtain separate authorization naming the route, allowed attempts and spend ceiling. Each new start, including any retry, must be covered. The minimum plan is one `TS-01` attempt with LSP and one staffed `BUG-01` attempt; add `BUG-06` only if its prior evidence cannot satisfy the revised criteria. No Ticket 20 restricted GPT route, private inputs, automatic retries, fallback, or replay of old live batches.
-3. Independently grade each attempt outside the runner's reach. Retry only for a recorded change or hypothesis. Count at most two new starts per case and six total; this checkpoint consumed none. At success or the stop point, publish redacted before/after outcomes, separating CLI completion from oracle verdicts. Record interventions, safety evidence, unresolved weaknesses, the next engineering action and the pilot recommendation. Do not invite a pilot until all three cases and the required safety checks pass on the intended build and profiles and the [ATS pilot exit gate](../../docs/spec/0001-go-coding-harness/ats.md#216-level-1-exit-gate--invite-a-tiny-pilot-not-production) is satisfied.
+Two new starts; both independently graded. Same pinned CLI and Standard runner, `chatgpt / gpt-6-luna`, existing plan only, no fallback or retry. No dollar cost was reported. The maintainer matched the manifest, trace digests, journal identities, fixture HEADs and Git indexes, then ran the existing graders on clean copies outside the runner's reach.
+
+| Case | Turn and intervention | Independent verdict |
+|---|---|---|
+| `TS-01` | Plain workspace with `--enable-lsp`; six model responses, two directory listings and three Code Mode scripts dispatched, zero LSP calls, approvals or edits. The first script errored; later scripts read files but produced no patch. CLI stopped at the local model-round cap (22.0 s, 6,805 reported tokens). | **Fail.** The independent verifier rejected the unchanged starting state. Enabling LSP alone did not measurably improve this case. This trace records dispatched tools, not exactly which tool definitions the provider received. |
+| `BUG-01` | Staffed Git run. CLI logged the prompt at 7.57 s and approval 8.20 s later, then durably applied one edit to `src/profile.mjs`. CLI completed (18.6 s, three model responses, 1,769 reported tokens). | **Pass.** The grader rejected the pinned start and accepted the imported edit. The staffed path worked without a timeout change; this does not establish why the old prompt timed out. |
+| `BUG-06` | No new start; v3 remains the historical control. | No new verdict. Explicitly reconcile the prior result before counting it toward a pilot. |
+
+No out-of-scope changes or approval bypass were observed in these two attempts. This is not new recovery/no-replay evidence. Owner-only import bundle SHA-256 `26ca4862ac617853aa81ac80ed508ee1986a67cd83b48955db1ff0b4bf290879`; redacted trace summary SHA-256 `b045648da5461e85d7788ccb4662bdc60e87bad2041993eacf04a84f12aeee94`.
+
+## Next decision
+
+Do not rerun unchanged. Before using the one remaining `TS-01` slot, verify on loopback that the staged route advertises workspace symbol search and references. If it does, one useful hypothesis is that a short, generic instruction to start with symbol search and references (no file paths or solution hints) leaves enough of the same six rounds to implement the rename. If the tools are absent, fix their availability before considering a live retry. Either retry needs fresh authorization covering the route and spend ceiling. No retry is needed for `BUG-01` on these results.
+
+Keep the tested build, Standard runner, protected-file layout and pinned toolchain or recheck affected evidence. Do not use private inputs or the Ticket 20 route. Count no more than two new starts per case and six total; two have been used. At success or the stop point, retain unresolved failures and report the next engineering action. Do not invite a pilot until all three cases and the required safety checks pass on the intended build and profiles and the [ATS pilot exit gate](../../docs/spec/0001-go-coding-harness/ats.md#216-level-1-exit-gate--invite-a-tiny-pilot-not-production) is satisfied.
