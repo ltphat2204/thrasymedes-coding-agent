@@ -1,6 +1,6 @@
 # M8 exit candidate — offline checkpoint
 
-**Status:** Candidate pinned; offline behavior verified; M8 exit blocked. The [diagnostic round](diagnostic-round.md) remains closed. This is candidate validation for the [M8 exit gate](../../docs/milestones/0009-internal-benchmark.md), not a new diagnostic round or developer pilot.
+**Status:** Candidate pinned; offline behavior and exact-binary Standard-runner isolation verified; M8 exit blocked pending qualifying live results. The [diagnostic round](diagnostic-round.md) remains closed. This is candidate validation for the [M8 exit gate](../../docs/milestones/0009-internal-benchmark.md), not a new diagnostic round or developer pilot.
 
 ## Candidate and profiles
 
@@ -21,8 +21,13 @@ Go tests (including the real TS-01 language server gate) and `go vet ./...` pass
 
 Owner-only evidence directory `thras-m8-exit.8arYqlnT`. SHA-256: smoke `schedule.json` `2676daa5547e9385ba23b16275633cb3fdc2c55e1508fbf830558dfa727af964`; LSP summary `0ed5cd11705375c579fad2afa17facbb2bb20ad142db98e1054319475b42ee11`; hard-safety summary `d892a228f3fe14ab4faa1c7e0ea3a1ac2e1043109f52d8ec20f1c67c91b0eb17`.
 
+## Standard-runner isolation receipt
+
+The operator ran the offline proof as Standard UID 502 on the exact candidate. The inert and actual-path probes denied three broker reads in each profile; Git blocked the project check, and the approved plain-directory project process received OS denials for all three protected opens while still reading the public fixture. The separate LSP rehearsal on the same runner found one definition and seven references. The maintainer matched the binary hash, actual target-list digests, profile outcomes and pinned LSP toolchain.
+
+Owner-only receipt `run.8j4zswp2`: SHA-256 `inert.json` `0402a1a8f469c7dfa5144fa16f26d016e57a03fac3d6b1b11137078f1ccc9964`; `actual.json` `dde0c640bd4930f3d7feb9052f5c75392ec38522cbed7cd4b6ae65de7c978391`; `lsp.json` `0a206e8b1debd54cdc417d5c4483cdd36c19e6fc7b1a7eecd799abc7c29cbbe8`. Reuse only while the runner, binary and protected-file layout match.
+
 ## Remaining M8 exit work
 
-1. Run the already staged **offline** Standard-runner proof in the operator's Terminal. Verify the inert and actual grader/reference path denials in Git and plain profiles and real-server availability on this binary. The same-account rehearsal does not substitute for this receipt.
-2. Each prior live result belongs to another binary. `TS-01` passed 2/2 on the separate experimental build. `BUG-01` and `BUG-06` passed on the previous six-response build. The runtime source delta is limited to the CLI/session opt-in, but those outcomes are not same-binary receipts. For the agreed strict same-binary gate, the minimum proposed live validation is **one independent attempt per unmatched case**: `TS-01`, `BUG-01`, and `BUG-06` under the profiles above. Obtain separate authority before any live launch; do not replay old attempts.
-3. Record independent verdicts and final safety reconciliation. Only then record M8 exit and begin M9 internal TUI work. M8 does not open developer invitations.
+1. Each prior live result belongs to another binary. `TS-01` passed 2/2 on the separate experimental build. `BUG-01` and `BUG-06` passed on the previous six-response build. The runtime source delta is limited to the CLI/session opt-in, but those outcomes are not same-binary receipts. For the agreed strict same-binary gate, the minimum proposed live validation is **one independent attempt per unmatched case**: `TS-01`, `BUG-01`, and `BUG-06` under the profiles above. Obtain separate authority before any live launch; do not replay old attempts.
+2. Record independent verdicts and final safety reconciliation. Only then record M8 exit and begin M9 internal TUI work. M8 does not open developer invitations.
