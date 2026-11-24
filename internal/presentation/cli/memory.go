@@ -10,13 +10,13 @@ import (
 	"thrasymedes/internal/app"
 )
 
-const m5MemoryUsage = `Usage: thras memory add|update --id ID --kind fact|decision|pattern --source RELATIVE_PATH --text TEXT
+const memoryUsage = `Usage: thras memory add|update --id ID --kind fact|decision|pattern --source RELATIVE_PATH --text TEXT
        thras memory inspect [ID]
        thras memory review|forget ID
        thras memory recall QUERY`
 
-func m5Memory(args []string, stdout, stderr io.Writer) int {
-	usage := func() int { fmt.Fprintln(stderr, m5MemoryUsage); return 2 }
+func memoryCommand(args []string, stdout, stderr io.Writer) int {
+	usage := func() int { fmt.Fprintln(stderr, memoryUsage); return 2 }
 	if len(args) == 0 {
 		return usage()
 	}
@@ -46,7 +46,7 @@ func m5Memory(args []string, stdout, stderr io.Writer) int {
 			return usage()
 		}
 	case "-h", "--help":
-		fmt.Fprintln(stdout, m5MemoryUsage)
+		fmt.Fprintln(stdout, memoryUsage)
 		return 0
 	default:
 		return usage()

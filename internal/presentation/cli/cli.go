@@ -41,9 +41,9 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer, transport
 	case "push":
 		return pushCommand(ctx, args[1:], stdout, stderr)
 	case "resources", "prefs":
-		return m5GuidanceCommand(args[0], args[1:], stdout, stderr)
+		return guidanceCommand(args[0], args[1:], stdout, stderr)
 	case "memory":
-		return m5Memory(args[1:], stdout, stderr)
+		return memoryCommand(args[1:], stdout, stderr)
 	case "mcp":
 		return runMCP(ctx, args[1:], stdout, stderr)
 	case "handoff":

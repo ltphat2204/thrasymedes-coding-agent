@@ -15,7 +15,7 @@ const m5GuidanceUsage = `Usage: thras resources explain
        thras prefs explain --session ID
        thras prefs edit user|project FILE`
 
-func m5GuidanceCommand(command string, args []string, stdout, stderr io.Writer) int {
+func guidanceCommand(command string, args []string, stdout, stderr io.Writer) int {
 	usage := func() int { fmt.Fprintln(stderr, m5GuidanceUsage); return 2 }
 	fail := func(err error) int { fmt.Fprintln(stderr, terminalText(err.Error())); return 1 }
 	if len(args) == 0 {
