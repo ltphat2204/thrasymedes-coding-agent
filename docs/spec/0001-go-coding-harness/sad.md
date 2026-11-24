@@ -1,6 +1,6 @@
 # SAD-0001 - Thrasymedes software architecture description
 
-**Status:** Draft · **Revision:** 0.16
+**Status:** Draft · **Revision:** 0.17
 
 This document describes the system structure, component boundaries, and shared interfaces that support the [SRS](srs.md). The [FSD](fsd.md) describes functional behavior, and the [ATS](ats.md) defines acceptance evidence. See the [RFC decision index](rfc.md#accepted-decisions) for the underlying ADRs.
 
@@ -71,6 +71,8 @@ flowchart TB
 **M3 context and persistence:** the application reads budget policy for the resolved model route once per invocation. The context manager builds and budgets the model view; provider adapters own its wire representation. The session journal owns attempt accounting and compaction checkpoints, and retains the original events. A summarization call uses the pinned adapter without dispatching broker tools. Local context and handoff inspection do not require provider access. See [ADR-0010](../../adr/0010-journal-compaction-attempts-and-checkpoints.md).
 
 **M6 workflow and Git boundary:** the pure selector consumes typed decisions from the resolved M5 snapshot; the runner owns durable plans, ticket readiness, gates and handoff references. The existing agent loop runs each implementation or read-only review in a fresh session. The Git service reviews and commits changes from one ticket's implementation session and reports the approved commit back to the runner before it admits another writer. The broker establishes Git protection at task start, independently of the selected phases, and refuses unconfined model-requested capabilities. CLI and future TUI can inspect or resolve gates through the application, never through model tools. See [ADR-0013](../../adr/0013-enforce-git-approvals-from-task-start.md).
+
+**M8 evaluator boundary:** a maintainer Node runner under `evals/` drives the production CLI and consumes its output and local evidence. It is not a runtime dependency, agent tool, or new CLI service. Hidden grading runs under the maintainer's authority, separate from the CLI and its project processes. See [ADR-0015](../../adr/0015-isolate-internal-benchmark-grading.md) and [ATS §21.2](ats.md#212-eval-runner-and-data-contracts).
 
 ## 5. Go package and module boundaries
 

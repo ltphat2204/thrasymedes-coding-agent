@@ -2,7 +2,7 @@
 
 The [Acceptance Test Specification](../spec/0001-go-coding-harness/ats.md) defines the detailed tests, evaluation protocols, and exit criteria.
 
-Every milestone from M0 through M7 requires deterministic tests, at least one end-to-end coding fixture, captured metrics, and a documented failure review. Passing all eight milestones completes the coding core. M8 validates readiness for a small pilot. M8.5 collects opt-in CLI feedback, which informs when to start the TUI. M10+ covers the post-core parallel-writing target.
+Every milestone from M0 through M7 requires deterministic tests, at least one end-to-end coding fixture, captured metrics, and a documented failure review. Passing all eight milestones completes the coding core. Delivery order after the coding core is **M8 → M9 → M8.5** ([ADR 0022](../adr/0022-verify-tui-before-the-developer-pilot.md)): clear the internal CLI gate, build and verify the TUI internally, then invite a small TUI-first pilot. IDs and filenames are unchanged. M10+ covers the post-core parallel-writing target.
 
 ## Index
 
@@ -18,7 +18,7 @@ Use `NNNN-short-title.md` with the next unused four-digit number for new files. 
 | M5 | [Skills, MCP, hooks, memory and bounded coding documentation](0006-skills-mcp-hooks-and-memory.md) |
 | M6 | [Personalization, adaptive engineering workflow and Git approvals](0007-workflow-and-git-approvals.md) |
 | M7 | [Lightweight coding delegation B](0008-lightweight-delegation.md) |
-| M8 | [Level 1 internal pre-pilot benchmark and core stabilization](0009-internal-benchmark.md) |
-| M8.5 | [Level 2 small developer pilot (CLI; not a third architecture milestone)](0010-developer-pilot.md) |
+| M8 | [Level 1 internal pre-pilot benchmark and core stabilization](0009-internal-benchmark.md) — passed |
 | M9 | [Required full-screen TUI](0011-full-screen-tui.md) |
+| M8.5 | [Level 2 small developer pilot (TUI first)](0010-developer-pilot.md) |
 | M10+ | [Explicit target C: parallel coding agents](0012-parallel-coding-agents.md) |

@@ -1,8 +1,8 @@
 # PRD-0001 — Thrasymedes
 
 - **Status**: Draft
-- **Revision**: 0.16
-- **Source**: [RFC-0001 v0.9](rfc.md)
+- **Revision**: 0.21
+- **Source**: [RFC-0001](rfc.md)
 - **Evaluation input**: [Evaluation case catalog](../../../evals/case-catalog.yaml)
 
 ## Problem and audience
@@ -23,7 +23,7 @@ Thrasymedes targets the author and a small group of opt-in developers working on
 
 | ID | Requirement | Delivery |
 |---|---|---|
-| PR-01 | Run interactive and one-shot coding tasks with streaming, cancellation, machine-readable output, and basic approvals. An agent can inspect and edit files and run project checks. | M0 |
+| PR-01 | Run interactive and one-shot coding tasks with streaming, cancellation, machine-readable output, and basic approvals. An agent can inspect and edit files and run project checks. For multi-file work, the operator can opt a non-delegated direct run into one extra model response without weakening approvals or raising the ordinary default. | M0; [M8 stabilization](../../milestones/0009-internal-benchmark.md), [ADR 0021](../../adr/0021-opt-in-to-a-seventh-coding-response.md) |
 | PR-02 | Support multiple locally saved ChatGPT registrations with explicit active-account selection and isolated credentials; never rotate accounts. Let each new session explicitly select the active ChatGPT connection or a named custom endpoint and a model scoped to that route. Fetch live catalogs independently; accept an explicit model ID when a custom catalog is unavailable. Pin routes through resume, report capability evidence and quota uncertainty, and never switch routes or billing paths automatically. Reject legacy round-robin routes with migration guidance. | [M1](../../milestones/0002-provider-management.md); [ADR-0008](../../adr/0008-use-chatgpt-plan-for-openai-inference.md) |
 | PR-03 | Execute multi-step workspace inspection and approved edits through Code Mode with the same authorization rules as direct calls. Preserve inspectable traces and bound the output returned to the model. Enable Code Mode automatically when macOS isolation is verified; otherwise leave direct tools available. Discover root npm project checks without user setup and let scripts summarize completed check logs; running a check remains a separate, approved direct action. No arbitrary shell in M2. | [M2](../../milestones/0003-code-mode.md); [ADR-0009](../../adr/0009-require-verified-isolation-for-code-mode.md) |
 | PR-04 | Manage context on long tasks and resume sessions after interruption or crash without replaying completed side effects. Explain when the context budget prevents further work. Let developers explicitly carry a completed work unit's decisions and verification into a fresh session without transferring approvals. | [M3](../../milestones/0004-context-and-persistence.md); [ADR-0010](../../adr/0010-journal-compaction-attempts-and-checkpoints.md) |
@@ -37,9 +37,9 @@ Thrasymedes targets the author and a small group of opt-in developers working on
 
 - **First working CLI (M0)**. Fix one TypeScript or JavaScript bug using a live configured provider, run a project test, and resume the session.
 - **Coding core (M0–M7)**. Deliver PR-01 through PR-08. Each milestone includes deterministic checks, at least one end-to-end coding fixture, captured metrics, and a documented failure review.
-- **Level 1 internal evaluation (M8)**. Run reproducible macOS TypeScript and JavaScript tasks against a comparable baseline. Use independent checks to assess patch and test outcomes, and record interventions, time, and cost. Apply the safety invariants and pilot-entry criteria in [ATS §21.6](ats.md#216-level-1-exit-gate--invite-a-tiny-pilot-not-production). [ADR 0019](../../adr/0019-scope-gpt-disclosure-for-ticket-20.md) allows only a minimum-disclosure Ticket 20 provenance packet to the selected signed-in GPT reviewer after [synthetic rehearsal](ats.md#ticket-20-gpt-custody-review), without changing independent grading or runner isolation.
-- **Level 2 developer pilot (M8.5)**. Observe opt-in developers doing real CLI tasks. Track accepted outcomes, interventions, review and repair time, and feedback on usefulness and trust. Use the retrospective to prioritize changes and decide when to start the TUI.
-- **TUI (M9)**. Verify parity with CLI permissions, approvals, and session handling. Use the same Level 2 protocol for TUI usability.
+- **[Level 1 internal evaluation (M8)](../../milestones/0009-internal-benchmark.md)**. Use the CLI and existing evaluator to diagnose weaknesses and verify targeted fixes on three public macOS TypeScript/JavaScript cases. Defer the private matched benchmark and delegation study under [ADR 0020](../../adr/0020-use-m8-to-diagnose-core-weaknesses.md). An unresolved result can close the diagnostic report, but moving to M9 requires the coding and safety evidence in [ATS §21.6](ats.md#216-level-1-exit-gate--complete-m8-before-tui).
+- **[TUI (M9)](../../milestones/0011-full-screen-tui.md)**. After M8, internally verify an end-to-end TUI task and parity with CLI permissions, approvals, stopping and recovery. Do not depend on external feedback to complete M9.
+- **[Level 2 developer pilot (M8.5)](../../milestones/0010-developer-pilot.md)**. After M8 and M9, observe opt-in developers doing real tasks through the TUI, with CLI support when needed. Track accepted outcomes, interventions, review and repair time, usefulness and trust. Use the retrospective to prioritize core and TUI improvements. [ADR 0022](../../adr/0022-verify-tui-before-the-developer-pilot.md) records this delivery order.
 
 ## Scope boundaries
 

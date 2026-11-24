@@ -1,12 +1,12 @@
 # FSD-0001 — Thrasymedes functional specification
 
-**Status:** Draft · **Revision:** 0.22
+**Status:** Draft · **Revision:** 0.27
 
 Describes behavior and interfaces for the [system requirements](srs.md). The [ATS](ats.md) defines acceptance evidence. See the [SAD](sad.md) for component architecture and shared interfaces. Section numbers from RFC-0001 v0.9 are retained for traceability. Code samples are design illustrations.
 
 ## 2. User-facing outcome: CLI first, TUI after core
 
-**Explicit delivery order:** implement a non-full-screen CLI (`thras run`, `thras chat`, `thras resume`, inspection commands), complete and stabilize the coding harness core (agent loop, provider integration, Code Mode, sessions/context, resources, personalization and adaptive workflow), and **then** implement an event-driven full-screen TUI. Both interfaces use one application service, one session store, one policy engine, and one event model. TUI is not optional for the finished product.
+**Explicit delivery order:** implement a non-full-screen CLI (`thras run`, `thras chat`, `thras resume`, inspection commands), complete and stabilize the coding harness core (agent loop, provider integration, Code Mode, sessions/context, resources, personalization and adaptive workflow), and **then** implement an event-driven full-screen TUI. Both interfaces use one application service, one session store, one policy engine, and one event model. TUI is not optional for the finished product. Internal M9 TUI acceptance precedes the TUI-first M8.5 developer pilot; see [ADR 0022](../../adr/0022-verify-tui-before-the-developer-pilot.md).
 
 The initial CLI streams progress as plain text without terminal screen ownership. `--output text|json|jsonl` supports scripting and deterministic automation; `--non-interactive` fails closed on approval requests. The TUI later adds panes, streaming navigation, approval prompts, context meter and trace inspection, without changing the agent loop.
 
@@ -54,6 +54,10 @@ thras workflow explain           # selected path, posture and routing reasons
 thras run --workflow direct "Fix flaky tests"  # skip optional phases only
 thras tui                     # future full-screen UI, only after core stabilization
 ```
+
+### Opt-in model response budget
+
+`thras run --workflow direct --model-rounds 7 'Rename an export across packages'` opts that one foreground coding run into seven model responses instead of six ([ADR 0021](../../adr/0021-opt-in-to-a-seventh-coding-response.md)). Reject any other value, other commands, automatic workflow or delegation with a usage error before provider setup. The choice is not persisted as a session setting or inherited on resume. `task.started` records `model_response_limit: 7` for the opt-in only. The existing two-minute deadline, tool budget, per-edit approvals, and refusal to dispatch a final-response tool call without a remaining response are unchanged. This is a coding-loop ceiling, not a promise about how many provider requests other services (such as compaction) might need.
 
 Example model tool call (the model supplies the source, Thrasymedes saves it before running):
 
@@ -261,6 +265,8 @@ Events: `task.started`, `model.delta`, `tool.started`, `approval.requested`, `to
 **M0 CLI contract:** `internal/app` opens or resumes the session and runs a turn with presentation and approval callbacks. JSONL approval requests expose a title, tool and call ID; decisions reference the approval event, and the formatted review stays on the terminal. Text mode escapes model terminal controls while preserving ordinary text and newlines. `chat` and `resume` reaching EOF without an instruction return a `session.idle` status with the actual session ID, without creating a turn or calling the model. Setup and persistence errors are `cli.error` records with a phase, not fabricated task events. With JSON, line-mode output is an array; an idle status is its sole entry. These status records are not persisted task events.
 
 ### 7.2. TUI acceptance gate
+
+Verify the gate internally on the intended macOS build, without external participants. Complete a real coding task through the TUI, review its diff, and verify its result. Exercise refusal with no workspace effect, stop during active work, and recovery after an applied action without replay. Record observable workspace outcomes; external developer usability feedback belongs to M8.5.
 
 - Running a task from CLI and TUI produces the same agent decisions, tool authorization, session format and Code Mode trace for identical inputs/config.
 - A user can approve/deny the same tool call from CLI or TUI without duplicate execution.
@@ -470,6 +476,12 @@ The planned core catalog below is not the M2 tool surface. In M2 the existing di
 5. `code` — saved JS program calling the tool broker.
 
 `grep`, `glob`, `git.status`, `git.diff`, `lsp.definition`, `lsp.references`, `lsp.symbols`, `lsp.diagnostics`, `todo` may be available as **deferred/discoverable tools**, especially inside Code Mode, without bloating the model-visible schema. If a task needs only one call, direct tools avoid a script overhead.
+
+### M8 bounded directory discovery
+
+The Tool Broker offers `list_directory` only as a direct read-only tool in ordinary parent coding sessions, in Git-backed and plain workspaces. A required path of `.` selects the root; other paths must name a clean workspace-relative directory. Return only immediate workspace-relative paths and entry kinds. Exclude hidden entries and hidden-directory traversal, Git metadata and aliases, links, special files, unsafe names and paths with known credential values. Scan up to 256 entries plus one overflow check, return at most 8 KiB, and mark results truncated when a cap omits entries. A valid missing-file read points to discovery without relaxing file-read validation.
+
+Listing requires no approval and grants no additional authority. Refuse requests from Code Mode, child sessions and pinned reviews even when the tool is named explicitly. Existing edit, check and Git approval rules are unchanged. See [ADR-0016](../../adr/0016-limit-brokered-directory-discovery.md) and [M8-AC-01](ats.md#m8--level-1-internal-pre-pilot-benchmark-and-core-stabilization).
 
 ### Tool registry
 
@@ -703,7 +715,7 @@ MVP requires **capture + inspect + explicit preference editing**. M5 owns prefer
 5. Auto-compaction keeps active preferences and decisions, while dropping stale feedback chatter from model context.
 6. Direct tools and nested Code Mode tools obey exactly the same permission floor across every profile.
 7. Feedback capture is durable; unapproved candidate preferences are never loaded into model instructions.
-8. The benchmark compares fixed `standard` to adaptive selection, measuring accepted tasks, user rework, cost, elapsed time and policy violations.
+8. An optional workflow study can measure the effect of adaptive selection on accepted tasks, user rework, cost, elapsed time and policy violations. Keep it separate from the [M8 diagnostic round](ats.md#215-experimental-protocol-repeatability-baseline-and-ablation). Neither a workflow study nor a delegation study is required for that round.
 9. A trivial edit can complete without grill/spec/tickets; the workflow explains why phases were skipped.
 10. A multi-session feature is divided into vertical slices with explicit blockers; no ticket starts before dependencies are resolved.
 11. A fresh ticket/reviewer context has only required pointers and evidence, not previous agent reasoning transcripts.

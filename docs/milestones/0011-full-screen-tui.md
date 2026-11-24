@@ -1,6 +1,10 @@
 # M9 — Required full-screen TUI
 
-[ATS milestone](../spec/0001-go-coding-harness/ats.md#m9--required-full-screen-tui)
+**Status:** Planned; M8 prerequisite passed, internal TUI acceptance pending · **Revision:** 1.2
+
+[ATS milestone](../spec/0001-go-coding-harness/ats.md#m9--required-full-screen-tui) · [ADR 0022](../adr/0022-verify-tui-before-the-developer-pilot.md)
+
+Start after [M8 CLI exit](0009-internal-benchmark.md). Internal acceptance opens [M8.5](0010-developer-pilot.md); external feedback is not an M9 prerequisite.
 
 ## Scope
 
@@ -8,4 +12,5 @@
 
 ## Acceptance criteria
 
-- CLI and TUI behave identically for permissions/session semantics. TUI is **required**, not optional. Run TUI task-usability checks with the existing Level 2 pilot protocol, not a new evaluation level.
+- M9-AC-01: On the intended macOS TUI build, run a real end-to-end coding task internally. Observe streaming progress, review the diff, and independently verify the approved result.
+- M9-AC-02: Demonstrate CLI-equivalent permissions and sessions. Approval applies only the reviewed action, denial leaves no edit, stop halts active work, and recovery does not replay applied actions. Verify actual workspace effects. Neither criterion depends on inviting developers.

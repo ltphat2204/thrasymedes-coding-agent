@@ -23,7 +23,7 @@
 | Use repository skills, MCP tools and scoped project memory | SR-06 | FSD §§11, 13, 15 | ATS M5 |
 | Choose a workflow and approve a reviewed Git proposal | SR-07 | FSD §§13–15 | ATS M6 |
 | Opt into independent investigation, scoped edits, and fresh review in one workspace | [SR-08](srs.md#sr-08) | [FSD §14.4](fsd.md#144-lightweight-coding-subagents--core-b-adr-0006) | [ATS M7](ats.md#m7--lightweight-coding-delegation-b) |
-| Decide whether the harness is ready for a small developer pilot | SR-10 | ATS §21 | ATS M8–M8.5 |
+| Verify the CLI, accept the TUI internally, then start a small TUI-first pilot | SR-09, SR-10 | ATS §21; ADR 0022 | ATS M8 → M9 → M8.5 |
 | Inspect the same session and approval gates in the TUI | SR-09 | FSD §7 | ATS M9 |
 
 For the accepted architectural decisions, see the [RFC decision index](rfc.md#accepted-decisions).

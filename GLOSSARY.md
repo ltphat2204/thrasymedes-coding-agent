@@ -16,6 +16,36 @@ Exclusive write ownership for a Thrasymedes run in one workspace. It prevents co
 **Turn**:
 One user instruction and the agent activity in response to it, ending in a reply, a stop, or a failure.
 
+**Task attempt**:
+One execution of an evaluation case from a pinned starting state. A task attempt can span multiple turns or sessions.
+
+**Locked holdout**:
+Evaluation cases whose final inputs and grading criteria are frozen before tuning and withheld from development. They are reserved for milestone evaluation.
+
+**Diagnostic benchmark**:
+A bounded evaluation used to identify weaknesses, make targeted changes, and verify their effects. Completing its report does not imply that the CLI has cleared its required verification.
+
+**Internal TUI acceptance**:
+Maintainer verification that real tasks can finish through the TUI and that the CLI's permissions, approvals and recovery semantics still apply. It does not require external participants.
+
+**Developer pilot**:
+A limited, opt-in evaluation of real developer work after internal acceptance. The TUI is the primary interface; the CLI remains available for support.
+
+**Matched regression**:
+A comparison of two pinned builds on the same evaluation cases, with materially comparable workspace and tool access and the same evaluation rules. Identical tool names are not required.
+
+**Fixture qualification**:
+Evidence that an evaluation case has valid grading criteria and an executable route under its declared conditions. A scripted qualification does not establish independent model success.
+
+**Signoff preflight**:
+The readiness assessment of frozen evaluation inputs, comparable execution conditions, isolation and required evidence before a milestone evaluation. A passing preflight makes the evaluation eligible for separate authorization; it is not a milestone pass.
+
+**Evaluation custodian**:
+The role responsible for private evaluation inputs, their provenance, grading criteria and retained evidence. Its disclosures preserve the separation between evaluation and product tuning.
+
+**Neutral starting point**:
+Ordinary project information that gives both builds a way to begin an evaluation case without identifying the repair or listing the files that need to change.
+
 **Compaction boundary**:
 A point between model requests where no tool call is awaiting an outcome. It can occur within a turn.
 

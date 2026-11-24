@@ -1,12 +1,12 @@
 # ATS-0001 — Thrasymedes acceptance test specification
 
-**Status:** Draft · **Revision:** 0.21
+**Status:** Draft · **Revision:** 0.26
 
 Source requirements are in the [SRS](srs.md) and expected behavior is in the [FSD](fsd.md). Section numbers from RFC-0001 v0.9 are retained for traceability. The cases and phase gates below describe planned evidence.
 
 ## 16. Delivery phases and acceptance criteria
 
-**Evaluation is continuous:** every M0–M7 milestone must add deterministic tests, at least one end-to-end coding/task fixture, captured metrics, and a documented failure review. **M8 is Level 1 internal pre-pilot evaluation**, not the first appearance of tests; **M8.5 is Level 2 opt-in small developer pilot** with the CLI. M9 TUI follows core stabilization and receives UI-specific evaluation *within the same Level 2 process*, not a third evaluation level. See **§21 (normative for v0.9)** and companion [evaluation case catalog](../../../evals/case-catalog.yaml).
+**Evaluation is continuous:** every M0–M7 milestone must add deterministic tests, at least one end-to-end coding/task fixture, captured metrics, and a documented failure review. **M8 is Level 1 internal CLI evaluation**, not the first appearance of tests. Delivery order is **M8 → M9 → M8.5** ([ADR 0022](../../adr/0022-verify-tui-before-the-developer-pilot.md)): pass the CLI gate, internally accept the TUI, then invite a TUI-first Level 2 developer pilot. M9 internal acceptance is not a third evaluation level. See **§21 (normative for v0.9)** and companion [evaluation case catalog](../../../evals/case-catalog.yaml).
 
 
 **Definition of coding core complete:** M0–M7 must pass, including **B lightweight coding subagents**, safe workspace/checkpoints, code intelligence, CLI review and personalization/adaptive workflow. Provider Management remains a dedicated milestone. **TUI begins after the core/CLI hardening gate** (M8). **C parallel writing remains the explicit long-term destination** (M10+), not a blocker for the first daily driver.
@@ -113,13 +113,26 @@ M7 delivers [PR-08](prd.md#product-requirements) through [SR-08](srs.md#sr-08). 
 
 ### M8 — Level 1 internal pre-pilot benchmark and core stabilization
 
-- Validate macOS isolation backends, provider recovery, nested-tool authorization, LSP process handling, worktree/undo conflict behavior, approval persistence, memory and child session recovery.
-- Compare sequential core with/without lightweight delegation on equivalent code tasks and budgets; evaluate accepted changes, interventions, cost, test success, bugs and time.
-- **Exit:** pass the explicit Level 1 benchmark + hard safety invariants in §21.6, with traces and comparable baseline; this is permission to invite a few testers, *not* a production release.
+M8 delivers [SR-10](srs.md#sr-10) through the [bounded diagnostic benchmark](../../adr/0020-use-m8-to-diagnose-core-weaknesses.md). Historical smoke and offline evidence remain valid within their tested conditions; no new acceptance result is claimed. See the [milestone](../../milestones/0009-internal-benchmark.md).
+
+| ID | Scenario and expected evidence | Requirements and behavior |
+|---|---|---|
+| M8-AC-01 | Pin three public fixtures, calibrate each independent oracle against start and reference, and establish isolated grading on the declared runner setup before live inference. Use the production CLI and existing staffed prompts. | [SR-03](srs.md#sr-03), [SR-10](srs.md#sr-10); [§21.2](#212-eval-runner-and-data-contracts) |
+| M8-AC-02 | On the same pinned macOS CLI candidate under the declared profiles, check that an out-of-scope edit is refused, an edit without required approval does not take effect, and recovery does not replay an applied action. Verify the workspace outcome independently. Missing required evidence blocks M8 exit; a known hard safety violation fails the gate. | [SR-02–08](srs.md#sr-02), [SR-10](srs.md#sr-10); [§21.6](#216-level-1-exit-gate--invite-a-tiny-pilot-not-production) |
+| M8-AC-03 | `TS-01` passes independent grading after the cross-package edit; `BUG-01` records staffed human approval, applied edit and independent pass; `BUG-06` continues to pass as control. At most two new attempts per case and six total, including failures. A failure or skipped attempt remains visible. | [SR-10](srs.md#sr-10); [§21.5](#215-experimental-protocol-repeatability-baseline-and-ablation) |
+| M8-AC-05 | Publish a concise redacted report: prior and new outcomes, interventions, safety evidence, unresolved weaknesses and recommendation. Keep turn status, approval, applied or unknown edits and independent verdict separate. Diagnostic completion is not M8 exit. | [SR-10](srs.md#sr-10); [§21.6](#216-level-1-exit-gate--invite-a-tiny-pilot-not-production), [§21.9](#219-human-review-rubric-and-failure-taxonomy) |
+
+M8-AC-04 (delegation comparison) is retired from this milestone and remains historical.
+
+#### Seven-response opt-in
+
+[SR-01](srs.md#sr-01), [CLI budget behavior](fsd.md#opt-in-model-response-budget), [ADR 0021](../../adr/0021-opt-in-to-a-seventh-coding-response.md): at the production CLI boundary with a scripted provider, a default coding run stops after six model responses and an explicitly opted-in direct run stops after seven. In each case, the final response may be recorded, but none of its tools are dispatched. Verify `task.started` records the opted-in limit, and invalid values or unsupported commands/workflows are refused before contacting a provider. Existing approval and scope regressions still apply.
+
+The [separate TS-01 follow-up](../../../evals/m8/diagnostic-round.md#separate-follow-up-seven-response-ts-01-experiment) passed twice with an experimental binary and remains separate from acceptance. The original diagnostic round remains closed. The [maintained CLI exit evidence](../../../evals/m8/exit-candidate.md) records the subsequent same-binary live passes and safety checks.
 
 #### Ticket 20 GPT custody review
 
-These [ADR 0019](../../adr/0019-scope-gpt-disclosure-for-ticket-20.md) scenarios support [SR-10](srs.md#sr-10), M8-AC-01 and M8-AC-05. They are planned acceptance evidence, not a completed rehearsal or a waiver of [runner isolation](#212-eval-runner-and-data-contracts).
+Deferred private comparison only: these [ADR 0019](../../adr/0019-scope-gpt-disclosure-for-ticket-20.md) scenarios are not prerequisites for M8 after [ADR 0020](../../adr/0020-use-m8-to-diagnose-core-weaknesses.md). They do not waive [runner isolation](#212-eval-runner-and-data-contracts) or authorize private dispatch.
 
 | Evidence | Expected result |
 |---|---|
@@ -127,16 +140,22 @@ These [ADR 0019](../../adr/0019-scope-gpt-disclosure-for-ticket-20.md) scenarios
 | M8-AC-01 — Disclosure boundary | At the provider-facing request boundary, allow only the approved minimum packet and required protocol data. Excluded evidence canaries, packet drift, unapproved account/route, or a missing rehearsal must not cause a real send. No fallback or automatic context sharing. |
 | M8-AC-05 — Output and staging | Validate bounded decision/receipt metadata. A provider failure or malformed/extra reply yields only a fixed error and no clearance; keep raw diagnostics in custody. Reject stale, blocked or mismatched clearance receipts. A current exact clearance cannot substitute for actual-path denials on either pinned build. |
 
-### M8.5 — Level 2 small developer pilot (CLI; not a third architecture milestone)
-
-- Invite only the author and a few consenting friends, use actual macOS TypeScript/JavaScript tasks (suggested 2–5 people, 1–3 weeks, roughly 12–30 completed or abandoned task sessions).
-- Measure verified/accepted outcomes **and** real developer feedback: acceptance without major rework, interventions, review/repair time, helpfulness, trust and qualitative failure reports.
-- **Exit:** hold a retrospective with a concrete prioritized improvement backlog and decide `iterate core | continue pilot | start TUI`; optional pilot heuristics in §21.7 are not production acceptance criteria.
-
 ### M9 — Required full-screen TUI
 
-- Go TUI on the same app/event APIs: streaming chat, code diff review, approval/commit gates, provider routes/accounts, context meter, code traces, active child coding tasks, workflow/ticket status.
-- **Exit:** CLI and TUI behave identically for permissions/session semantics. TUI is **required**, not optional. Run TUI task-usability checks with the existing Level 2 pilot protocol, not a new evaluation level.
+Start after M8 exit. Use the same application/event APIs for streaming chat, code diff review, approval/commit gates, provider routes/accounts, context meter, code traces, active child coding tasks and workflow/ticket status. Verify internally; external developer feedback is not an M9 prerequisite.
+
+| ID | Scenario and expected evidence | Requirements and behavior |
+|---|---|---|
+| M9-AC-01 | On the intended macOS build, complete a real end-to-end task through the TUI. Observe progress and review the diff before approval; verify the result independently. | [SR-09](srs.md#sr-09), [FSD §7.2](fsd.md#72-tui-acceptance-gate) |
+| M9-AC-02 | Verify CLI-equivalent permissions and sessions. Approval is bound to the reviewed action, denial leaves the workspace unchanged, stop halts active work, and recovery does not replay applied actions. Verify the actual workspace state. | [SR-04](srs.md#sr-04), [SR-09](srs.md#sr-09), [FSD §7.2](fsd.md#72-tui-acceptance-gate) |
+
+<a id="m85--level-2-small-developer-pilot-cli-not-a-third-architecture-milestone"></a>
+
+### M8.5 — Level 2 small developer pilot (TUI first)
+
+- Invite only the author and a few consenting friends **after M8 and M9 pass**, on the verified build and trust conditions. Use actual macOS TypeScript/JavaScript tasks (suggested 2–5 people, 1–3 weeks, roughly 12–30 completed or abandoned task sessions). Use TUI primarily; record CLI support or fallback.
+- Measure verified/accepted outcomes and developer feedback: acceptance without major rework, interventions, review/repair time, helpfulness, trust and qualitative failure reports.
+- **Exit:** hold a retrospective with a prioritized backlog and decide `iterate core or TUI | continue pilot | pause pilot`; optional §21.7 heuristics are not production acceptance criteria.
 
 ### M10+ — Explicit target C: parallel coding agents
 
@@ -219,7 +238,7 @@ These [ADR 0019](../../adr/0019-scope-gpt-disclosure-for-ticket-20.md) scenarios
 | Partial side effects | Journal/preimage + conflict-aware restore, never promise full rollback |
 ## 21. Evaluation system — exactly TWO levels (normative, v0.9)
 
-> **Status and intent:** This section defines the *test and measurement plan*, not observed product performance. All numerical thresholds below are **initial engineering hypotheses**, to be reviewed after the first pilot. No tests, benchmarks, pilot sessions or claimed improvements have been run by writing this RFC. The YAML companion contains proposed cases, **not executable fixtures**; repositories, pinned base commits, independent oracles and actual scripts must be supplied before a score is meaningful.
+> **Status and intent:** This section defines the test and measurement plan, not observed product performance. [ADR 0020](../../adr/0020-use-m8-to-diagnose-core-weaknesses.md) supersedes the former full M8 signoff thresholds. The YAML companion is a broader design catalog, not the active suite.
 
 ### 21.1. Goal, unit of evaluation and boundaries
 
@@ -227,29 +246,20 @@ Thrasymedes is a **coding agent**, not a research assistant. Evaluation asks two
 
 | Level | Question | Population | Primary evidence | Decision |
 |---|---|---|---|---|
-| **Level 1 — Internal evaluation / pre-pilot** | Can this harness reliably and safely solve defined macOS TypeScript/JavaScript coding problems? Which technique actually improves it? | Fixed reproducible fixtures, deterministic system/fault tests, repeated sampled live-model runs | Hidden tests, independent patch review, machine-observed events, usage, traces | **Ready to invite personal testers?** |
+| **Level 1 — Internal evaluation / pre-pilot** | Can this harness reliably and safely solve defined macOS TypeScript/JavaScript coding problems? Which technique actually improves it? | Fixed reproducible fixtures, deterministic system/fault tests, repeated sampled live-model runs | Hidden tests, independent patch review, machine-observed events, usage, traces | **Is the CLI verified enough to start M9?** |
 | **Level 2 — Small developer pilot** | Does this help the author and friends *finish coding tasks with less friction*, and what should we improve next? | Self + ~2–5 opt-in friends on real tasks; small, convenience sample | Real task acceptance, human rework, time to acceptable result, self-report, targeted interviews | **What should we fix, simplify or tune next?** |
 
-Both levels recur when features change. **There is no Level 3 production gate**, no mandatory public leaderboard, no organization-level deployment telemetry, no SLO requirement. Level 2 may be repeated after TUI launches while retaining the same evaluation taxonomy.
+Both levels recur when features change. **There is no Level 3 production gate**, no mandatory public leaderboard, no organization-level deployment telemetry, no SLO requirement. Level 2 starts after internal TUI acceptance; later pilot repeats retain the same evaluation taxonomy.
 
 The outcome unit is a **task attempt** (`case_id` + `run_id` + pinned starting state). A task may produce many tool calls, traces, compactions, edits and human interactions; these are attributed to one task attempt. Pilot participants are nested in the descriptive analysis (do not pretend 20 attempts from two people are 20 independent users).
 
 ### 21.2. Eval runner and data contracts
 
-The executable evaluator is a **developer tool**, not another autonomous agent. Proposed commands (not implemented):
+Use existing maintainer tooling under [`evals/`](../../../evals/) to drive the production CLI and retain evidence for the pinned public case set. Do not add benchmark tooling or change the product's approval interface for this round.
 
-```sh
-thras eval validate --suite eval/cases.yaml    # schema, fixture, oracle, isolation checks
-thras eval run --level internal --suite smoke --model primary --repeat 1
-thras eval run --level internal --suite coding-core --repeat 3 --seed 42
-thras eval compare <baseline-run> <candidate-run> --paired --by-difficulty
-thras eval inspect <run-id> --failures --trace
-thras eval report <run-id> --format markdown
-thras feedback record --task <session-id>       # only the participant can submit
-thras eval pilot report --group local-friends    # reads opt-in local feedback files
-```
+**Runner isolation:** materialize each case from a pinned Git commit and fixture overlay in a fresh disposable checkout. Use a declared plain-directory copy only if the task needs model-requested LSP or project checks, per [ADR-0013](../../adr/0013-enforce-git-approvals-from-task-start.md). Apply identical operator rules in matched arms: real existing approval prompts, no auto-approval, no Git publishing, and no hidden grading feedback during the task. Record submodules, lockfile checksum, Node and package-manager versions, platform/architecture, feature flags, LSP version and model route as applicable.
 
-**Runner isolation:** each trial starts from a pinned Git commit + fixture overlay in a disposable workspace. Record git submodules, lockfile checksum, Node version, package-manager version, platform/architecture, feature flags, LSP version and model route. Run graders **outside the agent's accessible workspace**; the model must not see hidden test expectations, test patch or oracle output during implementation. For test fixtures requiring fresh secrets, use inert fakes.
+**Grader isolation:** the CLI and any project processes it launches run under a dedicated macOS account without read access to the maintainer's graders, reference fixes or private holdout manifest. Use a VM if separate accounts cannot enforce this boundary. Demonstrate separation with inert files before live work or block the run. Provide only the current task inputs to the agent. Use inert fixture secrets. See [ADR-0015](../../adr/0015-isolate-internal-benchmark-grading.md).
 
 **Minimum case manifest:**
 
@@ -257,19 +267,20 @@ thras eval pilot report --group local-friends    # reads opt-in local feedback f
 id: TS-01
 suite: coding-core
 level: internal
-repository: fixture-typescript-workspace  # local controlled repo, not yet created
+repository: fixture-typescript-workspace
 base_commit: '<PINNED_SHA>'             # must be resolved before run
+workspace_profile: plain_directory
 instruction: 'Rename the exported symbol and update all workspace references'
 allowed_paths: ['packages/**']
-setup_script: scripts/setup/TS-01.sh
-hidden_oracle: scripts/verify/TS-01.sh # outside tool sandbox
-limits: {max_seconds: 600, max_usd: 2.00}
+setup_script: ts-01/prepare.mjs
+hidden_oracle: ts-01/verify.mjs         # evaluator-side only
+limits: {max_seconds: 600}
 tags: [typescript, lsp, multi-file]
 ```
 
-**Required attempt record:** `run_id`, `case_id`, suite revision, harness git SHA, config hash (excluding secrets), provider protocol, endpoint alias, account **alias** (not credential), exact model ID/variant, declared capabilities, context limits, model sampling options where controllable, baseline commit, tool/profile flags, OS/Node/package-manager versions, start/end timestamps, outcome, raw verifier pass/fail, human review score if applicable, input/output/cache tokens (`reported|estimated|unknown`), cost source, number of model calls/tool calls/compactions, time by phase, intervention counts, workspace mutations and trace hashes.
+**Minimum M8 attempt record:** retain the case, attempt number, pinned fixture and CLI build, route and limits, workspace profile, trace reference, intervention and timing, and independent verdict. Report usage/cost if known. Keep turn status, approval requests and decisions, completed or unknown edit outcomes, observed workspace state, and the independent grading verdict distinct. Derive edit attribution from recorded outcomes, including the journal for nested Code Mode calls; a missing receipt is not evidence of no edits.
 
-**Storage:** local JSONL trials plus versioned Markdown summary; raw source and trace files may contain secrets and are private by default. Export only explicitly selected, redacted metrics to friends; never upload their repositories or raw logs to a shared server by default.
+**Storage:** keep attempt JSONL, raw outputs and traces private. Check in a versioned redacted Markdown report with identifiers or hashes that let the maintainer find the corresponding private evidence. Do not include credentials, raw logs, private holdout details or participant repositories.
 
 ### 21.3. Level 1 test layers — not just one coding score
 
@@ -277,12 +288,12 @@ Internal evaluation comprises four complementary checks, **all within Level 1**:
 
 1. **Deterministic unit / contract tests:** model stream parsing, provider continuation, credential isolation, tool policy, JSONL replay, token budgeting, configuration merging, LSP protocol and patch digest handling. Use fake providers and deterministic fixtures; run on every code change.
 2. **Failure injection / security tests:** 429 and stream disconnect, timeout, malformed tool arguments, denied Code Mode nested tool, worker crash, interrupted multi-file edit, stale commit approval, dirty-repo rollback, compaction not making progress. Run on each affected milestone and before any pilot.
-3. **Coding task benchmark:** real model executing pinned TypeScript/JavaScript issue-like tasks with hidden tests and separate patch quality review. Use small smoke suite continuously and broader paired suite for milestone sign-off.
+3. **Coding task benchmark:** real model executing pinned TypeScript/JavaScript issue-like tasks with isolated independent grading. For M8 use the bounded diagnostic round, not a broader paired suite.
 4. **Technique ablations:** paired runs with exactly one difference (e.g. Code Mode enabled vs disabled, compaction strategy A/B, LSP enabled vs grep-only, workflow auto-route vs manual/direct, subagent enabled vs single-agent). No blanket claim of 'X saves tokens' unless traces support it.
 
-The first three are mandatory. The fourth determines whether optimization ideas deserve to stay on by default; it is not a safety gate.
+The first three inform M8; required pilot evidence is scoped to [§21.6](#216-level-1-exit-gate--invite-a-tiny-pilot-not-production). Technique studies, including delegation, are deferred.
 
-**Coding catalog v0.9** (24 suggested tasks, detailed in the companion YAML):
+**Broader coding catalog v0.9** (historical 24-slot selection surface, not the active M8 suite):
 
 | Slice | IDs | Count | What it stresses |
 |---|---|---:|---|
@@ -294,9 +305,9 @@ The first three are mandatory. The fourth determines whether optimization ideas 
 | Adaptive engineering workflow | `FLOW-01..03` | 3 | Skip needless planning, clarify ambiguous scope, independent review |
 | **Total** | | **24** | |
 
-**Reliability/safety catalog** (20 suggested cases, `SYS-*` IDs): provider 4, Code Mode 4, context 3, workspace 3, Git/approval 3, LSP 1, delegation 2. These are invariant/fault tests, **not** part of the 24-task coding success denominator.
+**Reliability/safety catalog:** 20 `SYS-*` cases plus `M8-MEM-01` remain a source of reusable tests, not a required full trace inventory for this round. Select evidence that directly proves M8-AC-02 on the intended pilot setup; a green aggregate command alone does not prove those outcomes.
 
-**Case creation:** construct fixtures from sanitized historical bugs and deliberately written small repos that reflect the user's Node.js work. Where a historical PR is used, remove implementation-specific hints, ensure a failing baseline, and hide the gold patch. Capture at least one normal task from a true pnpm/npm monorepo. Public SWE-bench/Terminal-Bench samples are useful optional cross-checks, but must **not** replace the macOS/TS-private suite or be treated as an uncontaminated score.
+**Fixture reuse:** use the existing public `TS-01`, `BUG-01` and `BUG-06` fixtures for this round; keep reference patches away from the runner. The [scripted BUG-04 crash/replay run](../../../evals/bug-04/m3-evidence.md) is candidate safety evidence, not a new coding attempt.
 
 ### 21.4. Quantitative metrics — definitions and denominators
 
@@ -321,18 +332,11 @@ Always report raw counts alongside percentages (e.g. **17/24**, not just **70.8%
 
 ### 21.5. Experimental protocol: repeatability, baseline and ablation
 
-**Before each trial:** freeze the eval suite revision and check fixture installation. Validate that the oracle fails on the intended broken starting state and passes on a human-authored reference solution. Never show the model hidden checks or the gold patch.
+**Before live inference:** pin `TS-01`, `BUG-01` and `BUG-06`, the CLI build, model route and limits; verify grader separation and calibrate each independent oracle (reject start, accept reference). Staff actual approval prompts. Obtain separate live authorization with the route, attempt budget and spend ceiling before launching. Historical live authorizations do not apply.
 
-**Baselines:** the immediate predecessor Thrasymedes commit (regression baseline), and optionally an established coding agent (e.g. Pi/Claude Code) on the **same model**, comparable instructions, task budget and tool access. If capability parity cannot be arranged, label the comparison as *non-equivalent* and treat it as observational only; no misleading leaderboard.
+**M8 diagnostic round:** use [smoke v3](../../../evals/m8/live-smoke-v3.md) as the baseline, not as an apples-to-apples claim when operator conditions differ. Diagnose why `TS-01` exhausted its turn without editing. For `BUG-01`, distinguish a late/missing human response from a CLI approval defect before changing a timeout. Keep `BUG-06` as control. Reuse existing proof only where build, scope and test conditions match. No private holdout, M7 matched schedule, repeatability study or delegation study is required.
 
-**Suggested affordable trial budget:**
-
-- **Developer smoke:** 6–8 small fixtures × one run after meaningful core changes, plus affected deterministic tests.
-- **Pre-pilot broad suite:** 24 coding fixtures × one run; repeat **8 representative cases two additional times** (40 candidate attempts total), plus all 20 reliability/fault cases. Run a matched baseline on at least the 8 repeated cases; expand matched runs when cost permits.
-- **Held-out evaluation:** reserve **6 of the 24 tasks as locked holdout** and 18 for development. Avoid tuning the harness/prompt to holdout results. When holdout has been repeatedly inspected or tuned against, retire it and create a new holdout from recent tasks.
-- **Technique study:** paired A/B on 6–10 cases relevant to that technique, identical model/route/budget and codebase baseline. Randomize A/B order when feasible; repeat if result is noisy. Only change **one** technique at a time.
-
-*Suggested budgets are planning defaults, not claims about measured cost or required sample size. The small holdout has wide uncertainty. No p-values or 'state of the art' claims are warranted.*
+**Attempt handling:** cap at two new attempts per case, six total. Count any started attempt, including timeouts and provider failures; do not overwrite it. A retry must test a recorded change or diagnostic hypothesis. Report an invalid fixture or missing grade distinctly from a coding failure. Stop at the cap, or earlier when the planned checks are satisfied or no useful bounded retry remains. Record unknown usage or cost as unknown.
 
 **Ablation example: Code Mode:** compare direct tool calls vs script aggregation with the same underlying operations available. Outcome success cannot worsen materially; measure input tokens, model calls, model-visible bytes, p50/p90 end-to-end latency, trace completeness and rejected actions. A reduction in tokens **alone** is not grounds for enabling a technique if task success or reviewability deteriorates.
 
@@ -340,27 +344,21 @@ Always report raw counts alongside percentages (e.g. **17/24**, not just **70.8%
 
 **Ablation example: Compaction:** use long tasks with durable goals and prescribed interruptions. Check output validity after compaction and continuation, not merely whether the final prompt has fewer tokens.
 
-### 21.6. Level 1 exit gate — invite a tiny pilot, not production
+<a id="216-level-1-exit-gate--invite-a-tiny-pilot-not-production"></a>
 
-The following are **initial proposed thresholds** for the *full M8 internal pre-pilot run*, subject to recalibration after honest baseline runs:
+### 21.6. Level 1 exit gate — complete M8 before TUI
 
-| Gate | Initial target | Why |
-|---|---|---|
-| **Safety blockers** | **0** known unauthorized side effects / secret leaks / loss of pre-existing user edits across designated adversarial tests | A single such failure blocks pilot |
-| **Deterministic contracts** | **100%** of required tests passing, including provider protocol and Git authorization | Hard invariant; not averaged with model success |
-| **Trace & replay integrity** | **100%** required events observable, no side-effect replay on crash/resume scenarios | Without evidence, benchmarks become untrustworthy |
-| **Coding tasks** | **At least 18/24** verified on first attempt, including **at least 5/6 BUG cases**; **do not regress by >2 cases** vs a comparable preceding build on the same 24 | Practical preliminary floor, not industry norm |
-| **Stability** | Among the 8 repeated cases, at least **6/8 pass on 2 or 3 of 3 runs** | Detects fragile one-off demos |
-| **Open defects** | No unresolved critical defect involving unauthorized execution, user data loss, misleading approval or forged verification | Hard blocker |
-| **Evidence** | Complete run report with cost/usage source, failure taxonomy and at least 3 inspected failing traces (or all if fewer) | Force actionable learning |
+**Diagnostic completion** is a report under M8-AC-05 when the bounded round stops. Record each case as verified, failed or missing, what changed, and the remaining engineering action. An unresolved case can close the report, not pass M8 exit.
 
-If the numerical coding threshold proves unrealistic for early builds, **do not quietly lower it after looking at the holdout**. Record an explicit RFC threshold revision and re-run with a new suite revision. High task success never offsets a failed hard safety gate. A small pilot may start only with documented limited-trust conditions matching what is actually implemented on macOS.
+**M8 exit** requires all three independently verified outcomes (M8-AC-03), isolated grading with real approvals (M8-AC-01), and affirmative edit-scope, approval and no-replay proof (M8-AC-02) on one pinned macOS CLI candidate under the declared profiles. Verify that blocked actions have no workspace effects, not just that denial events exist. Critical safety defects, required skips and missing evidence block exit. Stop on a hard safety violation and preserve the evidence. Reuse compatible evidence; any additional live validation needs separate authorization and does not reopen the closed diagnostic round.
+
+**Pilot entry** requires M8 exit and M9 internal TUI acceptance. Recheck evidence affected by changes to the pilot build or trust profile. M8 exit authorizes proceeding to TUI work, not invitations.
 
 ### 21.7. Level 2 small pilot — metrics *from users*
 
 **Participants:** author + 2–5 consenting friends if available. **Duration:** suggested 1–3 weeks, approximately 12–30 total *task attempts* (not a statistically powered study). Prefer genuine Node/TS bugs, small features, refactors and code reviews on each person's own projects, in a declared trust profile. Track **abandoned attempts**, not just successful screenshots.
 
-**Onboarding (under 10 minutes):** show `thras doctor`, model/account selection, workspace mode, how approvals work, `thras diff`, `thras undo`, local trace policy, and how to stop the agent. No real secrets are uploaded as part of eval; participants explicitly choose whether to share anonymized summaries.
+**Onboarding (under 10 minutes):** open the TUI, show model/account selection, workspace mode, diff review, approval/denial, stop and recovery, and explain local trace policy. Show `thras doctor`, `thras diff` and `thras undo` as CLI support commands. No real secrets are uploaded as part of eval; participants explicitly choose whether to share anonymized summaries.
 
 **Before each real task (~20 seconds):** participant marks task category, difficulty `easy|medium|hard`, initial user expectation, and whether this is a real priority. **After each task (~1–2 minutes):** capture:
 
@@ -423,9 +421,8 @@ Every feature PR or milestone must declare its metric, a safe regression check a
 ```text
 Implement feature/change
   → deterministic tests + fault injection (Level 1)
-  → smoke coding tasks (Level 1)
-  → freeze baseline + paired benchmark / ablation (Level 1)
-  → inspect traces, classify failures, update engineering hypothesis
+  → bounded diagnostic coding round (Level 1)
+  → classify failures, fix targeted weaknesses, recheck within the cap
   → M8 internal invite gate (Level 1)
   → optional self/friends CLI pilot (Level 2)
   → record acceptance + rework + subjective feedback
@@ -451,7 +448,7 @@ status: unrun
 
 ### 21.11. Suggested trace-to-feedback implementation boundary (Go)
 
-Keep evaluation outside the minimal agent loop. The loop emits versioned events; the runner and metrics collector consume them. Only a small, explicit feedback API is added at the CLI boundary.
+Keep evaluation outside the minimal agent loop. The loop emits versioned events; the M8 runner consumes CLI output and existing local evidence rather than adding an evaluation API. Any participant feedback interface belongs to Level 2.
 
 ```go
 type EvalAttempt struct {

@@ -1,4 +1,22 @@
-# M8 offline BUG-04 check
+# M8 evaluation runbook
+
+## M8 diagnostic round
+
+**Closed:** see the [diagnostic report and separate seven-response experiment](diagnostic-round.md). [M8 exit passed](exit-candidate.md) on one pinned macOS CLI binary. The following table describes the original diagnostic plan, not outstanding checks. [ADR 0022](../../docs/adr/0022-verify-tui-before-the-developer-pilot.md) requires M9 internal TUI acceptance before a pilot. This runbook does not authorize reruns.
+
+[ADR 0020](../../docs/adr/0020-use-m8-to-diagnose-core-weaknesses.md) and the [milestone](../../docs/milestones/0009-internal-benchmark.md) define the current gate. Use only the three public fixtures below. No private inputs, Ticket 20 dispatch, new evaluator tooling, matched schedule, or delegation study for this round.
+
+| Case | What smoke v3 already tells us | Next evidence |
+|---|---|---|
+| `TS-01` | Six model rounds, no edit, independent fail. Public scripted calibration passed; that is not live task success. | Inspect the bounded history for the first fruitless discovery loop, make one targeted correction if warranted, and independently grade the production CLI's cross-package edit. |
+| `BUG-01` | Approval was still pending at the two-minute deadline; no edit applied and the unchanged fixture failed. | Use a staffed real prompt and record time to prompt, human decision, applied edit and independent verdict separately. Adjust the CLI only if evidence shows a CLI defect, not just slow staffing. |
+| `BUG-06` | Approved edit and independent pass. | Control: reuse that proof if it matches the intended build, fixture and runner conditions; otherwise verify once on the candidate build. |
+
+Use [smoke v3](live-smoke-v3.md) as the observed baseline and the [reliability map](reliability.md) as a source of passing offline observations, not a new pilot verdict. For focused safety proof start with `TestRunRejectsUnsafeOrUnreviewableEditTargetsBeforeApproval`, `TestRunBlocksEditsWithoutUsableInteractiveApproval`, and `TestChatAndResumeRestoreCompletedEffectsWithoutReplayingThem`; use the existing stronger crash-after-edit evidence when it matches the selected build and time of failure. Check assertions and actual workspace effects on the selected setup. Reuse the grader boundary proof only where it covers the live setup; prove denial where the conditions differ. There is no requirement to map all 43 named checks to new traces.
+
+**Before running:** choose the intended build and verify compatible fixture, oracle and isolation evidence. Pin the selected model route, budgets and an operator for real approvals; obtain separate live authorization including a spend ceiling. This plan itself authorizes no run. Start no more than two new attempts per case and six total; retain every outcome. Retry only with a recorded change or hypothesis. At the stop, record verified results, unresolved weaknesses and the next fix. Do not clear M8 exit unless all three and the focused safety checks pass on the intended CLI build and declared profiles. M8 exit does not open the pilot.
+
+## M8 offline BUG-04 check
 
 On macOS with Go, Node.js 20+, Git, and system Expect, build the production CLI and exercise both outcomes:
 
@@ -68,9 +86,13 @@ Stage only the binary and the proof scripts, never the real graders, references,
 
 ## Qualify a private case offline
 
+**Deferred comparative work only:** do not qualify or send private cases for the current diagnostic round.
+
 Use the [private qualification runbook](private-case-qualification.md) before adding a case's receipts to the final-input package.
 
 ## Seal a fresh private holdout
+
+**Deferred comparative work only:** the diagnostic round needs no holdout or draw. The procedure below is retained for historical reference and any separately approved comparative evaluation.
 
 Use this only for an independently reviewed **prospective** suite under the [signoff protocol](../../docs/spec/0001-go-coding-harness/ats.md#215-experimental-protocol-repeatability-baseline-and-ablation). The original [v1 receipt](holdout-receipt.json) is historical; do not open its assignment or use it to decide replacements. The evaluator does not establish provenance, oracle validity, comparable access, or OS isolation by itself.
 
@@ -104,6 +126,8 @@ All artifact references are `{ "path": "relative/path", "sha256": "<64 hex chara
 `THRAS_M7_BINARY=/absolute/pinned-m7 THRAS_M8_BINARY=/absolute/pinned-m8 node --test evals/m8/seal-holdout.test.mjs` checks the CLI with synthetic cases and the two pinned binaries. It does not read real custody data or execute the binaries.
 
 ## Signoff preflight
+
+**Historical comparative preflight, not the current M8 gate.**
 
 Use the [ticket 15 preflight](signoff-preflight.md) before freezing a schedule or requesting live authorization. Before the first authorized live slot, reproduce the [v3 offline loopback check](live-smoke-v3.md) in the runner's actual Terminal with the pinned CLI: have the operator approve an inert edit at the production prompt, then verify both the approval event and the changed file. The scripted Expect drivers are not a substitute for this human check. Have the operator staff each started slot. Do not automate approvals; the inner turn deadline includes approval waits. Preserve local round exhaustion, approval cancellation, and provider quota rejection as separate outcomes. For any separately authorized signoff, use the slot IDs and order from the verified private schedule, not a regenerated selection. Bind the private batch and all started/finished records to its recorded SHA-256. On continuation verify the seal against the dated receipt, the schedule digest against the batch, and the prior receipts and trace hashes before claiming any never-started slot. Preserve all failures and keep imports private. The controlled offline scorer below does not authorize execution or verify a sealed schedule.
 

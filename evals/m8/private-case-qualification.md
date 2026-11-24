@@ -1,5 +1,7 @@
 # Qualify one private M8 case offline (Ticket 19)
 
+**Deferred for current M8.** [ADR 0020](../../docs/adr/0020-use-m8-to-diagnose-core-weaknesses.md) moves private qualification and Ticket 20 GPT review out of the diagnostic round. Preserve receipts and custody rules; do not open or dispatch private packets for M8.
+
 This runbook covers the first private M7/M8 scripted comparison. Use separate fresh contexts for the custodian and evidence reviewer. The coordinator receives only redacted findings and opaque references; context separation does not replace OS isolation. It does not authorize a freeze, holdout draw, live attempt, or product tuning. Reuse the [pinned builds](signoff-preflight.md#verified-offline-on-the-earlier-preflight-revision) and [actual-path probe](README.md#verify-the-macos-grader-boundary); do not promote a public fixture or a synthetic package test to private qualification evidence.
 
 ## Output and staging gates

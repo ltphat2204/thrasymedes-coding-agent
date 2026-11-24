@@ -1,5 +1,7 @@
 # M8 signoff preflight — ticket 15
 
+**Historical / deferred:** This is the former comparative preflight, not the current M8 gate. See [ADR 0020](../../docs/adr/0020-use-m8-to-diagnose-core-weaknesses.md) and the [diagnostic round](README.md#m8-diagnostic-round). The historical blocked result is unchanged.
+
 **Report revision 7 · Blocked. No real signoff schedule is frozen or authorized.** This is an offline check of the published M7 baseline and the M8 build used for v3 smoke against the [M8 acceptance criteria and protocol](../../docs/spec/0001-go-coding-harness/ats.md#215-experimental-protocol-repeatability-baseline-and-ablation). No live slots started, no provider credentials were used, and the private holdout assignment was not opened.
 
 ## Final-input tooling and fresh named checks
@@ -35,6 +37,8 @@ For the remediation checkout, `go vet ./...` passed. The full Go suite passed 36
 Owner-only evidence: `.thras-m8-ticket15.ivlfDF` in the maintainer's home. `calibration-attempts.sha256` (SHA-256 `1b9beaea230ba46a8f4ae2a1890d344a60a0b9ef7a482cec6e7caae6467e7717`) indexes the 48 development attempt records; `reliability/summary.json` (SHA-256 `9ca878a61f0de2b5c1d8c78e66a433ddd42e43dbb688ac9460cb3f5f35fefbad`) indexes the named test evidence. Neither is a signoff manifest. The full Go suite on the clean `47bad42` archive passed (362 test and subtest pass events, no skips), as did `go vet ./...` and all 38 M8/BUG-04 Node tests with the binary and toolchain set. The retained `go.jsonl` and `node.tap` contain the suite output.
 
 ## Blocking gaps
+
+[ADR 0017](../../docs/adr/0017-preserve-m8-signoff-comparability.md) records the approved offline remediation. The findings below describe the tested revision; none of the gaps is closed by that decision.
 
 | Acceptance | Why it remains open | Required evidence before freezing |
 | --- | --- | --- |
