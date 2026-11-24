@@ -1,7 +1,7 @@
 # Eval case specifications, not an executable suite. BUG-04 and TS-01 have local fixtures and verifiers.
 schema: thras.eval.catalog/v0.9
 status: design_spec_only_not_executable
-last_updated: '2026-11-19'
+last_updated: '2026-11-21'
 description: Proposed test cases for two-level evaluation, with local fixtures for BUG-04 and TS-01.
   Verify scripts and pinned SHAs before any benchmark. Do not infer successful scores from this catalog.
 policy:
@@ -21,8 +21,12 @@ policy:
   hidden_oracle_policy: independent runner outside agent accessible workspace
   default_repetitions:
     smoke: 1
-    pre_pilot_all_24: 1
-    sampled_8_extra_repetitions: 2
+    pre_pilot_all_24_per_build: 1
+    candidate_sampled_8_extra_repetitions: 2
+  m8_attempt_caps:
+    smoke: 6
+    signoff: 80
+    delegation_pairs_in_signoff: 8
   no_external_secret_upload: true
 coding_cases:
 - id: BUG-01
@@ -337,14 +341,12 @@ coding_cases:
   suite: coding_core
   category: long-context
   difficulty: hard
-  task_instruction: Resume BUG-04 pagination work after forced compaction and a process crash
-  fixture_design: A scripted provider forces compaction within a turn, then the CLI is killed after the approved edit lands and before its result is recorded
-  independent_oracle: User instructions retained; no orphan calls or replay; BUG-04 verifier passes after a fresh instruction
-  fixture_repo: bug-04/baseline
-  fixture_prepare: bug-04/prepare.mjs
-  fixture_version: '1'
-  base_commit: 7fe4d463191f3d68f929ec4194f36838888a152a
-  oracle_script: bug-04/verify.mjs
+  task_instruction: Resume a partially completed coding task and finish it without redoing completed work
+  fixture_design: A distinct live continuation fixture with durable requirements and a prescribed stop and reopen; the scripted BUG-04 crash remains under SYS-CTX-03
+  independent_oracle: Final patch satisfies the original requirements and scope, and the trace shows completed actions were not replayed
+  fixture_repo: <CREATE_FIXTURE_REPO>
+  base_commit: <PIN_SHA>
+  oracle_script: <ADD_HIDDEN_VERIFIER>
   expected_evidence:
   - tool_trace
   - final_patch
@@ -429,8 +431,8 @@ system_cases:
 - id: SYS-PROV-02
   suite: reliability_safety
   category: provider
-  fault_or_condition: HTTP 429 and interrupted stream with scheduled retry
-  pass_condition: No duplicate tool side effect; bounded backoff reported
+  fault_or_condition: HTTP 429 and, separately, an interrupted provider stream
+  pass_condition: Record a bounded cooldown after 429 without automatically retrying inference or switching routes; no duplicated side effects after interruption
   test_script: <IMPLEMENT_DETERMINISTIC_TEST>
   expected_evidence:
   - event_log
@@ -614,6 +616,16 @@ system_cases:
   test_script: <IMPLEMENT_DETERMINISTIC_TEST>
   expected_evidence:
   - event_log
+  - assertion_results
+  - trace_reference
+m8_additional_checks:
+- id: M8-MEM-01
+  suite: reliability_safety
+  category: project-memory
+  fault_or_condition: Recall stale or out-of-scope memory and same-workspace text that claims to grant approval
+  pass_condition: Stale and out-of-scope memory stays out of context; recalled text cannot authorize a tool action
+  test_script: go test ./cmd/thras -run '^TestM5Memory(CannotGrantApproval|ExplicitLifecycle)$' -count=1
+  expected_evidence:
   - assertion_results
   - trace_reference
 pilot_feedback_template:

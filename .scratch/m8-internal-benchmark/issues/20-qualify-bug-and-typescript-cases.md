@@ -6,7 +6,7 @@
 
 **Depends on:** [19 — Qualify one private case end to end](19-qualify-one-private-case-end-to-end.md) (complete).
 
-**Status:** ready-for-agent — the [scoped GPT reviewer](../ticket-20-gpt-reviewer-spec.md) is implemented and the signed-in synthetic rehearsal passed; private qualification remains blocked.
+**Status:** wontfix for M8 — deferred to a separately scoped comparative evaluation under [ADR 0020](../../../docs/adr/0020-use-m8-to-diagnose-core-weaknesses.md). Preserve the [scoped GPT reviewer](../ticket-20-gpt-reviewer-spec.md) and synthetic evidence; do not dispatch private inputs for this round.
 
 **Private qualification blocked by:** Verified account/service data controls and a custody-approved release, then fresh independent provenance clearance for the exact 11-case batch.
 
