@@ -8,15 +8,16 @@ import (
 	"os"
 
 	"thrasymedes/internal/app"
+	core "thrasymedes/internal/usecase/session"
 )
 
-func handoffCommand(args []string, stdout, stderr io.Writer) int {
+func handoffCommand(args []string, stdout, stderr io.Writer, dependencies core.Dependencies, inspection core.InspectionDependencies) int {
 	incorrect := func() int { fmt.Fprintln(stderr, usage); return 2 }
 	var err error
 	switch {
 	case len(args) == 2 && args[0] == "show":
 		var h app.Handoff
-		h, err = app.ShowHandoff(args[1])
+		h, err = app.ShowHandoff(inspection, args[1])
 		if err == nil {
 			encoder := json.NewEncoder(stdout)
 			encoder.SetIndent("", "  ")
@@ -39,7 +40,7 @@ func handoffCommand(args []string, stdout, stderr io.Writer) int {
 			return incorrect()
 		}
 		var id string
-		id, err = app.SaveHandoff(flags.Arg(0), *decisions, *next, checks, os.Getenv("OPENAI_API_KEY"))
+		id, err = app.SaveHandoff(dependencies, flags.Arg(0), *decisions, *next, checks, os.Getenv("OPENAI_API_KEY"))
 		if err == nil {
 			_, err = fmt.Fprintln(stdout, id)
 		}

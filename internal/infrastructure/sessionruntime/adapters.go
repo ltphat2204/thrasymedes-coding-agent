@@ -71,8 +71,9 @@ func identityInfo(selected core.WorkspaceIdentity) (os.FileInfo, error) {
 // Dependencies is an adapter bundle, selected explicitly at the composition root.
 func Dependencies() core.Dependencies {
 	return core.Dependencies{
-		InspectWorkspace:   inspectWorkspace,
-		CanonicalWorkspace: CanonicalWorkspace,
+		InspectWorkspace:        inspectWorkspace,
+		CanonicalWorkspace:      CanonicalWorkspace,
+		CanonicalExactWorkspace: CanonicalExactWorkspace,
 		VerifyWorkspace: func(saved values.Header, path string, selected core.WorkspaceIdentity) error {
 			if selected.Path != path {
 				return errors.New("session workspace differs; use the original workspace directory")

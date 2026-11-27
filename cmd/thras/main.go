@@ -42,5 +42,6 @@ func entrypointWithBrowser(args []string, stdout, stderr io.Writer, transport ht
 		Session: dependencies, Resources: resources,
 		Providers:  provider.Management(transport, browser, dependencies),
 		Delegation: sessionruntime.DelegationDependencies(),
+		Inspection: sessionruntime.InspectionDependencies(),
 	})
 }
