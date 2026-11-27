@@ -10,34 +10,12 @@ import (
 	"time"
 
 	"thrasymedes/internal/domain/textsafe"
+	"thrasymedes/internal/usecase/modelroute"
 )
 
-// CustomProbeModel resolves one explicit endpoint and model without allocating a pool slot.
-func CustomProbeModel(endpoint, model string, transport http.RoundTripper) (*CustomChat, error) {
-	config, err := LoadCustomConfig("")
-	if err != nil {
-		return nil, err
-	}
-	route, err := config.catalogRoute(endpoint)
-	if err != nil {
-		return nil, err
-	}
-	route, err = route.withModel(model)
-	if err != nil {
-		return nil, err
-	}
-	return route.ChatModel("", transport), nil
-}
-
-func ListCustomModels(ctx context.Context, endpoint string, transport http.RoundTripper) ([]ListedModel, error) {
-	config, err := LoadCustomConfig("")
-	if err != nil {
-		return nil, err
-	}
-	route, err := config.catalogRoute(endpoint)
-	if err != nil {
-		return nil, err
-	}
+// ListCustomModels performs catalog I/O on the route selected by the use case.
+func ListCustomModels(ctx context.Context, selected modelroute.Route, transport http.RoundTripper) ([]ListedModel, error) {
+	route := AdaptCustomRoute(selected)
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	res, err := route.request(ctx, transport, http.MethodGet, "/models", nil)

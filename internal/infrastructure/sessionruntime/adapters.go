@@ -15,6 +15,7 @@ import (
 	"thrasymedes/internal/infrastructure/provider"
 	"thrasymedes/internal/infrastructure/session"
 	"thrasymedes/internal/usecase/agent"
+	"thrasymedes/internal/usecase/modelroute"
 	core "thrasymedes/internal/usecase/session"
 )
 
@@ -142,7 +143,7 @@ func Dependencies() core.Dependencies {
 		},
 		LoadCustomRoutes: func(workspace string) (core.CustomRoutes, error) {
 			cfg, err := provider.LoadCustomConfig(workspace)
-			return customRoutes{cfg}, err
+			return customRoutes{cfg.SelectionConfig()}, err
 		},
 		InvalidCustomConfig: provider.ErrInvalidCustomConfig,
 		LoadPlanConnection:  func(workspace string) (core.PlanConnection, error) { return provider.LoadChatGPTConnection(workspace) },
@@ -159,9 +160,9 @@ func Dependencies() core.Dependencies {
 	}
 }
 
-// Custom route configuration still implements its existing pure alias-selection
-// rules in provider (ticket 07). This adapter only maps its values to the port.
-type customRoutes struct{ config *provider.CustomConfig }
+// Pure alias/account/pinned selection is owned by modelroute. This adapter
+// maps its selected values and binds only the concrete transport constructor.
+type customRoutes struct{ config *modelroute.Config }
 
 func (c customRoutes) DefaultRoute() string {
 	if c.config == nil {
@@ -169,9 +170,9 @@ func (c customRoutes) DefaultRoute() string {
 	}
 	return c.config.Model.DefaultRoute
 }
-func binding(route provider.CustomRoute) core.RouteBinding {
-	return core.RouteBinding{Endpoint: route.EndpointIdentity(), Account: route.Account, Model: route.Model, Secret: route.Secret(), NewModel: func(workspace string, transport http.RoundTripper) agent.Provider {
-		return route.ChatModel(workspace, transport)
+func binding(route modelroute.Route) core.RouteBinding {
+	return core.RouteBinding{Endpoint: route.EndpointIdentity(), Account: route.Account, Model: route.Model, Secret: route.Credential, NewModel: func(workspace string, transport http.RoundTripper) agent.Provider {
+		return provider.AdaptCustomRoute(route).ChatModel(workspace, transport)
 	}}
 }
 func (c customRoutes) ResolveRoute(model string, explicit bool) (core.RouteSelection, bool, error) {
