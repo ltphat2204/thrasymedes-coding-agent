@@ -13,13 +13,15 @@ import (
 
 	"thrasymedes/internal/app"
 	"thrasymedes/internal/usecase/agent"
+	"thrasymedes/internal/usecase/delegation"
 	core "thrasymedes/internal/usecase/session"
 )
 
 // RunOptions contains capabilities selected explicitly by the executable.
 type RunOptions struct {
-	Session   core.Dependencies
-	Providers app.ProviderManagement
+	Session    core.Dependencies
+	Providers  app.ProviderManagement
+	Delegation delegation.Dependencies
 }
 
 // Run parses commands and renders application results. Its caller owns signals and process exit.
@@ -40,7 +42,7 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer, transport
 			fmt.Fprintln(stderr, "Usage: thras delegate status SESSION_ID")
 			return 2
 		}
-		report, err := app.DelegationStatus(args[2])
+		report, err := app.DelegationStatus(args[2], options.Delegation)
 		if err == nil {
 			err = json.NewEncoder(stdout).Encode(report)
 		}

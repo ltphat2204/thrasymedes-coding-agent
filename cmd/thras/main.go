@@ -37,5 +37,6 @@ func entrypointWithBrowser(args []string, stdout, stderr io.Writer, transport ht
 	dependencies := sessionruntime.Dependencies()
 	return cli.Run(ctx, args, stdout, stderr, transport, browser, github.GHAdapter{}, cli.RunOptions{
 		Session: dependencies, Providers: provider.Management(transport, browser, dependencies),
+		Delegation: sessionruntime.DelegationDependencies(),
 	})
 }

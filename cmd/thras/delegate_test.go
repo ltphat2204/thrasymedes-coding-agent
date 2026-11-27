@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -9,6 +10,55 @@ import (
 	"sync/atomic"
 	"testing"
 )
+
+func TestDelegationStatusCLIContract(t *testing.T) {
+	c := newCLI(t)
+	var requests atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
+		answer(w, "done", nil)
+	}))
+	defer server.Close()
+	ordinary := finishedSession(t, expectExit(t, c.cmd(server.URL, "run", "--output", "jsonl", "ordinary"), 0), "done")
+	delegated := finishedSession(t, expectExit(t, c.cmd(server.URL, "run", "--delegate", "--output", "jsonl", "no child needed"), 0), "done")
+	for _, tc := range []struct {
+		name, diagnostic string
+		args             []string
+		exit             int
+	}{
+		{"usage", "Usage: thras delegate status SESSION_ID\n", []string{"delegate", "status"}, 2},
+		{"invalid ID", "provide a valid session ID\n", []string{"delegate", "status", "invalid"}, 1},
+		{"not opted in", "session was not opted into delegation\n", []string{"delegate", "status", ordinary}, 1},
+		{"recorded status", "", []string{"delegate", "status", delegated}, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var stderr bytes.Buffer
+			cmd := c.cmd(server.URL, tc.args...)
+			cmd.Stderr = &stderr
+			stdout := expectExit(t, cmd, tc.exit)
+			if stderr.String() != tc.diagnostic {
+				t.Fatalf("stderr=%q; want %q", stderr.String(), tc.diagnostic)
+			}
+			if tc.exit != 0 {
+				if len(stdout) != 0 {
+					t.Fatalf("error wrote stdout: %s", stdout)
+				}
+				return
+			}
+			var report obj
+			if err := json.Unmarshal(stdout, &report); err != nil {
+				t.Fatal(err)
+			}
+			run, ok := report["run"].(map[string]any)
+			if !ok || run["session_id"] != delegated || run["status"] != "completed" || report["cost"] != "unknown" || report["children"] != nil {
+				t.Fatalf("wrong status JSON: %s", stdout)
+			}
+		})
+	}
+	if requests.Load() != 2 {
+		t.Fatalf("status dispatched provider: %d requests; want only the two fixture runs", requests.Load())
+	}
+}
 
 func TestDelegatedChildModelAndToolLimits(t *testing.T) {
 	for _, tc := range []struct {
