@@ -13,6 +13,7 @@ import (
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 	"thrasymedes/internal/app"
+	"thrasymedes/internal/infrastructure/mcpadapter"
 	"thrasymedes/internal/usecase/agent"
 )
 
@@ -36,13 +37,14 @@ func TestStandaloneMCPReviewWithoutTerminal(t *testing.T) {
 	}))
 	defer httpServer.Close()
 	config := app.MCPConfig{URL: httpServer.URL}
+	deps := mcpadapter.Dependencies()
 	list := func(want []app.MCPInventory) {
 		t.Helper()
-		if got, err := app.ListMCP(workspace, ""); err != nil || !reflect.DeepEqual(got, want) {
+		if got, err := app.ListMCP(workspace, "", deps); err != nil || !reflect.DeepEqual(got, want) {
 			t.Fatalf("MCP inventory = %v, %v; want %v", got, err, want)
 		}
 	}
-	if err := app.LoadMCP(ctx, workspace, "", "fixture", config, nil); err == nil || connections.Load() != 0 {
+	if err := app.LoadMCP(ctx, workspace, "", "fixture", config, nil, deps); err == nil || connections.Load() != 0 {
 		t.Fatalf("no approval callback: err=%v, connections=%d", err, connections.Load())
 	}
 	var reviews int
@@ -55,7 +57,7 @@ func TestStandaloneMCPReviewWithoutTerminal(t *testing.T) {
 				}
 			}
 			return decision
-		})
+		}, deps)
 		if decision == agent.Denied {
 			if err == nil {
 				t.Fatal("inventory load succeeded after denial")
@@ -69,7 +71,7 @@ func TestStandaloneMCPReviewWithoutTerminal(t *testing.T) {
 	if reviews != 2 || effects.Load() != 0 {
 		t.Fatalf("reviews=%d effects=%d", reviews, effects.Load())
 	}
-	if err := app.RevokeMCP(workspace, "", "fixture"); err != nil {
+	if err := app.RevokeMCP(workspace, "", "fixture", deps); err != nil {
 		t.Fatal(err)
 	}
 	list([]app.MCPInventory{})

@@ -15,7 +15,7 @@ import (
 
 const lspTrustNotice = "LSP opt-in trusts the TypeScript toolchain; it is not OS-sandboxed."
 
-func workspaceCommand(ctx context.Context, cmd string, args []string, stdout, stderr io.Writer, deps app.WorkspaceDependencies) int {
+func workspaceCommand(ctx context.Context, cmd string, args []string, stdout, stderr io.Writer, deps app.WorkspaceDependencies, lsp app.LSPDependencies) int {
 	invalid := func() int { fmt.Fprintln(stderr, usage); return 2 }
 	fail := func(err error) int { fmt.Fprintln(stderr, err); return 1 }
 	flags := flag.NewFlagSet(cmd, flag.ContinueOnError)
@@ -95,7 +95,7 @@ func workspaceCommand(ctx context.Context, cmd string, args []string, stdout, st
 		}
 	case "lsp":
 		var result app.LSPResult
-		result, err = app.QueryWorkspaceLSP(ctx, workspace, request, enable, func() { fmt.Fprintln(stderr, lspTrustNotice) })
+		result, err = app.QueryWorkspaceLSP(ctx, workspace, request, enable, func() { fmt.Fprintln(stderr, lspTrustNotice) }, lsp)
 		if err == nil {
 			err = encoder.Encode(result)
 		}

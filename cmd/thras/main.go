@@ -12,6 +12,7 @@ import (
 	"thrasymedes/internal/infrastructure/codemode"
 	"thrasymedes/internal/infrastructure/desktop"
 	"thrasymedes/internal/infrastructure/github"
+	"thrasymedes/internal/infrastructure/mcpadapter"
 	"thrasymedes/internal/infrastructure/provider"
 	"thrasymedes/internal/infrastructure/resourceadapter"
 	"thrasymedes/internal/infrastructure/sessionruntime"
@@ -64,5 +65,7 @@ func entrypointWithBrowser(args []string, stdout, stderr io.Writer, transport ht
 		Delegation: sessionruntime.DelegationDependencies(),
 		Inspection: sessionruntime.InspectionDependencies(),
 		Workspace:  sessionruntime.WorkspaceDependencies(),
+		LSP:        sessionruntime.LSPDependencies(),
+		MCP:        mcpadapter.Dependencies(),
 	})
 }
