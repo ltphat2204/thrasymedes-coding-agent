@@ -5,7 +5,6 @@ import (
 	"flag"
 	"fmt"
 	"io"
-	"net/http"
 
 	"thrasymedes/internal/app"
 )
@@ -14,7 +13,7 @@ func modelTarget(name, endpoint string) bool {
 	return (name == "chatgpt" && endpoint == "") || (name == "" && endpoint != "")
 }
 
-func listModels(ctx context.Context, args []string, stdout, stderr io.Writer, transport http.RoundTripper) int {
+func listModels(ctx context.Context, args []string, stdout, stderr io.Writer, providers app.ProviderManagement) int {
 	flags := flag.NewFlagSet("models list", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
 	name := flags.String("provider", "", "provider")
@@ -27,7 +26,7 @@ func listModels(ctx context.Context, args []string, stdout, stderr io.Writer, tr
 		fmt.Fprintln(stderr, usage)
 		return 2
 	}
-	models, err := app.ListModels(ctx, *endpoint, transport)
+	models, err := providers.ListModels(ctx, *endpoint)
 	if err != nil {
 		fmt.Fprintln(stderr, err)
 		return 1

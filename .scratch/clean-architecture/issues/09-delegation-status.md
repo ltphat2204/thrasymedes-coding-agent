@@ -37,6 +37,11 @@
   Parallel explorer overlap/admission and writer/read ordering PASS; interrupt and kill stop/no-replay cases PASS; M7 writer-crash unknown edit and separately approved replacement writer PASS. `TestDelegatedExplorerDeadline` SKIPPED by its existing `THRAS_M7_DEADLINE=1` opt-in (real 45-second deadline), not claimed as verified here. The new CLI contract test was also run separately with the terminal-free fixture; both PASS.
 - Full deterministic regression `rtk proxy sh -c 'cd /tmp/thras-clean-architecture-09 && go test ./... -count=1 -timeout=240s'` PASS (CLI ~168s; app ~23s). `git diff --check` PASS. No live provider, private M8, real push/PR, TUI or M9 acceptance run; ordinary deterministic `evals/m8/gpt-review` Go tests are included only as package regressions.
 
+### Integration synchronization
+
+- Committed ticket/code/tests as `a78f377`, then merged integration `refactor/clean-architecture` at `f268a1d` (ticket 07). Resolved only CLI `RunOptions`/executable conflicts by retaining `Session`, `Providers` and the new `Delegation`; provider route/domain changes and guards were preserved. Tickets 03/08/10 were not yet on integration at this point and remain parallel, not claimed as merged.
+- After resolution, reran the focused delegation/API/CLI/unknown/stop-no-replay/import suite and `TestStandaloneCustomCatalogAndProbe`: PASS. Full `rtk proxy sh -c 'cd /tmp/thras-clean-architecture-09 && go test ./... -count=1 -timeout=240s'` PASS again (CLI ~163s, app ~21s), including the provider orchestration guard and all deterministic regressions. `git diff --check` PASS. No live/private/external acceptance activity was added.
+
 ### Explicit transition and wiring for concurrent tickets
 
 - Ticket 12 still owns delegation **execution** migration: admission/budgets, parallel child sessions, scoped brokers, refresh/review and receipt orchestration remain in `app/delegate.go`/the session extension bridge, now explicitly commented. Ticket 09 neither migrates nor conceals this work and does not claim final whole-app dependency inversion.
