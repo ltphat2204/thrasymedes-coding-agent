@@ -58,3 +58,8 @@ Các ghi chú baseline dưới đây mô tả trước khi triển khai; evidenc
 
 - Ticket 12 still owns the application-wide import audit (including residual `internal/app` exemptions and concrete public contracts), final executable wiring/obsolete-API cleanup, remaining execution transitions such as delegation/Git as their own tickets land, and SAD/ATS/M9 preparatory evidence. This ticket does not claim all-layer inversion or TUI acceptance. Ticket 05's concurrent review/diff work is not replaced or claimed here.
 
+### Commit and integration synchronization
+
+- Implementation/evidence committed as `6fed4f6e58dbd1de3a5073341b5b7b8417907228`. Then ran `git merge refactor/clean-architecture` in this ticket worktree: **Already up to date** against latest integration `9ef3df2`. `git merge-base --is-ancestor refactor/clean-architecture HEAD` PASS. No main-worktree edits; all inherited worker changes preserved in the commit.
+- Repeated the focused selection above after the merge with `-json`, saved to `/tmp/thras-clean-architecture-11-post-merge.json`: **22 top-level tests PASS, zero skips/failures** (internal 0.821s, broker 0.911s, app 1.392s, CLI 9.265s). Full suite and race selection above ran on the same production/test behavior before this no-op merge; only standard-library import grouping and tracker evidence changed afterward. `git diff --check` and staged diff check PASS; worktree clean before this evidence-only follow-up.
+
