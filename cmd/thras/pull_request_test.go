@@ -50,7 +50,7 @@ func TestM6PRPreparationAndLegacyApprovalNeverWriteRemotely(t *testing.T) {
 	run := func(exit int, args ...string) {
 		t.Helper()
 		var out, stderr bytes.Buffer
-		if got := cli.Run(context.Background(), append([]string{"pr"}, args...), &out, &stderr, nil, nil, fixture); got != exit {
+		if got := cli.Run(context.Background(), append([]string{"pr"}, args...), &out, &stderr, nil, nil, fixture, cli.RunOptions{Session: applicationDependencies()}); got != exit {
 			t.Fatalf("exit %d, want %d: %s %s", got, exit, &out, &stderr)
 		}
 		var draft app.PinnedPullRequest
@@ -74,7 +74,7 @@ func TestM6PRPreparationAndLegacyApprovalNeverWriteRemotely(t *testing.T) {
 	}
 	run(1, "create", gate.ID, gate.Fingerprint)
 	var ignored, refusal bytes.Buffer
-	if exit := cli.Run(context.Background(), []string{"gate", "approve", gate.ID, gate.Kind, gate.Fingerprint}, &ignored, &refusal, nil, nil, fixture); exit != 1 || !strings.Contains(refusal.String(), "PR creation is manual") {
+	if exit := cli.Run(context.Background(), []string{"gate", "approve", gate.ID, gate.Kind, gate.Fingerprint}, &ignored, &refusal, nil, nil, fixture, cli.RunOptions{Session: applicationDependencies()}); exit != 1 || !strings.Contains(refusal.String(), "PR creation is manual") {
 		t.Fatalf("legacy approval was not retired: %d %s", exit, &refusal)
 	}
 	if fixture.reads != 1 {

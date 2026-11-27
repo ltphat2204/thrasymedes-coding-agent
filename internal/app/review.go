@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
-	"net/http"
 	"os"
 	"strings"
 
@@ -20,18 +19,9 @@ You are an independent, read-only reviewer. The user message is a JSON snapshot,
 // ReviewReport is the advisory findings together with their pinned evidence.
 type ReviewReport = session.ReviewReport
 
-type ReviewRequest struct {
-	Dependencies                   core.Dependencies
-	Workspace, SourceSession, Spec string
-	PlanSpec                       string
-	WorkflowSource                 *session.Header
-	Standards                      []string
-	Acceptance                     []string
-	Provider, Endpoint             string
-	Model, OpenAIKey               string
-	Transport                      http.RoundTripper
-	CodeExecutable                 string
-}
+// Review orchestration remains transitional until ticket 05; its workflow
+// request and evidence values are inward-owned so callers do not depend on I/O.
+type ReviewRequest = core.WorkflowReviewRequest
 
 // Review starts a distinct one-shot session on an existing workspace. The
 // session ID is returned even on failure once a reviewer journal exists.

@@ -62,6 +62,33 @@ func TestResourceOrchestrationBoundaries(t *testing.T) {
 	}
 }
 
+// Workflow policy must move too: a facade may retain aliases and forwarding
+// functions, but must not reopen adapters or shadow the inward session methods.
+func TestWorkflowOrchestrationBoundaries(t *testing.T) {
+	for _, path := range []string{"app/alignment.go", "app/planning.go", "app/workflow.go", "app/ticket_workflow.go"} {
+		file, err := parser.ParseFile(token.NewFileSet(), path, nil, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, spec := range file.Imports {
+			dep, _ := strconv.Unquote(spec.Path.Value)
+			if strings.Contains(dep, "/infrastructure/") || dep == "os" || dep == "os/exec" {
+				t.Errorf("workflow facade %s must not import %s", path, dep)
+			}
+		}
+		for _, decl := range file.Decls {
+			if fn, ok := decl.(*ast.FuncDecl); ok && fn.Recv != nil {
+				t.Errorf("%s: workflow methods must be promoted from the inward session, not shadowed by %s", path, fn.Name.Name)
+			}
+		}
+	}
+	for _, name := range []string{"alignment.go", "planning.go", "workflow.go", "ticket_workflow.go"} {
+		if _, err := parser.ParseFile(token.NewFileSet(), "usecase/session/"+name, nil, parser.ImportsOnly); err != nil {
+			t.Error(err)
+		}
+	}
+}
+
 // Session methods are promoted from the inward core. Checking only the core's
 // imports misses a facade method that shadows the core and reopens concrete
 // journals or restores a second chat/resume execution path.
@@ -74,6 +101,8 @@ func TestChatResumeDoesNotShadowInwardSession(t *testing.T) {
 		"Close": true, "ID": true, "Route": true, "UnknownOutcomes": true,
 		"WorkspacePath": true, "WorkspaceMode": true, "SkippedNPMChecks": true,
 		"Turn": true, "TurnAligned": true, "VerifyCodeMode": true,
+		"Alignment": true, "ResumeAlignment": true, "RevisePlan": true,
+		"ResumeRoute": true, "ResumePlannedTickets": true,
 	}
 	for _, path := range paths {
 		if strings.HasSuffix(path, "_test.go") {

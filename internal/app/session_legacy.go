@@ -2,11 +2,8 @@ package app
 
 import (
 	"context"
-	"encoding/json"
-	"errors"
 	"os"
 
-	"thrasymedes/internal/domain/workflow"
 	"thrasymedes/internal/infrastructure/broker"
 	"thrasymedes/internal/infrastructure/session"
 	"thrasymedes/internal/infrastructure/sessionruntime"
@@ -15,7 +12,7 @@ import (
 )
 
 // Session retains concrete handles ONLY for the unmigrated capabilities in
-// tickets 02–11. Lifecycle, route selection and Turn use the embedded inward
+// tickets 04–11. Lifecycle, route selection and Turn use the embedded inward
 // session and its consumer-owned ports. Remove this bridge as those move.
 type Session struct {
 	*core.Session
@@ -36,19 +33,6 @@ func (s *Session) attach(opened *core.Session) {
 }
 func (s *Session) legacyExtensions() core.Extensions {
 	return core.Extensions{
-		DraftPlan: func(ctx context.Context, opened *core.Session, task, prompt string, d workflow.Decision) (session.Gate, string, error) {
-			s.attach(opened)
-			gate, err := s.draftPlan(ctx, task, prompt, d, session.Gate{}, "")
-			if err != nil || gate.ID != "" {
-				return gate, "", err
-			}
-			var draft PlanDraft
-			record, ok := s.log.LastRecord("planning.draft")
-			if !ok || record.TaskID != task || json.Unmarshal(record.Data, &draft) != nil {
-				return gate, "", errors.New("missing recorded planning findings")
-			}
-			return gate, planFindings(draft), nil
-		},
 		Delegate: func(opened *core.Session, model agent.Provider, task string) agent.Broker {
 			s.attach(opened)
 			return &delegateBroker{Broker: s.tools, parent: s, model: model, task: task}
@@ -57,11 +41,8 @@ func (s *Session) legacyExtensions() core.Extensions {
 }
 func (s *Session) redact(text string) string                            { return s.Redact(text) }
 func (s *Session) provider(ctx context.Context) (agent.Provider, error) { return s.Provider(ctx) }
-func (s *Session) turn(ctx context.Context, prompt string, approve agent.Approve, present ObserveTurn, aligned *alignmentAction) (TurnEvent, agent.Outcome, error) {
-	return s.TurnAligned(ctx, prompt, approve, present, aligned)
-}
-func validObjectID(id string) bool                   { return sessionruntime.ValidObjectID(id) }
-func canonicalWorkspace(path string) (string, error) { return sessionruntime.CanonicalWorkspace(path) }
+func validObjectID(id string) bool                                      { return sessionruntime.ValidObjectID(id) }
+func canonicalWorkspace(path string) (string, error)                    { return sessionruntime.CanonicalWorkspace(path) }
 func headerMode(h session.Header) string {
 	if h.WorkspaceMode == "" {
 		return session.WorkspaceDirect

@@ -16,6 +16,7 @@ const (
 	GateExpired  = domain.GateExpired
 	GateUnknown  = domain.GateUnknown
 	GateStale    = domain.GateStale
+	GateFinished = domain.GateFinished
 )
 
 const (
