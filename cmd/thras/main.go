@@ -12,6 +12,7 @@ import (
 	"thrasymedes/internal/infrastructure/codemode"
 	"thrasymedes/internal/infrastructure/desktop"
 	"thrasymedes/internal/infrastructure/github"
+	"thrasymedes/internal/infrastructure/provider"
 	"thrasymedes/internal/infrastructure/resourceadapter"
 	"thrasymedes/internal/infrastructure/sessionruntime"
 	"thrasymedes/internal/presentation/cli"
@@ -37,5 +38,8 @@ func entrypointWithBrowser(args []string, stdout, stderr io.Writer, transport ht
 	dependencies := sessionruntime.Dependencies()
 	resources := resourceadapter.Dependencies()
 	dependencies.Guidance, dependencies.Memory, dependencies.CheckTimeout = resources.Sources, resources.Memory, resources.CheckTimeout
-	return cli.Run(ctx, args, stdout, stderr, transport, browser, github.GHAdapter{}, cli.RunOptions{Session: dependencies, Resources: resources})
+	return cli.Run(ctx, args, stdout, stderr, transport, browser, github.GHAdapter{}, cli.RunOptions{
+		Session: dependencies, Resources: resources,
+		Providers: provider.Management(transport, browser, dependencies),
+	})
 }
