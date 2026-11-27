@@ -3,8 +3,12 @@ package app
 import (
 	"context"
 	"errors"
+	"os"
 
+	"thrasymedes/internal/infrastructure/broker"
 	"thrasymedes/internal/infrastructure/codeintel"
+	"thrasymedes/internal/infrastructure/session"
+	"thrasymedes/internal/infrastructure/sessionruntime"
 )
 
 type LSPRequest = codeintel.Request
@@ -27,7 +31,7 @@ func QueryWorkspaceLSP(ctx context.Context, req WorkspaceRequest, query LSPReque
 	if !enable {
 		return LSPResult{}, errors.New("LSP is disabled; pass --enable-lsp for this invocation")
 	}
-	_, tools, _, err := inspectWorkspace(req, false)
+	tools, err := inspectLSPWorkspace(req)
 	if err != nil {
 		return LSPResult{}, err
 	}
@@ -39,6 +43,27 @@ func QueryWorkspaceLSP(ctx context.Context, req WorkspaceRequest, query LSPReque
 		return LSPResult{}, err
 	}
 	return tools.LSP(ctx, query)
+}
+
+// inspectLSPWorkspace is the explicit ticket 11 transition. Standalone LSP
+// retains exact-directory validation; it is not used by migrated workspace APIs.
+func inspectLSPWorkspace(req WorkspaceRequest) (*broker.Workspace, error) {
+	path, err := sessionruntime.CanonicalExactWorkspace(req.Workspace)
+	if err != nil {
+		return nil, err
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		return nil, errors.New("could not identify the workspace directory")
+	}
+	if req.SessionID == "" {
+		return broker.Open(path, "", req.OpenAIKey)
+	}
+	header, _, err := session.InspectWorkspace(req.SessionID, info)
+	if err != nil {
+		return nil, err
+	}
+	return broker.OpenForSession(path, "", header, req.OpenAIKey)
 }
 
 // EnableLSP is invocation-local; it does not write an authorization to the session.

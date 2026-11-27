@@ -7,10 +7,9 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"strconv"
-	"strings"
 
 	"golang.org/x/sys/unix"
+	values "thrasymedes/internal/domain/session"
 	"thrasymedes/internal/usecase/agent"
 )
 
@@ -20,34 +19,18 @@ const (
 	undoCompleted = "workspace.undo.completed"
 )
 
-type FileState struct {
-	Bytes  string
-	SHA256 [32]byte
-	Mode   os.FileMode
-	File   FileIdentity
-}
+type FileState = values.FileState
 
 func Snapshot(content string, mode os.FileMode, file os.FileInfo) FileState {
 	return FileState{content, sha256.Sum256([]byte(content)), mode, IdentifyFile(file)}
 }
 
-func (f FileState) valid() bool {
+func validFileState(f FileState) bool {
 	return len(f.Bytes) <= 8192 && f.SHA256 == sha256.Sum256([]byte(f.Bytes)) && f.Mode == f.Mode.Perm() && f.File.Inode != 0
 }
 
-type Transition struct {
-	Path          string
-	Before, After FileState
-	Parent        FileIdentity
-	Staged        []byte
-}
-
-type Checkpoint struct {
-	ID     string     `json:"id"`
-	Path   string     `json:"path"`
-	Status string     `json:"status"`
-	Edit   Transition `json:"-"`
-}
+type Transition = values.Transition
+type Checkpoint = values.Checkpoint
 
 func (l *Log) RecordEdit(start string, edit Transition) error {
 	_, err := l.Record("", editIntent, start, edit)
@@ -65,12 +48,7 @@ func (l *Log) FinishUndo(id string, success bool) error {
 }
 
 func CheckpointOwner(id string) (string, error) {
-	owner, seq, ok := strings.Cut(id, ":")
-	n, err := strconv.ParseUint(seq, 10, 64)
-	if !ok || !validID.MatchString(owner) || err != nil || n == 0 || strconv.FormatUint(n, 10) != seq {
-		return "", errors.New("invalid checkpoint ID")
-	}
-	return owner, nil
+	return values.CheckpointOwner(id)
 }
 
 // Checkpoints projects only private workspace records and the corresponding
@@ -95,7 +73,7 @@ func (l *Log) Checkpoints() ([]Checkpoint, error) {
 			}
 		case editIntent, undoIntent:
 			var edit Transition
-			if json.Unmarshal(e.Data, &edit) != nil || !fs.ValidPath(edit.Path) || edit.Path == "." || !edit.Before.valid() || !edit.After.valid() || edit.Parent.Inode == 0 {
+			if json.Unmarshal(e.Data, &edit) != nil || !fs.ValidPath(edit.Path) || edit.Path == "." || !validFileState(edit.Before) || !validFileState(edit.After) || edit.Parent.Inode == 0 {
 				return nil, invalidLog
 			}
 			if e.Type == editIntent {
@@ -162,37 +140,13 @@ func (l *Log) Checkpoints() ([]Checkpoint, error) {
 	return checkpoints, nil
 }
 
-type WorkspaceChange struct {
-	First, Latest Checkpoint
-	Problem       string
-}
+type WorkspaceChange = values.WorkspaceChange
 
-// WorkspaceChanges is the common attribution rule for review and restore.
 func WorkspaceChanges(checkpoints []Checkpoint) map[string]WorkspaceChange {
-	paths := make(map[string]WorkspaceChange)
-	for _, cp := range checkpoints {
-		p := paths[cp.Path]
-		switch cp.Status {
-		case "unknown", "undo unknown":
-			p.Problem = "unknown outcome"
-		case "completed":
-			if p.First.ID == "" {
-				p.First = cp
-			} else if p.Problem == "" && !continuous(p.Latest.Edit, cp.Edit) {
-				p.Problem = "ambiguous intervening changes"
-			}
-			p.Latest = cp
-		default:
-			continue
-		}
-		paths[cp.Path] = p
-	}
-	return paths
+	return values.WorkspaceChanges(checkpoints)
 }
 
-func continuous(first, next Transition) bool {
-	return first.After == next.Before && first.Parent == next.Parent
-}
+func continuous(first, next Transition) bool { return values.Continuous(first, next) }
 
 // InspectWorkspace allows read-only inspection of a valid journal prefix even
 // if the most recent append was interrupted or is still being written.
