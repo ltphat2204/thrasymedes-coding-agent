@@ -1,54 +1,59 @@
-package app
+package provider
 
 import (
 	"context"
 	"encoding/json"
 	"errors"
-	"net/http"
 	"time"
 
-	"thrasymedes/internal/infrastructure/provider"
-	"thrasymedes/internal/infrastructure/sessionruntime"
 	"thrasymedes/internal/usecase/agent"
 	core "thrasymedes/internal/usecase/session"
 )
 
 // ProbeCustomTools sends one synthetic request to a named endpoint and model.
-func ProbeCustomTools(ctx context.Context, endpoint, model string, transport http.RoundTripper) error {
-	target, err := provider.CustomProbeModel(endpoint, model, transport)
+func (m Management) ProbeCustomTools(ctx context.Context, endpoint, model string) error {
+	config, err := m.LoadCustomConfig("")
 	if err != nil {
 		return err
 	}
-	return probeTools(ctx, target, "custom model")
+	route, err := config.ResolveEndpointRoute(endpoint, model)
+	if err != nil {
+		return err
+	}
+	return probeTools(ctx, m.NewCustomModel(route), "custom model")
 }
 
-// ProbeChatGPTTools sends one synthetic request on the selected plan route.
-func ProbeChatGPTTools(ctx context.Context, model string, transport http.RoundTripper) error {
-	pinned, err := core.PlanProbeModel(Config{Dependencies: sessionruntime.Dependencies(), Provider: "chatgpt", Model: model, ExplicitModel: true, Transport: transport})
+// ProbeChatGPTTools reuses the session route rules and refresh protection.
+func (m Management) ProbeChatGPTTools(ctx context.Context, model string) error {
+	config := m.Session
+	config.Provider = "chatgpt"
+	config.Model = model
+	config.ExplicitModel = true
+	pinned, err := core.PlanProbeModel(config)
 	if err != nil {
 		return err
 	}
 	return probeTools(ctx, pinned, "ChatGPT model")
 }
 
-// There is no workspace history, session, or broker; the call is not executed.
+// There is no workspace, journal or broker: the returned call is never executed.
 func probeTools(ctx context.Context, target agent.Provider, label string) error {
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
 	response, err := target.Stream(ctx, agent.ModelRequest{
 		Instructions: "For this capability check, call the probe tool exactly once with an empty object.",
 		History:      []agent.Message{{Role: "user", Text: "Call the probe tool now."}},
-		Tools: []agent.Tool{{Name: "probe", Description: "Demonstrate tool calling without performing an action", Schema: map[string]any{
-			"type": "object", "properties": map[string]any{}, "additionalProperties": false,
-		}}},
+		Tools:        []agent.Tool{{Name: "probe", Description: "Demonstrate tool calling without performing an action", Schema: map[string]any{"type": "object", "properties": map[string]any{}, "additionalProperties": false}}},
 	}, func(string) error { return nil })
 	if err != nil {
 		return err
 	}
 	var calls []*agent.Call
-	for _, item := range response.Message.Items {
-		if item.Call != nil {
-			calls = append(calls, item.Call)
+	if response != nil {
+		for _, item := range response.Message.Items {
+			if item.Call != nil {
+				calls = append(calls, item.Call)
+			}
 		}
 	}
 	var args map[string]json.RawMessage

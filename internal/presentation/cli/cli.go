@@ -16,12 +16,20 @@ import (
 	core "thrasymedes/internal/usecase/session"
 )
 
+// RunOptions contains capabilities selected explicitly by the executable.
+type RunOptions struct {
+	Session   core.Dependencies
+	Providers app.ProviderManagement
+}
+
 // Run parses commands and renders application results. Its caller owns signals and process exit.
-func Run(ctx context.Context, args []string, stdout, stderr io.Writer, transport http.RoundTripper, browser app.Browser, github app.PullRequestGitHub, adapters ...core.Dependencies) int {
-	var dependencies core.Dependencies
+func Run(ctx context.Context, args []string, stdout, stderr io.Writer, transport http.RoundTripper, _ app.Browser, github app.PullRequestGitHub, adapters ...RunOptions) int {
+	var options RunOptions
 	if len(adapters) > 0 {
-		dependencies = adapters[0]
+		options = adapters[0]
 	}
+	dependencies := options.Session
+	providers := options.Providers
 	if len(args) == 0 || args[0] == "--help" || args[0] == "-h" {
 		fmt.Fprintln(stdout, usage)
 		return 0
@@ -81,7 +89,7 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer, transport
 			return 2
 		}
 		if args[1] == "list" && len(args) == 3 {
-			ids, active, err := app.ListChatGPTRegistrations()
+			ids, active, err := providers.ListChatGPTRegistrations()
 			if err != nil {
 				fmt.Fprintln(stderr, err)
 				return 1
@@ -95,8 +103,8 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer, transport
 			}
 			return 0
 		}
-		if args[1] == "use" && len(args) == 5 && args[3] == "--account" && app.ValidChatGPTAccountID(args[4]) {
-			if err := app.SelectChatGPTRegistration(args[4]); err != nil {
+		if args[1] == "use" && len(args) == 5 && args[3] == "--account" && providers.ValidChatGPTAccountID(args[4]) {
+			if err := providers.SelectChatGPTRegistration(args[4]); err != nil {
 				fmt.Fprintln(stderr, err)
 				return 1
 			}
@@ -112,7 +120,7 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer, transport
 				fmt.Fprintln(stderr, usage)
 				return 2
 			}
-			result, err := app.LogoutChatGPT(ctx, transport)
+			result, err := providers.LogoutChatGPT(ctx)
 			if err != nil {
 				fmt.Fprintln(stderr, err)
 				return 1
@@ -132,14 +140,14 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer, transport
 		case len(args) == 3:
 		case len(args) == 4 && args[3] == "--new":
 			options.NewRegistration = true
-		case len(args) == 5 && args[3] == "--account" && app.ValidChatGPTAccountID(args[4]):
+		case len(args) == 5 && args[3] == "--account" && providers.ValidChatGPTAccountID(args[4]):
 			options.AccountID = args[4]
 		default:
 			fmt.Fprintln(stderr, usage)
 			return 2
 		}
 		fmt.Fprintln(stderr, chatGPTNotice)
-		account, err := app.LoginChatGPT(ctx, transport, browser, options)
+		account, err := providers.LoginChatGPT(ctx, options)
 		if account != "" {
 			fmt.Fprintln(stdout, "ChatGPT account ID:", account)
 		}
@@ -155,9 +163,9 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer, transport
 		return 0
 	case "models":
 		if len(args) > 1 && args[1] == "probe" {
-			return probeModel(ctx, args[2:], stdout, stderr, transport)
+			return probeModel(ctx, args[2:], stdout, stderr, providers)
 		}
-		return listModels(ctx, args[1:], stdout, stderr, transport)
+		return listModels(ctx, args[1:], stdout, stderr, providers)
 	case "context":
 		return explainContext(args[1:], stdout, stderr)
 	case "project", "git", "diff", "checkpoint", "undo", "lsp":
