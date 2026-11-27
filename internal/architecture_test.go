@@ -67,6 +67,49 @@ func TestChatResumeDoesNotShadowInwardSession(t *testing.T) {
 	}
 }
 
+// Status has its own facade so execution's explicit ticket-12 transition cannot
+// conceal a read-side dependency on concrete storage or provider construction.
+func TestDelegationStatusBoundaries(t *testing.T) {
+	paths, err := filepath.Glob("usecase/delegation/*.go")
+	if err != nil || len(paths) == 0 {
+		t.Fatalf("delegation inspection use case missing: %v", err)
+	}
+	paths = append(paths, "app/delegation_status.go")
+	for _, path := range paths {
+		if strings.HasSuffix(path, "_test.go") {
+			continue
+		}
+		file, err := parser.ParseFile(token.NewFileSet(), path, nil, parser.ImportsOnly)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, spec := range file.Imports {
+			dep, _ := strconv.Unquote(spec.Path.Value)
+			if strings.Contains(dep, "/infrastructure/") || strings.Contains(dep, "/presentation/") || dep == "thrasymedes/internal/app" || dep == "os" || dep == "os/exec" || dep == "syscall" || dep == "unsafe" {
+				t.Errorf("delegation inspection %s must not import %s", path, dep)
+			}
+		}
+	}
+	appPaths, err := filepath.Glob("app/*.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range appPaths {
+		if path == "app/delegation_status.go" || strings.HasSuffix(path, "_test.go") {
+			continue
+		}
+		file, err := parser.ParseFile(token.NewFileSet(), path, nil, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, decl := range file.Decls {
+			if function, ok := decl.(*ast.FuncDecl); ok && (function.Name.Name == "DelegationStatus" || function.Name.Name == "WorkspaceDelegationStatus") {
+				t.Errorf("%s must not restore concrete delegation status outside the guarded facade", path)
+			}
+		}
+	}
+}
+
 func TestPackageBoundaries(t *testing.T) {
 	cmd := exec.CommandContext(t.Context(), "go", "list", "-deps", "-json", "./...")
 	cmd.Dir = ".."

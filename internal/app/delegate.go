@@ -21,25 +21,9 @@ import (
 
 const delegateTool = "delegate"
 
-// DelegationReport is a read-only view of the recorded child session.
-type DelegationReport = session.DelegationReport
-
-func DelegationStatus(id string) (DelegationReport, error) {
-	return WorkspaceDelegationStatus("", id)
-}
-
-// WorkspaceDelegationStatus reads the recorded outcome without resuming the child.
-func WorkspaceDelegationStatus(path, id string) (DelegationReport, error) {
-	workspace, info, err := reviewWorkspace(path)
-	if err != nil {
-		return DelegationReport{}, err
-	}
-	h, report, err := session.InspectDelegation(id, info)
-	if err == nil {
-		err = checkWorkspace(h, workspace, info)
-	}
-	return report, err
-}
+// Explicit transition for ticket 12: the execution orchestration below still
+// constructs concrete child journals and scoped brokers via the session bridge.
+// Ticket 09 migrates only inspection (delegation_status.go), not execution.
 
 const (
 	childTime   = 45 * time.Second
