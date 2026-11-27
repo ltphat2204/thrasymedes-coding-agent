@@ -11,7 +11,6 @@ import (
 
 	values "thrasymedes/internal/domain/session"
 	"thrasymedes/internal/infrastructure/broker"
-	"thrasymedes/internal/infrastructure/projectmemory"
 	"thrasymedes/internal/infrastructure/provider"
 	"thrasymedes/internal/infrastructure/session"
 	"thrasymedes/internal/usecase/agent"
@@ -129,7 +128,6 @@ func Dependencies() core.Dependencies {
 			}
 			return session.ReadHandoff(id, info)
 		},
-		Evidence: projectmemory.Evidence,
 		LoadContextLimits: func(workspace string) ([]core.ContextLimit, error) {
 			cfg, err := provider.LoadCustomConfig(workspace)
 			var result []core.ContextLimit

@@ -28,6 +28,22 @@ func TestSessionOrchestrationBoundaries(t *testing.T) {
 	}
 }
 
+// Migrated resource facades must not conceal concrete loading or storage.
+func TestResourceOrchestrationBoundaries(t *testing.T) {
+	for _, path := range []string{"app/resources.go", "app/guidance.go", "app/memory.go"} {
+		file, err := parser.ParseFile(token.NewFileSet(), path, nil, parser.ImportsOnly)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, spec := range file.Imports {
+			dep, _ := strconv.Unquote(spec.Path.Value)
+			if strings.Contains(dep, "/infrastructure/") || strings.Contains(dep, "/presentation/") || dep == "os" || dep == "os/exec" || dep == "syscall" {
+				t.Errorf("resource orchestration %s must not import %s", path, dep)
+			}
+		}
+	}
+}
+
 func TestPackageBoundaries(t *testing.T) {
 	cmd := exec.CommandContext(t.Context(), "go", "list", "-deps", "-json", "./...")
 	cmd.Dir = ".."

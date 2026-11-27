@@ -15,7 +15,7 @@ const memoryUsage = `Usage: thras memory add|update --id ID --kind fact|decision
        thras memory review|forget ID
        thras memory recall QUERY`
 
-func memoryCommand(args []string, stdout, stderr io.Writer) int {
+func memoryCommand(args []string, stdout, stderr io.Writer, dependencies app.ResourceDependencies) int {
 	usage := func() int { fmt.Fprintln(stderr, memoryUsage); return 2 }
 	if len(args) == 0 {
 		return usage()
@@ -55,19 +55,19 @@ func memoryCommand(args []string, stdout, stderr io.Writer) int {
 	var err error
 	switch verb {
 	case "add", "update":
-		result, err = app.SetMemory("", record, verb == "update")
+		result, err = app.SetMemory(dependencies, "", record, verb == "update")
 	case "review":
-		result, err = app.ReviewMemory("", operands[0])
+		result, err = app.ReviewMemory(dependencies, "", operands[0])
 	case "forget":
-		result, err = app.ForgetMemory("", operands[0])
+		result, err = app.ForgetMemory(dependencies, "", operands[0])
 	case "inspect":
 		id := ""
 		if len(operands) == 1 {
 			id = operands[0]
 		}
-		result, err = app.InspectMemory("", id)
+		result, err = app.InspectMemory(dependencies, "", id)
 	case "recall":
-		result, err = app.RecallMemory("", strings.Join(operands, " "))
+		result, err = app.RecallMemory(dependencies, "", strings.Join(operands, " "))
 	}
 	if err != nil {
 		fmt.Fprintln(stderr, "memory:", terminalText(err.Error()))

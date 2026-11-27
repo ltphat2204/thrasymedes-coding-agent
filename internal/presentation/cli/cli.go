@@ -13,15 +13,23 @@ import (
 
 	"thrasymedes/internal/app"
 	"thrasymedes/internal/usecase/agent"
+	"thrasymedes/internal/usecase/resources"
 	core "thrasymedes/internal/usecase/session"
 )
 
+// RunOptions carries independently composed application capabilities.
+type RunOptions struct {
+	Session   core.Dependencies
+	Resources resources.Dependencies
+}
+
 // Run parses commands and renders application results. Its caller owns signals and process exit.
-func Run(ctx context.Context, args []string, stdout, stderr io.Writer, transport http.RoundTripper, browser app.Browser, github app.PullRequestGitHub, adapters ...core.Dependencies) int {
-	var dependencies core.Dependencies
+func Run(ctx context.Context, args []string, stdout, stderr io.Writer, transport http.RoundTripper, browser app.Browser, github app.PullRequestGitHub, adapters ...RunOptions) int {
+	var options RunOptions
 	if len(adapters) > 0 {
-		dependencies = adapters[0]
+		options = adapters[0]
 	}
+	dependencies := options.Session
 	if len(args) == 0 || args[0] == "--help" || args[0] == "-h" {
 		fmt.Fprintln(stdout, usage)
 		return 0
@@ -46,9 +54,9 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer, transport
 	case "push":
 		return pushCommand(ctx, args[1:], stdout, stderr)
 	case "resources", "prefs":
-		return guidanceCommand(args[0], args[1:], stdout, stderr)
+		return guidanceCommand(args[0], args[1:], stdout, stderr, options.Resources)
 	case "memory":
-		return memoryCommand(args[1:], stdout, stderr)
+		return memoryCommand(args[1:], stdout, stderr, options.Resources)
 	case "mcp":
 		return runMCP(ctx, args[1:], stdout, stderr)
 	case "handoff":

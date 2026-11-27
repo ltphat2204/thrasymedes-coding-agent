@@ -15,7 +15,7 @@ const m5GuidanceUsage = `Usage: thras resources explain
        thras prefs explain --session ID
        thras prefs edit user|project FILE`
 
-func guidanceCommand(command string, args []string, stdout, stderr io.Writer) int {
+func guidanceCommand(command string, args []string, stdout, stderr io.Writer, dependencies app.ResourceDependencies) int {
 	usage := func() int { fmt.Fprintln(stderr, m5GuidanceUsage); return 2 }
 	fail := func(err error) int { fmt.Fprintln(stderr, terminalText(err.Error())); return 1 }
 	if len(args) == 0 {
@@ -69,7 +69,7 @@ func guidanceCommand(command string, args []string, stdout, stderr io.Writer) in
 	}
 	switch command + " " + args[0] {
 	case "resources explain":
-		report, err := app.ExplainResources("")
+		report, err := app.ExplainResources(dependencies, "")
 		if err != nil {
 			return fail(err)
 		}
@@ -79,7 +79,7 @@ func guidanceCommand(command string, args []string, stdout, stderr io.Writer) in
 		if len(args) == 3 {
 			reference = args[2]
 		}
-		body, err := app.ReadSkill("", args[1], reference)
+		body, err := app.ReadSkill(dependencies, "", args[1], reference)
 		if err != nil {
 			return fail(err)
 		}
@@ -87,7 +87,7 @@ func guidanceCommand(command string, args []string, stdout, stderr io.Writer) in
 			return fail(err)
 		}
 	case "prefs edit":
-		if err := app.EditPreferences("", args[1], args[2]); err != nil {
+		if err := app.EditPreferences(dependencies, "", args[1], args[2]); err != nil {
 			return fail(err)
 		}
 		if _, err := fmt.Fprintln(stdout, "Saved", args[1], "preferences."); err != nil {
@@ -95,13 +95,13 @@ func guidanceCommand(command string, args []string, stdout, stderr io.Writer) in
 		}
 	case "prefs explain":
 		if sessionID != "" {
-			report, err := app.ExplainSessionPreferences("", sessionID)
+			report, err := app.ExplainSessionPreferences(dependencies, "", sessionID)
 			if err != nil {
 				return fail(err)
 			}
 			return encode(report)
 		}
-		snapshot, err := app.ExplainPreferences("", filters)
+		snapshot, err := app.ExplainPreferences(dependencies, "", filters)
 		if err != nil {
 			return fail(err)
 		}
