@@ -1,6 +1,6 @@
 # Adopt Clean Architecture for the shared application core
 
-**Status:** Accepted; implementation is partial.
+**Status:** Accepted; implementation and deterministic verification complete on the candidate below; maintainer final review pending.
 
 Adopt four Go layers: **domain** owns pure rules and types; **use cases** own orchestration and define the outbound ports they consume; **infrastructure** implements those ports; **presentation** calls use cases and owns interaction and formatting. Dependencies point inward. The executable composition root wires the concrete adapters. A shared API alone is not enough: moving CLI code behind a facade does not complete the conversion while the orchestration behind it still constructs concrete adapters.
 
@@ -8,6 +8,8 @@ The CLI and future TUI must use one application API for sessions, workflows, and
 
 Direct and nested model tool requests still pass through the same [Tool Broker](0002-broker-all-tool-execution.md). Adapters validate and prepare concrete actions; the shared execution policy records the request before prompting, the decision and start before effects, and the result after execution. A started action without a result remains unknown. This does not relax [reviewed Git proposals](0005-gate-git-actions-on-reviewed-proposals.md) or change [TUI acceptance](0022-verify-tui-before-the-developer-pilot.md).
 
-The CLI now uses the shared API and the Tool Broker. The remaining conversion is to move adapter construction out of `internal/app` and put its session and workflow orchestration behind consumer-owned ports. The package check must cover that orchestration before the conversion is complete.
+The implemented CLI uses inward session/workflow/provider/resource/workspace/LSP/MCP use cases, with concrete I/O selected at the executable. Child admission, budgets, scoped lifecycle and review now live in `usecase/session`; shared direct/nested scope, Code Mode orchestration, observation hooks and planning dispatch live in `usecase/toolbroker`. Infrastructure retains concrete action preparation, validation, durable append, leases and verified worker I/O. The concrete app Session bridge, extensions and Workflow.OpenSession callback are removed; retained app names are inward aliases and single-call forwarders under the same import/I/O enforcement as use cases, with additional whole-app ownership checks.
+
+The [implementation/verification record](../../.scratch/clean-architecture/verification.md) pins candidate `9d30b5f`, full deterministic regression (261 top-level passes), relevant race gates, explicit 45/60-second deadlines, independent-port substitution and guard sensitivity. All production internal/cmd source is checked, including inactive build-tag/platform files and unknown roots. This implements the accepted decision without changing CLI/persisted formats or domain meanings. It does **not** satisfy M9 macOS TUI acceptance or authorize a pilot; maintainer final two-axis review remains separate.
 
 See the [package boundaries](../spec/0001-go-coding-harness/sad.md#5-go-package-and-module-boundaries) and [M9 preparatory evidence](../spec/0001-go-coding-harness/ats.md#m9--required-full-screen-tui).

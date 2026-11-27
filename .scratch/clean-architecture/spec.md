@@ -2,9 +2,9 @@
 
 Status: ready-for-agent
 
-Implementation: partial — shared API delivered; application dependency inversion remains open.
+Implementation: complete on verified candidate `9d30b5f` — final maintainer review pending; M9 TUI acceptance remains out of scope and pending. Original problem/solution and acceptance text below are retained as the historical motivation.
 
-Revision: 1.2
+Revision: 1.3
 
 Architecture decision: [ADR 0023 — Adopt Clean Architecture for the shared application core](../../docs/adr/0023-share-the-application-and-tool-broker-between-presentations.md).
 
@@ -75,7 +75,15 @@ Follow each ticket's existing `Blocked by` links and verify each command group b
 
 As each group moves, place orchestration in the use-case layer, pure shared values in domain, and concrete I/O implementations in infrastructure. Define ports at their actual consumers and map persisted records and CLI output at their boundaries. Remove infrastructure types from use-case-facing requests, results and events. If `internal/app` remains as a transitional facade, it must not conceal adapter construction, business orchestration or outward dependencies from the import check. Reuse the existing interfaces where they fit; no new engine, event bus, DI framework or generic repository abstraction is needed.
 
-### Verified baseline at `bb93dbb`
+### Final implementation and deterministic evidence at `9d30b5f`
+
+[Final verification record](verification.md) contains exact candidate/environment/commands, results, sensitivity checks and limits. The shared session/workflow, inspection, Git/review, management/resource/workspace/LSP/MCP policies and child execution are inward with consumer-owned ports; concrete I/O is wired at the executable. The last delegation bridge, exact runtime assertions (including ordinary Open), session extensions, Workflow.OpenSession and app manual-compaction lifecycle are removed. `usecase/toolbroker` owns shared scope, direct/nested dispatch, Code Mode scheduling/receipts/budgets, hook sequence and planning-reader policy; concrete action validation/effects, worker isolation and physical leases stay outward. `ExecutePreparedAction` retains its existing ordering and is the sole direct/nested action execution policy.
+
+The all-source AST guard covers app and every production internal/cmd file, including inactive platform/build-tag source, and fails unclassified roots. App is limited to inward aliases/single-call forwarders by a separate whole-package guard; it is not an exemption. Negative/positive guard fixtures verify sensitivity. Independent non-sessionruntime ports exercise ordinary and delegated Open/Turn without panic; real adapter/API/CLI fixtures retain actual effects, exact consent/denial, active-check stop, legacy pinned-route/prefix compatibility, unknown/no-replay, parallel children, leases, review, limits and crash recovery.
+
+`go test ./... -json -count=1 -timeout=300s`: **261 top-level passes, zero failures**; relevant `-race` gates: **15 passes, no races**. Both optional real 45-second delegated and 60-second Code Mode deadline gates were separately enabled and passed. `TestM4TS01IndependentGate` remains explicitly skipped because its independent toolchain was not provisioned; no live/private evaluation or TUI result is claimed. SAD, ADR 0023 and ATS/M9 preparatory evidence are aligned. Maintainer final two-axis review remains separate from this deterministic implementation handoff.
+
+### Verified baseline at `bb93dbb` (historical, not final evidence)
 
 The reconciliation audit ran this deterministic subset successfully (`internal`, `internal/app`, and `cmd/thras` all reported `ok`):
 
@@ -88,7 +96,7 @@ go test ./internal ./internal/app ./cmd/thras -run '^(TestPackageBoundaries|Test
 - The [legacy CLI test](../../cmd/thras/legacy_journal_test.go) verifies pinned-route resume and preserves the existing journal prefix while appending new records.
 - The [import test](../../internal/architecture_test.go) passes for the named layers but skips `internal/app`. Its current green result is a baseline, not evidence of completed dependency inversion.
 
-Other regressions linked in the tickets are verification targets, not claims that they were rerun in this audit. The complete `go test ./...` run remains required before handoff. No live provider, full-screen TUI or M9 acceptance was run.
+Other regressions linked in the tickets were verification targets, not claims of execution in that baseline audit. The final candidate's complete deterministic run and exact optional skips are recorded separately above and in [verification.md](verification.md). No live provider, full-screen TUI or M9 acceptance was run.
 
 ## Out of Scope
 
