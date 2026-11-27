@@ -32,7 +32,7 @@ func workflowCommand(ctx context.Context, args []string, stdout, stderr io.Write
 		fmt.Fprintln(stderr, help)
 		return 2
 	}
-	report, err := app.ExplainWorkflow("", *id, *task)
+	report, err := app.ExplainWorkflow("", *id, *task, dependencies)
 	if err == nil {
 		encoder := json.NewEncoder(stdout)
 		encoder.SetIndent("", "  ")

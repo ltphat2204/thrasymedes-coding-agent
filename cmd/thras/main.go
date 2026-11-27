@@ -15,6 +15,7 @@ import (
 	"thrasymedes/internal/infrastructure/provider"
 	"thrasymedes/internal/infrastructure/sessionruntime"
 	"thrasymedes/internal/presentation/cli"
+	core "thrasymedes/internal/usecase/session"
 )
 
 func main() {
@@ -31,10 +32,29 @@ func entrypoint(args []string, stdout, stderr io.Writer, transport http.RoundTri
 	return entrypointWithBrowser(args, stdout, stderr, transport, desktop.OpenBrowser)
 }
 
+// applicationDependencies is manual composition, including explicit transitions
+// for review/commit until tickets 05/06 migrate those policies inward.
+func applicationDependencies() core.Dependencies {
+	deps := sessionruntime.Dependencies()
+	deps.Workflow.OpenSession = func(ctx context.Context, cfg core.Config) (*core.Session, error) {
+		s, err := app.Open(ctx, cfg)
+		if err != nil {
+			return nil, err
+		}
+		return s.Session, nil
+	}
+	deps.Workflow.Review = app.Review
+	deps.Workflow.ShowReview = app.ShowWorkspaceReview
+	deps.Workflow.CommitProposal = app.CommitProposal
+	deps.Workflow.CheckTicketCheckout = app.CheckTicketCheckout
+	deps.Workflow.VerifyTicketCommit = app.VerifyTicketCommit
+	return deps
+}
+
 func entrypointWithBrowser(args []string, stdout, stderr io.Writer, transport http.RoundTripper, browser app.Browser) int {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	dependencies := sessionruntime.Dependencies()
+	dependencies := applicationDependencies()
 	return cli.Run(ctx, args, stdout, stderr, transport, browser, github.GHAdapter{}, cli.RunOptions{
 		Session: dependencies, Providers: provider.Management(transport, browser, dependencies),
 		Delegation: sessionruntime.DelegationDependencies(),

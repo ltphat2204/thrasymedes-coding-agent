@@ -6,7 +6,6 @@ import (
 	"net/http"
 	domain "thrasymedes/internal/domain"
 	values "thrasymedes/internal/domain/session"
-	"thrasymedes/internal/domain/workflow"
 	"thrasymedes/internal/usecase/agent"
 	"time"
 )
@@ -33,6 +32,11 @@ type Journal interface {
 	ImportHandoff(values.Handoff) error
 	Gates() ([]domain.Gate, error)
 	RequestGate(task, kind string, action any, expires time.Time) (domain.Gate, error)
+	Gate(string) (domain.Gate, error)
+	DecideGate(id, kind, fingerprint string, approve bool) error
+	StartGate(id, kind, fingerprint string) (func(any) error, error)
+	InvalidateGate(id, kind, fingerprint, reason string) error
+	LastRecord(string) (Record, bool)
 }
 
 // WorkspaceIdentity is the adapter-verified identity of the selected directory.
@@ -84,6 +88,7 @@ type PlanConnection interface {
 // Dependencies are narrow I/O ports, supplied explicitly by the executable.
 // There is no global registration or implicit production default.
 type Dependencies struct {
+	Workflow              WorkflowDependencies
 	InspectWorkspace      func(string) (WorkspaceIdentity, error)
 	CanonicalWorkspace    func(string) (string, error)
 	VerifyWorkspace       func(values.Header, string, WorkspaceIdentity) error
@@ -105,11 +110,10 @@ type Dependencies struct {
 }
 
 // Extensions is an explicit, temporary seam for capabilities owned by later
-// tickets (planning, guidance, compaction, delegation). Session lifecycle, route
+// tickets (guidance, compaction, delegation). Session lifecycle, route
 // selection and the turn loop stay here, not in those bridges.
 type Extensions struct {
 	LoadGuidance func(*Session, string, Config) error
-	DraftPlan    func(context.Context, *Session, string, string, workflow.Decision) (domain.Gate, string, error)
 	Compact      func(context.Context, *Session, agent.Provider, agent.ModelRequest, agent.Emit, string) ([]agent.Message, int, error)
 	Delegate     func(*Session, agent.Provider, string) agent.Broker
 }

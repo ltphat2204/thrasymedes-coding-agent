@@ -72,6 +72,7 @@ func identityInfo(selected core.WorkspaceIdentity) (os.FileInfo, error) {
 // Dependencies is an adapter bundle, selected explicitly at the composition root.
 func Dependencies() core.Dependencies {
 	return core.Dependencies{
+		Workflow:           WorkflowDependencies(),
 		InspectWorkspace:   inspectWorkspace,
 		CanonicalWorkspace: CanonicalWorkspace,
 		VerifyWorkspace: func(saved values.Header, path string, selected core.WorkspaceIdentity) error {

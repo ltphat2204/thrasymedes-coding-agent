@@ -15,7 +15,27 @@ import (
 	"thrasymedes/internal/app"
 	"thrasymedes/internal/infrastructure/session"
 	"thrasymedes/internal/infrastructure/sessionruntime"
+	core "thrasymedes/internal/usecase/session"
 )
+
+// The terminal-free caller selects the same real adapters and explicit
+// transitions as the executable; only the external model transport is scripted.
+func workflowTestDependencies() core.Dependencies {
+	deps := sessionruntime.Dependencies()
+	deps.Workflow.OpenSession = func(ctx context.Context, cfg core.Config) (*core.Session, error) {
+		s, err := app.Open(ctx, cfg)
+		if err != nil {
+			return nil, err
+		}
+		return s.Session, nil
+	}
+	deps.Workflow.Review = app.Review
+	deps.Workflow.ShowReview = app.ShowWorkspaceReview
+	deps.Workflow.CommitProposal = app.CommitProposal
+	deps.Workflow.CheckTicketCheckout = app.CheckTicketCheckout
+	deps.Workflow.VerifyTicketCommit = app.VerifyTicketCommit
+	return deps
+}
 
 type ticketModelTransport func(*http.Request) (*http.Response, error)
 
@@ -50,7 +70,7 @@ func TestTicketWorkflowAPIWaitsForQAAndResumesInDependencyOrder(t *testing.T) {
 	var stages []string
 	var observedTurns int
 	opts := app.TicketWorkflowOptions{
-		Dependencies: sessionruntime.Dependencies(),
+		Dependencies: workflowTestDependencies(),
 		OpenAIKey:    "sk-scripted-ticket-no-network",
 		ObserveTurn: func(e app.TurnEvent) error {
 			if e.Type == "model.response" {
@@ -99,7 +119,7 @@ func TestTicketWorkflowAPIWaitsForQAAndResumesInDependencyOrder(t *testing.T) {
 	}
 	approve := func(gate session.Gate) {
 		t.Helper()
-		if _, err := app.WorkspaceGate(req.Workspace, gate.ID, gate.Kind, gate.Fingerprint, "approve"); err != nil {
+		if _, err := app.WorkspaceGate(req.Workspace, gate.ID, gate.Kind, gate.Fingerprint, "approve", opts.Dependencies); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -119,6 +139,14 @@ func TestTicketWorkflowAPIWaitsForQAAndResumesInDependencyOrder(t *testing.T) {
 	resume := app.ResumeTicketWorkflowRequest{Workspace: req.Workspace, RunID: result.RunID}
 	result, err = app.ResumeTicketWorkflow(ctx, resume, opts)
 	first := assertWaiting(result, err, "first", 2)
+	// Reopening normally is not consent: the same unresolved human gate must
+	// block dispatch, including the dependency that appears first in the manifest.
+	for range 2 {
+		result, err = app.ResumeTicketWorkflow(ctx, resume, opts)
+		if gate := assertWaiting(result, err, "first", 2); gate.ID != first.ID || gate.Fingerprint != first.Fingerprint {
+			t.Fatalf("reopen changed the unresolved QA gate: %+v", gate)
+		}
+	}
 	cancelled, stop := context.WithCancel(ctx)
 	stop()
 	result, err = app.ResumeTicketWorkflow(cancelled, resume, opts)
@@ -146,7 +174,7 @@ func TestTicketWorkflowAPIDoesNotReplayIncompleteAttempt(t *testing.T) {
 	var calls int
 	interrupted := errors.New("client disconnected before review")
 	opts := app.TicketWorkflowOptions{
-		Dependencies: sessionruntime.Dependencies(),
+		Dependencies: workflowTestDependencies(),
 		OpenAIKey:    "sk-scripted-ticket-no-network",
 		Transport: ticketModelTransport(func(*http.Request) (*http.Response, error) {
 			calls++
@@ -180,14 +208,14 @@ func TestResumeRouteReusesApprovedPlanWorkflow(t *testing.T) {
 		`{"spec_compliance":"met","code_quality":"no changes"}`,
 	}
 	calls := 0
-	opts := app.TicketWorkflowOptions{Dependencies: sessionruntime.Dependencies(), OpenAIKey: "sk-scripted-ticket-no-network", Transport: ticketModelTransport(func(*http.Request) (*http.Response, error) {
+	opts := app.TicketWorkflowOptions{Dependencies: workflowTestDependencies(), OpenAIKey: "sk-scripted-ticket-no-network", Transport: ticketModelTransport(func(*http.Request) (*http.Response, error) {
 		if calls == len(responses) {
 			t.Fatal("unexpected provider replay")
 		}
 		calls++
 		return ticketModelAnswer(responses[calls-1]), nil
 	})}
-	cfg := app.Config{Dependencies: sessionruntime.Dependencies(), Workspace: req.Workspace, Model: req.Model, WorkflowMode: "auto", OpenAIKey: opts.OpenAIKey, Transport: opts.Transport}
+	cfg := app.Config{Dependencies: workflowTestDependencies(), Workspace: req.Workspace, Model: req.Model, WorkflowMode: "auto", OpenAIKey: opts.OpenAIKey, Transport: opts.Transport}
 	s, err := app.Open(t.Context(), cfg)
 	if err != nil {
 		t.Fatal(err)
@@ -201,7 +229,7 @@ func TestResumeRouteReusesApprovedPlanWorkflow(t *testing.T) {
 		t.Fatalf("pending plan route: %+v, %v, %v, %d calls", pending, err, turnErr, calls)
 	}
 	gate := pending.Gate
-	if _, err := app.WorkspaceGate(req.Workspace, gate.ID, gate.Kind, gate.Fingerprint, "approve"); err != nil {
+	if _, err := app.WorkspaceGate(req.Workspace, gate.ID, gate.Kind, gate.Fingerprint, "approve", opts.Dependencies); err != nil {
 		t.Fatal(err)
 	}
 	var runID, gateID string

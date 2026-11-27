@@ -3,6 +3,7 @@ package session
 
 import (
 	"context"
+	"encoding/json"
 
 	"errors"
 	"net/http"
@@ -382,7 +383,17 @@ func (s *Session) TurnAligned(ctx context.Context, prompt string, approve agent.
 		ModelResponseLimit int               `json:"model_response_limit,omitempty"`
 	}{header.Workspace, header.Provider, header.Model, s.Preferences, decision, s.ModelResponseLimit})
 	if err == nil && aligned == nil && !header.PinnedReview && selectedPlanning(decision) {
-		gate, findings, planErr := s.extensions.DraftPlan(ctx, s, taskID, prompt, decision)
+		gate, planErr := s.draftPlan(ctx, taskID, prompt, decision, session.Gate{}, "")
+		var findings string
+		if planErr == nil && gate.ID == "" {
+			var draft PlanDraft
+			record, ok := s.Log.LastRecord("planning.draft")
+			if !ok || record.TaskID != taskID || json.Unmarshal(record.Data, &draft) != nil {
+				planErr = errors.New("missing recorded planning findings")
+			} else {
+				findings = planFindings(draft)
+			}
+		}
 		out := agent.Outcome{Status: string(session.GatePending)}
 		if planErr != nil {
 			out = agent.Outcome{Status: "failed", Error: s.Redact(planErr.Error())}

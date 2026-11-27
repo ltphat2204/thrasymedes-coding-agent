@@ -7,9 +7,10 @@ import (
 	"strings"
 
 	"thrasymedes/internal/app"
+	core "thrasymedes/internal/usecase/session"
 )
 
-func gateCommand(args []string, stdout, stderr io.Writer) int {
+func gateCommand(args []string, stdout, stderr io.Writer, dependencies core.Dependencies) int {
 	var kind, fingerprint, decision string
 	switch {
 	case len(args) == 2 && args[0] == "show":
@@ -19,7 +20,7 @@ func gateCommand(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "Usage: thras gate show ID | thras gate approve|reject ID ACTION FINGERPRINT")
 		return 2
 	}
-	gate, err := app.WorkspaceGate(".", args[1], kind, fingerprint, decision)
+	gate, err := app.WorkspaceGate(".", args[1], kind, fingerprint, decision, dependencies)
 	if err == nil {
 		enc := json.NewEncoder(stdout)
 		enc.SetIndent("", "  ")

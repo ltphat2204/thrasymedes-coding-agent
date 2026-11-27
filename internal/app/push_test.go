@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"thrasymedes/internal/infrastructure/session"
+	"thrasymedes/internal/infrastructure/sessionruntime"
 )
 
 const fixtureGitHub = "https://github.com/thras-fixture/reviewed.git"
@@ -171,7 +172,7 @@ func (s *pushScenario) proposal() session.Gate {
 }
 func (s *pushScenario) approve(g session.Gate) {
 	s.t.Helper()
-	if _, err := WorkspaceGate(s.workspace, g.ID, PushGate, g.Fingerprint, "approve"); err != nil {
+	if _, err := WorkspaceGate(s.workspace, g.ID, PushGate, g.Fingerprint, "approve", sessionruntime.Dependencies()); err != nil {
 		s.t.Fatal(err)
 	}
 }
@@ -213,10 +214,10 @@ func TestPushPublishesTwoReviewedCommitsOnlyAfterExactApproval(t *testing.T) {
 	if _, err := s.execute(g); err == nil {
 		t.Fatal("commit receipts authorized push")
 	}
-	if _, err := WorkspaceGate(s.workspace, g.ID, "commit", g.Fingerprint, "approve"); err == nil {
+	if _, err := WorkspaceGate(s.workspace, g.ID, "commit", g.Fingerprint, "approve", sessionruntime.Dependencies()); err == nil {
 		t.Fatal("cross-action approval succeeded")
 	}
-	if _, err := WorkspaceGate(s.workspace, g.ID, PushGate, "wrong", "approve"); err == nil {
+	if _, err := WorkspaceGate(s.workspace, g.ID, PushGate, "wrong", "approve", sessionruntime.Dependencies()); err == nil {
 		t.Fatal("wrong fingerprint approved")
 	}
 	s.assertNoWrite()

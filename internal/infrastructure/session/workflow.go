@@ -5,15 +5,11 @@ import (
 	"errors"
 	"os"
 
+	values "thrasymedes/internal/domain/session"
 	"thrasymedes/internal/domain/workflow"
 )
 
-type WorkflowHistory struct {
-	SessionID string             `json:"session_id"`
-	TaskID    string             `json:"task_id,omitempty"`
-	Status    string             `json:"status"`
-	Decision  *workflow.Decision `json:"decision,omitempty"`
-}
+type WorkflowHistory = values.WorkflowHistory
 
 // InspectWorkflow reads the original task start, not compacted model context.
 func InspectWorkflow(id, taskID string, workspace os.FileInfo) (Header, WorkflowHistory, error) {

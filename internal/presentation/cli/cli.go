@@ -66,7 +66,7 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer, transport
 	case "compact":
 		return compactSession(ctx, args[1:], stdout, stderr, transport, dependencies)
 	case "gate":
-		return gateCommand(args[1:], stdout, stderr)
+		return gateCommand(args[1:], stdout, stderr, dependencies)
 	case "pr":
 		return pullRequestCommand(ctx, args[1:], stdout, stderr, github)
 	case "trace":

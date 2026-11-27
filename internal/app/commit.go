@@ -14,15 +14,16 @@ import (
 
 	"thrasymedes/internal/infrastructure/broker"
 	"thrasymedes/internal/infrastructure/session"
+	core "thrasymedes/internal/usecase/session"
 )
 
 const CommitGate = "commit"
 
-var ErrNoCommitProposal = errors.New("no commit proposal for that session")
+var ErrNoCommitProposal = core.ErrNoWorkflowCommitProposal
 
-type CommitRequest struct {
-	Operation, Workspace, SessionID, ReviewID, Message, Fingerprint string
-}
+// Git policy remains transitional until ticket 06, behind the explicit
+// workflow commit port selected by the executable.
+type CommitRequest = core.WorkflowCommitRequest
 
 type commitAction struct {
 	Checkout             commitCheckout         `json:"checkout"`
