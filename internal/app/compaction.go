@@ -5,12 +5,10 @@ import (
 	"errors"
 	"net/http"
 
-	"thrasymedes/internal/infrastructure/session"
-	"thrasymedes/internal/usecase/agent"
 	core "thrasymedes/internal/usecase/session"
 )
 
-type CompactionResult = session.CompactionResult
+type CompactionResult = core.CompactionResult
 
 type CompactionRequest struct {
 	Dependencies                                  core.Dependencies
@@ -34,15 +32,4 @@ func CompactSession(ctx context.Context, req CompactionRequest) (CompactionResul
 		return result, ErrCompactionCanceled
 	}
 	return result, err
-}
-
-// Compact updates a pinned session's model context without starting a turn or
-// invoking a broker operation. Provider preparation is lazy on the no-op path.
-func (s *Session) Compact(ctx context.Context) (CompactionResult, error) {
-	history, _, err := s.log.History()
-	if err != nil {
-		return CompactionResult{}, err
-	}
-	request := agent.ModelRequest{Instructions: agent.CodingInstructions + s.Guidance, History: history, Tools: s.tools.Tools(), MaxOutputTokens: s.Budget.OutputReserve}
-	return s.compact(ctx, nil, request, session.CompactionOptions{Manual: true, Budget: s.Budget, Redact: s.redact, Prepare: s.provider})
 }

@@ -455,7 +455,8 @@ func (s *Session) TurnAligned(ctx context.Context, prompt string, approve agent.
 				evidence, _ := s.deps.Evidence(s.WorkspacePath(), s.Redact(prompt))
 				window.Evidence = s.Redact(evidence)
 				window.Compact = func(ctx context.Context, request agent.ModelRequest) ([]agent.Message, int, error) {
-					return s.extensions.Compact(ctx, s, model, request, emit, taskID)
+					result, err := s.compact(ctx, model, request, CompactionOptions{Budget: s.Budget, Emit: emit, Parent: taskID, Redact: s.Redact})
+					return result.History, result.Attempts, err
 				}
 			}
 			var tools agent.Broker = s.Tools

@@ -18,7 +18,7 @@ type summarySource struct {
 	Tools []summaryTool `json:"tool_results,omitempty"`
 }
 
-func (l *Log) summaryRequest(s *compactionState, eligible []*round, budget agent.ContextBudget, redact func(string) string, retry bool) ([]*round, agent.ModelRequest, string) {
+func (l *EvidenceView) summaryRequest(s *compactionState, eligible []*round, budget agent.ContextBudget, redact func(string) string, retry bool) ([]*round, agent.ModelRequest, string) {
 	limit := min(maxSummaryInput, budget.HardLimit())
 	output := maxSummaryTokens
 	if budget.OutputReserve > 0 {

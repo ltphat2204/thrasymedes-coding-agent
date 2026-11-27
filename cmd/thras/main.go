@@ -33,5 +33,5 @@ func entrypoint(args []string, stdout, stderr io.Writer, transport http.RoundTri
 func entrypointWithBrowser(args []string, stdout, stderr io.Writer, transport http.RoundTripper, browser app.Browser) int {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	return cli.Run(ctx, args, stdout, stderr, transport, browser, github.GHAdapter{}, sessionruntime.Dependencies())
+	return cli.Run(ctx, args, stdout, stderr, transport, browser, github.GHAdapter{}, cli.RunOptions{Session: sessionruntime.Dependencies(), Inspection: sessionruntime.InspectionDependencies()})
 }

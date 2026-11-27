@@ -84,32 +84,32 @@ type PlanConnection interface {
 // Dependencies are narrow I/O ports, supplied explicitly by the executable.
 // There is no global registration or implicit production default.
 type Dependencies struct {
-	InspectWorkspace      func(string) (WorkspaceIdentity, error)
-	CanonicalWorkspace    func(string) (string, error)
-	VerifyWorkspace       func(values.Header, string, WorkspaceIdentity) error
-	CreateWorktree        func(context.Context, string) (values.Header, func(), error)
-	OpenJournal           func(string, WorkspaceIdentity) (Journal, error)
-	CreateJournal         func(values.Header, WorkspaceIdentity) (Journal, error)
-	OpenWorkspace         func(string, string, *values.Header, ...string) (Workspace, error)
-	AttachJournal         func(Workspace, Journal)
-	ReadHandoff           func(string, WorkspaceIdentity) (values.Handoff, values.Header, error)
-	LoadContextLimits     func(string) ([]ContextLimit, error)
-	Evidence              func(string, string) (string, error)
-	LoadCustomRoutes      func(string) (CustomRoutes, error)
-	InvalidCustomConfig   error
-	LoadPlanConnection    func(string) (PlanConnection, error)
-	PreparePlanConnection func(context.Context, string, string, http.RoundTripper) (PlanConnection, error)
-	NewOpenAI             func(string, string, http.RoundTripper) agent.Provider
-	NewPlanModel          func(string, string, string, http.RoundTripper, func(...string) ([]string, error)) agent.Provider
-	ValidPlanAccount      func(string) bool
+	InspectWorkspace        func(string) (WorkspaceIdentity, error)
+	CanonicalWorkspace      func(string) (string, error)
+	CanonicalExactWorkspace func(string) (string, error)
+	VerifyWorkspace         func(values.Header, string, WorkspaceIdentity) error
+	CreateWorktree          func(context.Context, string) (values.Header, func(), error)
+	OpenJournal             func(string, WorkspaceIdentity) (Journal, error)
+	CreateJournal           func(values.Header, WorkspaceIdentity) (Journal, error)
+	OpenWorkspace           func(string, string, *values.Header, ...string) (Workspace, error)
+	AttachJournal           func(Workspace, Journal)
+	ReadHandoff             func(string, WorkspaceIdentity) (values.Handoff, values.Header, error)
+	LoadContextLimits       func(string) ([]ContextLimit, error)
+	Evidence                func(string, string) (string, error)
+	LoadCustomRoutes        func(string) (CustomRoutes, error)
+	InvalidCustomConfig     error
+	LoadPlanConnection      func(string) (PlanConnection, error)
+	PreparePlanConnection   func(context.Context, string, string, http.RoundTripper) (PlanConnection, error)
+	NewOpenAI               func(string, string, http.RoundTripper) agent.Provider
+	NewPlanModel            func(string, string, string, http.RoundTripper, func(...string) ([]string, error)) agent.Provider
+	ValidPlanAccount        func(string) bool
 }
 
 // Extensions is an explicit, temporary seam for capabilities owned by later
-// tickets (planning, guidance, compaction, delegation). Session lifecycle, route
+// tickets (planning, guidance, delegation). Session lifecycle, route
 // selection and the turn loop stay here, not in those bridges.
 type Extensions struct {
 	LoadGuidance func(*Session, string, Config) error
 	DraftPlan    func(context.Context, *Session, string, string, workflow.Decision) (domain.Gate, string, error)
-	Compact      func(context.Context, *Session, agent.Provider, agent.ModelRequest, agent.Emit, string) ([]agent.Message, int, error)
 	Delegate     func(*Session, agent.Provider, string) agent.Broker
 }
