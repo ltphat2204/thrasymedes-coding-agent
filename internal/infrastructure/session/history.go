@@ -4,14 +4,11 @@ import (
 	"encoding/json"
 	"fmt"
 
+	values "thrasymedes/internal/domain/session"
 	"thrasymedes/internal/usecase/agent"
 )
 
-type Unknown struct {
-	ID   string
-	Name string
-	Path string
-}
+type Unknown = values.Unknown
 
 type attempt struct {
 	call                     agent.Call

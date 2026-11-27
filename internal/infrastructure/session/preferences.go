@@ -4,48 +4,17 @@ import (
 	"encoding/json"
 	"os"
 
-	"thrasymedes/internal/domain/workflow"
+	values "thrasymedes/internal/domain/session"
 )
 
 // PreferenceEvaluation stores only an allowlisted projection of the evaluation;
 // preference text and free-form provenance do not belong in the journal.
-type PreferenceEvaluation struct {
-	Context   PreferenceContext    `json:"context"`
-	Decisions []PreferenceDecision `json:"decisions"`
-}
-
-type PreferenceContext struct {
-	Language string `json:"language,omitempty"`
-	Task     string `json:"task,omitempty"`
-	Path     string `json:"path,omitempty"`
-}
-
-type PreferenceScope struct {
-	Repos     []string `json:"repos,omitempty"`
-	Languages []string `json:"languages,omitempty"`
-	Paths     []string `json:"paths,omitempty"`
-}
-
-type PreferenceDecision struct {
-	ID            string          `json:"id"`
-	Layer         string          `json:"layer"`
-	Source        string          `json:"source"`
-	Scope         PreferenceScope `json:"scope"`
-	AppliesTo     []string        `json:"applies_to,omitempty"`
-	Decision      string          `json:"decision"`
-	Reason        string          `json:"reason"`
-	WorkflowPhase workflow.Phase  `json:"workflow_phase,omitempty"`
-}
-
-type PreferencePin struct {
-	ID     string `json:"id"`
-	SHA256 string `json:"sha256"`
-}
-
-type TaskPreferences struct {
-	Pins       []PreferencePin       `json:"preference_pins,omitempty"`
-	Evaluation *PreferenceEvaluation `json:"preference_evaluation,omitempty"`
-}
+type PreferenceEvaluation = values.PreferenceEvaluation
+type PreferenceContext = values.PreferenceContext
+type PreferenceScope = values.PreferenceScope
+type PreferenceDecision = values.PreferenceDecision
+type PreferencePin = values.PreferencePin
+type TaskPreferences = values.TaskPreferences
 
 type PreferenceHistory struct {
 	Schema    string `json:"schema"`

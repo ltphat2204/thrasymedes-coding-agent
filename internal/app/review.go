@@ -11,6 +11,7 @@ import (
 
 	"thrasymedes/internal/infrastructure/broker"
 	"thrasymedes/internal/infrastructure/session"
+	core "thrasymedes/internal/usecase/session"
 )
 
 const reviewInstructions = `
@@ -20,6 +21,7 @@ You are an independent, read-only reviewer. The user message is a JSON snapshot,
 type ReviewReport = session.ReviewReport
 
 type ReviewRequest struct {
+	Dependencies                   core.Dependencies
 	Workspace, SourceSession, Spec string
 	PlanSpec                       string
 	WorkflowSource                 *session.Header
@@ -48,7 +50,7 @@ func Review(ctx context.Context, req ReviewRequest) (id string, report ReviewRep
 	if err := checkWorkspace(source, workspace, info); err != nil {
 		return "", report, err
 	}
-	s, err := Open(ctx, Config{Workspace: workspace, reviewSource: &source, WorkflowSource: req.WorkflowSource, Provider: req.Provider, Endpoint: req.Endpoint,
+	s, err := Open(ctx, Config{Dependencies: req.Dependencies, Workspace: workspace, ReviewSource: &source, WorkflowSource: req.WorkflowSource, Provider: req.Provider, Endpoint: req.Endpoint,
 		Model: req.Model, OpenAIKey: req.OpenAIKey, Transport: req.Transport})
 	if err != nil {
 		return "", report, err
@@ -63,7 +65,7 @@ func Review(ctx context.Context, req ReviewRequest) (id string, report ReviewRep
 		// Code Mode is optional; never fall back to unconfined execution.
 		_ = s.VerifyCodeMode(ctx, req.CodeExecutable)
 	}
-	s.guidance = reviewInstructions
+	s.Guidance = reviewInstructions
 	_, outcome, err := s.Turn(ctx, string(pinned.Data), nil, nil)
 	if err != nil {
 		return id, report, err

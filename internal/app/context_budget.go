@@ -1,51 +1,19 @@
 package app
 
 import (
-	"errors"
 	"os"
 	"path/filepath"
 	"sort"
 
 	"thrasymedes/internal/infrastructure/broker"
-	"thrasymedes/internal/infrastructure/provider"
 	"thrasymedes/internal/infrastructure/session"
+	"thrasymedes/internal/infrastructure/sessionruntime"
 	"thrasymedes/internal/usecase/agent"
+	core "thrasymedes/internal/usecase/session"
 )
 
 func LoadContextBudget(workspace string, header session.Header) (agent.ContextBudget, error) {
-	cfg, err := provider.LoadCustomConfig(workspace)
-	if err != nil {
-		if header.Provider != "openai" || !errors.Is(err, provider.ErrInvalidCustomConfig) || len(cfg.ContextLimits) != 0 {
-			return agent.ContextBudget{}, err
-		}
-		// Legacy default API-key routing tolerates malformed ambient custom config.
-		cfg = &provider.CustomConfig{}
-	}
-	endpoint, account := header.Endpoint, header.Account
-	if header.Provider == "openai" {
-		endpoint, account = provider.ChatGPTEndpoint, header.CredentialFingerprint
-	}
-	budget := agent.ContextBudget{InputLimit: agent.DefaultInputLimit, SoftPercent: 75}
-	budget.Source = budget.LimitSource()
-	found := false
-	for _, entry := range cfg.ContextLimits {
-		if entry.Provider != header.Provider || entry.Endpoint != endpoint || entry.Account != account || entry.Model != header.Model {
-			continue
-		}
-		if found {
-			return agent.ContextBudget{}, errors.New("duplicate context limits for the exact model route in trusted user configuration")
-		}
-		framing := agent.ContextFramingReserve
-		if entry.OutputLimit <= 0 || entry.ContextWindow <= framing || entry.OutputLimit >= entry.ContextWindow-framing || entry.SoftPercent < 0 || entry.SoftPercent > 100 {
-			return agent.ContextBudget{}, errors.New("invalid context_window, output_limit or soft_percent for the exact model route in trusted user configuration")
-		}
-		found = true
-		budget = agent.ContextBudget{InputLimit: entry.ContextWindow - framing - entry.OutputLimit, OutputReserve: entry.OutputLimit, FramingReserve: framing, SoftPercent: entry.SoftPercent, Source: "trusted user configuration (~/.config/thras/config.yaml)"}
-		if budget.SoftPercent == 0 {
-			budget.SoftPercent = 75
-		}
-	}
-	return budget, nil
+	return core.LoadContextBudget(sessionruntime.Dependencies(), workspace, header)
 }
 
 type ContextContributor struct {

@@ -6,6 +6,7 @@ import (
 	"os"
 
 	"golang.org/x/sys/unix"
+	values "thrasymedes/internal/domain/session"
 	"thrasymedes/internal/usecase/agent"
 )
 
@@ -15,13 +16,7 @@ const (
 	ReviewerChild = "reviewer"
 )
 
-type DelegationScope struct {
-	Parent     string   `json:"parent_session_id"`
-	ParentTask string   `json:"parent_task_id"`
-	Mode       string   `json:"mode"`
-	Assignment string   `json:"assignment"`
-	Paths      []string `json:"paths,omitempty"`
-}
+type DelegationScope = values.DelegationScope
 
 type requestUsage struct {
 	Request  string       `json:"request_event"`

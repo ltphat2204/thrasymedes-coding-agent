@@ -13,10 +13,15 @@ import (
 
 	"thrasymedes/internal/app"
 	"thrasymedes/internal/usecase/agent"
+	core "thrasymedes/internal/usecase/session"
 )
 
 // Run parses commands and renders application results. Its caller owns signals and process exit.
-func Run(ctx context.Context, args []string, stdout, stderr io.Writer, transport http.RoundTripper, browser app.Browser, github app.PullRequestGitHub) int {
+func Run(ctx context.Context, args []string, stdout, stderr io.Writer, transport http.RoundTripper, browser app.Browser, github app.PullRequestGitHub, adapters ...core.Dependencies) int {
+	var dependencies core.Dependencies
+	if len(adapters) > 0 {
+		dependencies = adapters[0]
+	}
 	if len(args) == 0 || args[0] == "--help" || args[0] == "-h" {
 		fmt.Fprintln(stdout, usage)
 		return 0
@@ -37,7 +42,7 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer, transport
 		}
 		return 0
 	case "workflow":
-		return workflowCommand(ctx, args[1:], stdout, stderr, transport)
+		return workflowCommand(ctx, args[1:], stdout, stderr, transport, dependencies)
 	case "push":
 		return pushCommand(ctx, args[1:], stdout, stderr)
 	case "resources", "prefs":
@@ -49,7 +54,7 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer, transport
 	case "handoff":
 		return handoffCommand(args[1:], stdout, stderr)
 	case "compact":
-		return compactSession(ctx, args[1:], stdout, stderr, transport)
+		return compactSession(ctx, args[1:], stdout, stderr, transport, dependencies)
 	case "gate":
 		return gateCommand(args[1:], stdout, stderr)
 	case "pr":
@@ -160,9 +165,9 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer, transport
 	case "commit":
 		return commitCommand(ctx, args[1:], stdout, stderr)
 	case "review":
-		return reviewCommand(ctx, args[1:], stdout, stderr, transport)
+		return reviewCommand(ctx, args[1:], stdout, stderr, transport, dependencies)
 	case "run", "chat", "resume":
-		return run(ctx, args[0], args[1:], stdout, stderr, transport)
+		return run(ctx, args[0], args[1:], stdout, stderr, transport, dependencies)
 	default:
 		fmt.Fprintln(stderr, usage)
 		return 2
@@ -213,7 +218,7 @@ Options: --provider openai|chatgpt, --endpoint ENDPOINT, --model MODEL_OR_ROUTE,
 
 const maxPrompt = 32768
 
-func run(ctx context.Context, command string, args []string, stdout, stderr io.Writer, transport http.RoundTripper) (exit int) {
+func run(ctx context.Context, command string, args []string, stdout, stderr io.Writer, transport http.RoundTripper, dependencies core.Dependencies) (exit int) {
 	flags := flag.NewFlagSet(command, flag.ContinueOnError)
 	// flag errors may contain supplied values. Print only the fixed usage.
 	flags.SetOutput(io.Discard)
@@ -327,7 +332,7 @@ func run(ctx context.Context, command string, args []string, stdout, stderr io.W
 	if *providerName == "" || *providerName == "openai" {
 		apiKey = os.Getenv("OPENAI_API_KEY")
 	}
-	s, err := app.Open(ctx, app.Config{
+	s, err := app.Open(ctx, app.Config{Dependencies: dependencies,
 		Delegate: delegate, HandoffID: handoffID, WorkspaceMode: workspaceMode, WorkflowMode: *workflowMode, ModelResponseLimit: modelResponseLimit, DocsHosts: docsHosts, Skill: *skill,
 		PreferenceTask: *prefTask, PreferenceLanguage: *prefLanguage, PreferencePath: *prefPath, TaskPreferenceFile: *prefTaskFile,
 		Provider: *providerName, Endpoint: *endpoint, Model: *model, ExplicitModel: explicitModel, OpenAIKey: apiKey,
@@ -389,7 +394,7 @@ func run(ctx context.Context, command string, args []string, stdout, stderr io.W
 		}
 		switch route.Action {
 		case app.ResumePlannedWorkflow:
-			return resumePlannedTickets(ctx, s, route.Gate, output, *nonInteractive, apiKey, transport)
+			return resumePlannedTickets(ctx, s, route.Gate, output, *nonInteractive, apiKey, transport, dependencies)
 		case app.ResumeAlignedTurn:
 			finished, outcome, err := s.ResumeAlignment(ctx, route.Gate, approve, output.emit)
 			return finishTurn(s, output, finished, outcome, err)

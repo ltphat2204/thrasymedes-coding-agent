@@ -1,11 +1,10 @@
-package app
+package session
 
 import (
 	"errors"
 	"net/http"
 	"strings"
 
-	"thrasymedes/internal/infrastructure/provider"
 	"thrasymedes/internal/usecase/agent"
 )
 
@@ -14,7 +13,7 @@ func resolveCustomRoute(cfg Config, workspace string) (resolvedRoute, bool, erro
 		if cfg.Provider != "" || !cfg.ExplicitModel {
 			return resolvedRoute{}, true, errors.New("select a custom endpoint and its model together with --endpoint and --model")
 		}
-		config, err := provider.LoadCustomConfig(workspace)
+		config, err := cfg.Dependencies.LoadCustomRoutes(workspace)
 		if err != nil {
 			return resolvedRoute{}, true, err
 		}
@@ -24,11 +23,11 @@ func resolveCustomRoute(cfg Config, workspace string) (resolvedRoute, bool, erro
 		}
 		return bindCustomRoute(route, workspace, cfg.Transport), true, nil
 	}
-	config, err := provider.LoadCustomConfig(workspace)
+	config, err := cfg.Dependencies.LoadCustomRoutes(workspace)
 	if err != nil {
 		// An unreadable or untrusted file is not the same as malformed
 		// ambient data. Never ignore errors for an identifiable selection.
-		if errors.Is(err, provider.ErrInvalidCustomConfig) && config.Model.DefaultRoute == "" &&
+		if errors.Is(err, cfg.Dependencies.InvalidCustomConfig) && config.DefaultRoute() == "" &&
 			!cfg.ExplicitModel && strings.TrimSpace(cfg.OpenAIKey) != "" {
 			return resolvedRoute{}, false, nil
 		}
@@ -47,11 +46,11 @@ func resolveCustomRoute(cfg Config, workspace string) (resolvedRoute, bool, erro
 }
 
 func resolvePinnedCustomRoute(cfg Config, workspace string) (resolvedRoute, error) {
-	config, err := provider.LoadCustomConfig(workspace)
+	config, err := cfg.Dependencies.LoadCustomRoutes(workspace)
 	if err != nil {
 		return resolvedRoute{}, err
 	}
-	saved := cfg.saved
+	saved := cfg.Saved
 	route, err := config.ResolvePinnedRoute(saved.Account, saved.Endpoint, saved.Model)
 	if err != nil {
 		return resolvedRoute{}, err
@@ -59,18 +58,18 @@ func resolvePinnedCustomRoute(cfg Config, workspace string) (resolvedRoute, erro
 	return bindCustomRoute(route, workspace, cfg.Transport), nil
 }
 
-func bindCustomRoute(route provider.CustomRoute, workspace string, transport http.RoundTripper) resolvedRoute {
+func bindCustomRoute(route RouteBinding, workspace string, transport http.RoundTripper) resolvedRoute {
 	return resolvedRoute{
-		provider: provider.CustomKind, endpoint: route.EndpointIdentity(), account: route.Account, model: route.Model,
-		secrets:  []string{route.Secret()},
-		newModel: func(string) agent.Provider { return route.ChatModel(workspace, transport) },
+		provider: CustomKind, endpoint: route.Endpoint, account: route.Account, model: route.Model,
+		secrets:  []string{route.Secret},
+		newModel: func(string) agent.Provider { return route.NewModel(workspace, transport) },
 	}
 }
 
 // CustomModelRoute is the concrete route from the session header, not an alias.
 func (s *Session) CustomModelRoute() (endpoint, account, model string, ok bool) {
-	h := s.log.Header
-	if h.Provider != provider.CustomKind {
+	h := s.Log.Metadata()
+	if h.Provider != CustomKind {
 		return "", "", "", false
 	}
 	return h.Endpoint, h.Account, h.Model, true

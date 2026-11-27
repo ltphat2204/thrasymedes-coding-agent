@@ -7,15 +7,12 @@ import (
 	"strconv"
 	"strings"
 
+	values "thrasymedes/internal/domain/session"
 	"thrasymedes/internal/usecase/agent"
 )
 
 // NPMCheck is the reviewed command identity persisted at session creation.
-type NPMCheck struct {
-	Name       string   `json:"name"`
-	Argv       []string `json:"argv"`
-	Definition string   `json:"definition"`
-}
+type NPMCheck = values.NPMCheck
 
 // CheckOutputLimit is the maximum shared stdout/stderr byte budget.
 const CheckOutputLimit = 8192

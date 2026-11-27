@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"thrasymedes/internal/domain/textsafe"
-	"thrasymedes/internal/infrastructure/provider"
 	"thrasymedes/internal/infrastructure/session"
 )
 
@@ -52,26 +51,4 @@ func SaveWorkspaceHandoff(workspace, sourceID, decisions, next string, checks []
 	}
 	key := strings.TrimSpace(openAIKey)
 	return log.SaveHandoff(textsafe.Redact(decisions, key), textsafe.Redact(next, key), checks)
-}
-
-func bindHandoff(cfg *Config, workspace string) (session.Handoff, error) {
-	info, err := os.Stat(workspace)
-	if err != nil {
-		return session.Handoff{}, errors.New("could not identify the workspace directory")
-	}
-	h, saved, err := session.ReadHandoff(cfg.HandoffID, info)
-	if err != nil {
-		return session.Handoff{}, err
-	}
-	if err := checkWorkspace(saved, workspace, info); err != nil {
-		return session.Handoff{}, err
-	}
-	endpointName, _, _ := strings.Cut(saved.Endpoint, " ")
-	if (cfg.Provider != "" && cfg.Provider != saved.Provider) ||
-		(cfg.Endpoint != "" && (saved.Provider != provider.CustomKind || cfg.Endpoint != endpointName)) ||
-		(cfg.ExplicitModel && cfg.Model != saved.Model) {
-		return session.Handoff{}, errModelRoute
-	}
-	cfg.Provider, cfg.Endpoint, cfg.Model, cfg.saved = saved.Provider, "", saved.Model, &saved
-	return h, nil
 }

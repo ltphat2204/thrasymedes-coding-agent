@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"syscall"
+	values "thrasymedes/internal/domain/session"
 )
 
 const (
@@ -17,18 +18,8 @@ const (
 
 // ManagedWorktree pins the Git registration as well as the checkout directory
 // (whose identity is already in Header). A gitfile alone is not authorization.
-type ManagedWorktree struct {
-	GitDir string       `json:"git_dir"`
-	Admin  FileIdentity `json:"admin"`
-	Common FileIdentity `json:"common"`
-	Link   FileIdentity `json:"link"`
-	Token  string       `json:"token"`
-}
-
-type FileIdentity struct {
-	Device uint64 `json:"device"`
-	Inode  uint64 `json:"inode"`
-}
+type ManagedWorktree = values.ManagedWorktree
+type FileIdentity = values.FileIdentity
 
 func IdentifyFile(info os.FileInfo) FileIdentity {
 	st := info.Sys().(*syscall.Stat_t)

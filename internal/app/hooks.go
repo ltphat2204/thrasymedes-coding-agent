@@ -19,7 +19,7 @@ func (m observedModel) Stream(ctx context.Context, request agent.ModelRequest, d
 
 func (s *Session) compact(ctx context.Context, model agent.Provider, request agent.ModelRequest, options session.CompactionOptions) (result session.CompactionResult, err error) {
 	event := agent.CompactionObservation{Manual: options.Manual}
-	agent.Observe(s.hooks.BeforeCompaction, event)
+	agent.Observe(s.Hooks.BeforeCompaction, event)
 	defer func() {
 		event.Status = "unchanged"
 		switch {
@@ -30,7 +30,7 @@ func (s *Session) compact(ctx context.Context, model agent.Provider, request age
 		case result.CheckpointID != "":
 			event.Status = "completed"
 		}
-		agent.Observe(s.hooks.AfterCompaction, event)
+		agent.Observe(s.Hooks.AfterCompaction, event)
 	}()
 	return s.log.Compact(ctx, model, request, options)
 }

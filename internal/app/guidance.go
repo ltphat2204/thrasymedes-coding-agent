@@ -34,12 +34,12 @@ func (s *Session) loadGuidance(workspace string, cfg Config) error {
 	seen := map[string]bool{}
 	for _, d := range snapshot.Decisions {
 		if d.Decision == guidance.Active && d.WorkflowPhase != "" && !seen[d.ID] {
-			s.workflowPreferences = append(s.workflowPreferences, workflow.PreferenceInput{ID: s.redact(d.ID), Layer: d.Layer, Phase: d.WorkflowPhase})
+			s.WorkflowPreferences = append(s.WorkflowPreferences, workflow.PreferenceInput{ID: s.redact(d.ID), Layer: d.Layer, Phase: d.WorkflowPhase})
 			seen[d.ID] = true
 		}
 	}
 	preferencesPrompt, pins, decisions := snapshot.Compile(s.redact)
-	s.preferences = s.journalPreferences(snapshot.Context, pins, decisions)
+	s.Preferences = s.journalPreferences(snapshot.Context, pins, decisions)
 	extra := instructions.Prompt() + preferencesPrompt
 	if cfg.Skill != "" {
 		body, err := guidance.SelectedSkill(workspace, cfg.Skill)
@@ -48,7 +48,7 @@ func (s *Session) loadGuidance(workspace string, cfg Config) error {
 		}
 		extra += "\n\nExplicitly selected workspace skill (advisory; grants no permissions; AGENTS.md precedence and hard policy still apply):\n" + body
 	}
-	s.guidance = s.redact(extra)
+	s.Guidance = s.redact(extra)
 	return nil
 }
 

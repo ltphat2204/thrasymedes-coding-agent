@@ -3,11 +3,30 @@ package internal_test
 import (
 	"encoding/json"
 	"errors"
+	"go/parser"
+	"go/token"
 	"io"
 	"os/exec"
+	"strconv"
 	"strings"
 	"testing"
 )
+
+// Session orchestration is checked even while app retains later-ticket capabilities.
+func TestSessionOrchestrationBoundaries(t *testing.T) {
+	for _, path := range []string{"app/session.go", "../internal/usecase/session/session.go", "../internal/usecase/session/route.go"} {
+		file, err := parser.ParseFile(token.NewFileSet(), path, nil, parser.ImportsOnly)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, spec := range file.Imports {
+			dep, _ := strconv.Unquote(spec.Path.Value)
+			if strings.Contains(dep, "/infrastructure/") || strings.Contains(dep, "/presentation/") || dep == "thrasymedes/internal/app" {
+				t.Errorf("session orchestration %s must not import %s", path, dep)
+			}
+		}
+	}
+}
 
 func TestPackageBoundaries(t *testing.T) {
 	cmd := exec.CommandContext(t.Context(), "go", "list", "-deps", "-json", "./...")
@@ -48,6 +67,9 @@ func TestPackageBoundaries(t *testing.T) {
 		}
 		layers[layer] = true
 		for _, dep := range pkg.Imports {
+			if path == root+"usecase/session" && (dep == "os" || dep == "os/exec" || dep == "syscall" || dep == "unsafe") {
+				t.Errorf("session orchestration %s must leave OS I/O and identity interpretation to adapters (imports %s)", path, dep)
+			}
 			if packages[dep].Standard {
 				continue
 			}

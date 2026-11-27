@@ -14,7 +14,9 @@ import (
 	"thrasymedes/internal/domain/workflow"
 	"thrasymedes/internal/infrastructure/broker"
 	"thrasymedes/internal/infrastructure/session"
+	"thrasymedes/internal/infrastructure/sessionruntime"
 	"thrasymedes/internal/usecase/agent"
+	core "thrasymedes/internal/usecase/session"
 )
 
 const delegateTool = "delegate"
@@ -171,7 +173,7 @@ func (d *delegateBroker) Invoke(ctx context.Context, call agent.Call, parent str
 
 func (d *delegateBroker) parse(raw string) ([]assignment, error) {
 	invalid := errors.New("delegate requires one writer with named paths, one to two explorers, or one reviewer of a completed writer")
-	if len(raw) > 16<<10 || textsafe.ContainsSecret(raw, d.parent.secrets...) {
+	if len(raw) > 16<<10 || textsafe.ContainsSecret(raw, d.parent.Secrets...) {
 		return nil, invalid
 	}
 	var req delegationRequest
@@ -228,7 +230,7 @@ func (d *delegateBroker) runChild(ctx context.Context, child *session.Log, job a
 	failed := func(message string) agent.Outcome { return agent.Outcome{Status: "failed", Error: message} }
 	var pinned session.Event
 	var setupErr error
-	tools, err := broker.OpenForSession(child.Header.Workspace, "", child.Header, d.parent.secrets...)
+	tools, err := broker.OpenForSession(child.Header.Workspace, "", child.Header, d.parent.Secrets...)
 	budget := childCalls
 	if err != nil {
 		setupErr = errors.New("could not open delegated workspace")
@@ -257,7 +259,7 @@ func (d *delegateBroker) runChild(ctx context.Context, child *session.Log, job a
 	if _, err := emit("task.started", "", child.Header.Delegated); err != nil {
 		return failed("could not journal delegated task"), ""
 	}
-	childSession := &Session{log: child, tools: tools, secrets: slices.Clone(d.parent.secrets)}
+	childSession := &Session{Session: &core.Session{Log: sessionruntime.WrapJournal(child), Tools: sessionruntime.WrapWorkspace(tools, child.Header.Workspace), Secrets: slices.Clone(d.parent.Secrets)}, log: child, tools: tools}
 	var out agent.Outcome
 	var findings *session.ReviewFindings
 	switch {
@@ -273,7 +275,7 @@ func (d *delegateBroker) runChild(ctx context.Context, child *session.Log, job a
 		if pinned.ID != "" {
 			prompt, guidance, approve = pinned.Data, reviewInstructions, nil
 		}
-		window := agent.TurnContext{Budget: d.parent.budget, ModelLimit: childModels, ToolBudget: &budget, OutputBytes: 2048, RecordRequests: true, Guidance: guidance}
+		window := agent.TurnContext{Budget: d.parent.Budget, ModelLimit: childModels, ToolBudget: &budget, OutputBytes: 2048, RecordRequests: true, Guidance: guidance}
 		if child.Header.Provider == "chatgpt" {
 			window.ResponseBytes = 8 << 10
 		}
@@ -281,8 +283,8 @@ func (d *delegateBroker) runChild(ctx context.Context, child *session.Log, job a
 			window.Budget.OutputReserve = childOutput
 		}
 		model := d.model
-		if d.parent.prepareModel != nil {
-			model, err = d.parent.prepareModel(ctx, childSession)
+		if d.parent.PrepareModel != nil {
+			model, err = d.parent.PrepareModel(ctx, childSession.Session)
 		}
 		if errors.Is(ctx.Err(), context.Canceled) {
 			out = agent.Outcome{Status: "stopped", Error: "delegated task cancelled"}

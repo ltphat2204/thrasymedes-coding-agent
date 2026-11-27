@@ -1,4 +1,4 @@
-package app
+package session
 
 import (
 	"context"
@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"strings"
 
-	"thrasymedes/internal/infrastructure/provider"
 	"thrasymedes/internal/usecase/agent"
 )
 
@@ -40,12 +39,12 @@ func resolveRoute(cfg Config, workspace string) (resolvedRoute, error) {
 		return resolvedRoute{
 			provider: "openai", secrets: []string{key},
 			credentialFingerprint: fmt.Sprintf("%x", sha256.Sum256([]byte("thras/openai/credential/v1\x00"+key))),
-			newModel:              func(model string) agent.Provider { return provider.NewOpenAI(model, key, cfg.Transport) },
+			newModel:              func(model string) agent.Provider { return cfg.Dependencies.NewOpenAI(model, key, cfg.Transport) },
 		}, nil
 	case "chatgpt":
 		return resolveChatGPT(cfg, workspace)
-	case provider.CustomKind:
-		if cfg.saved != nil {
+	case CustomKind:
+		if cfg.Saved != nil {
 			return resolvePinnedCustomRoute(cfg, workspace)
 		}
 	}
