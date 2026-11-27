@@ -25,7 +25,7 @@ func (w *Workspace) PlanningReader() core.PlanningReader { return w.Workspace.Pl
 // no workflow runner, readiness or gate decision is hidden in this adapter.
 func WorkflowDependencies() core.WorkflowDependencies {
 	return core.WorkflowDependencies{
-		ExactWorkspace: exactWorkspace,
+		ExactWorkspace: CanonicalExactWorkspace,
 		ReadManifest:   readManifest,
 		InspectWorkflow: func(id, task string, selected core.WorkspaceIdentity) (values.Header, values.WorkflowHistory, error) {
 			info, err := identityInfo(selected)
@@ -54,20 +54,6 @@ func WorkflowDependencies() core.WorkflowDependencies {
 			return result, nil
 		},
 	}
-}
-
-func exactWorkspace(workspace string) (string, error) {
-	var err error
-	// Standalone commands use the exact directory, not enclosing-workspace discovery.
-	if workspace == "" {
-		workspace, err = os.Getwd()
-	} else {
-		workspace, err = filepath.Abs(workspace)
-	}
-	if err != nil {
-		return "", err
-	}
-	return filepath.EvalSymlinks(workspace)
 }
 
 func readManifest(workspace, path string) ([]byte, error) {

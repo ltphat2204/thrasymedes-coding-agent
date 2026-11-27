@@ -30,6 +30,54 @@ func TestSessionOrchestrationBoundaries(t *testing.T) {
 	}
 }
 
+// Workspace inspection and undo policy may not construct concrete adapters.
+// Diff/review and LSP remain explicitly wired transitions for tickets 05/11.
+func TestWorkspaceOrchestrationBoundaries(t *testing.T) {
+	paths, err := filepath.Glob("usecase/workspace/*.go")
+	if err != nil || len(paths) == 0 {
+		t.Errorf("workspace use case missing: %v", err)
+	}
+	paths = append(paths, "app/workspace.go")
+	for _, path := range paths {
+		if strings.HasSuffix(path, "_test.go") {
+			continue
+		}
+		file, err := parser.ParseFile(token.NewFileSet(), path, nil, parser.ImportsOnly)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, spec := range file.Imports {
+			dep, _ := strconv.Unquote(spec.Path.Value)
+			if strings.Contains(dep, "/infrastructure/") || strings.Contains(dep, "/presentation/") || dep == "os" || dep == "os/exec" || dep == "syscall" || dep == "unsafe" {
+				t.Errorf("workspace orchestration %s must not import %s", path, dep)
+			}
+		}
+	}
+	appPaths, err := filepath.Glob("app/*.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	migrated := map[string]bool{
+		"DiscoverProject": true, "WorkspaceGitStatus": true,
+		"ListWorkspaceCheckpoints": true, "WriteWorkspaceDiff": true,
+		"UndoWorkspaceCheckpoint": true,
+	}
+	for _, path := range appPaths {
+		if path == "app/workspace.go" || strings.HasSuffix(path, "_test.go") {
+			continue
+		}
+		file, err := parser.ParseFile(token.NewFileSet(), path, nil, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, decl := range file.Decls {
+			if fn, ok := decl.(*ast.FuncDecl); ok && migrated[fn.Name.Name] {
+				t.Errorf("%s must not restore workspace orchestration outside the guarded facade", path)
+			}
+		}
+	}
+}
+
 // Management/probe facades may only expose inward contracts, not select adapters.
 func TestProviderOrchestrationBoundaries(t *testing.T) {
 	for _, path := range []string{"app/provider_management.go", "usecase/provider/management.go", "usecase/provider/probe.go", "domain/modelroute/routes.go"} {
@@ -210,7 +258,7 @@ func TestPackageBoundaries(t *testing.T) {
 		}
 		layers[layer] = true
 		for _, dep := range pkg.Imports {
-			if (path == root+"usecase/session" || path == root+"usecase/provider" || path == root+"domain/modelroute" || path == root+"usecase/resources" || path == root+"domain/guidance" || path == root+"domain/memory") && (dep == "os" || dep == "os/exec" || dep == "syscall" || dep == "unsafe") {
+			if (path == root+"usecase/session" || path == root+"usecase/workspace" || path == root+"usecase/provider" || path == root+"domain/modelroute" || path == root+"usecase/resources" || path == root+"domain/guidance" || path == root+"domain/memory") && (dep == "os" || dep == "os/exec" || dep == "syscall" || dep == "unsafe") {
 				t.Errorf("application orchestration %s must leave OS I/O and identity interpretation to adapters (imports %s)", path, dep)
 			}
 			if packages[dep].Standard {

@@ -10,6 +10,7 @@ import (
 
 	"thrasymedes/internal/app"
 	"thrasymedes/internal/infrastructure/session"
+	"thrasymedes/internal/infrastructure/sessionruntime"
 	"thrasymedes/internal/usecase/agent"
 )
 
@@ -40,8 +41,9 @@ func TestWorkspaceAPIInspectsAndRestoresExistingCheckpoint(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer log.Close()
+	deps := sessionruntime.WorkspaceDependencies()
 	req := app.WorkspaceRequest{Workspace: workspace, SessionID: log.ID}
-	if checkpoints, err := app.ListWorkspaceCheckpoints(req); err != nil || checkpoints == nil || len(checkpoints) != 0 {
+	if checkpoints, err := app.ListWorkspaceCheckpoints(req, deps); err != nil || checkpoints == nil || len(checkpoints) != 0 {
 		t.Fatalf("empty checkpoint list = %#v, %v", checkpoints, err)
 	}
 
@@ -83,7 +85,7 @@ func TestWorkspaceAPIInspectsAndRestoresExistingCheckpoint(t *testing.T) {
 	if _, err := log.Record(taskID, "tool.completed", start.ID, agent.Message{Result: &agent.ToolResult{}}); err != nil {
 		t.Fatal(err)
 	}
-	checkpoints, err := app.ListWorkspaceCheckpoints(req)
+	checkpoints, err := app.ListWorkspaceCheckpoints(req, deps)
 	want := app.WorkspaceCheckpoint{ID: checkpoint, Path: "file.txt", Status: "completed"}
 	if err != nil || len(checkpoints) != 1 || checkpoints[0] != want {
 		t.Fatalf("checkpoint list = %#v, %v; want %#v", checkpoints, err, want)
@@ -95,25 +97,25 @@ func TestWorkspaceAPIInspectsAndRestoresExistingCheckpoint(t *testing.T) {
 	ctx := context.Background()
 	write("later user edit\nnew\n")
 	var diff bytes.Buffer
-	if err := app.WriteWorkspaceDiff(ctx, req, &diff); err != nil {
+	if err := app.WriteWorkspaceDiff(ctx, req, &diff, deps); err != nil {
 		t.Fatal(err)
 	}
 	if patch := diff.String(); !strings.Contains(patch, "-old\n+new\n") || strings.Contains(patch, "user") {
 		t.Fatalf("diff included non-agent changes: %q", patch)
 	}
 	undo := app.UndoWorkspaceRequest{Workspace: workspace, CheckpointID: checkpoint}
-	if err := app.UndoWorkspaceCheckpoint(ctx, undo); err == nil || !strings.Contains(err.Error(), "stale") {
+	if err := app.UndoWorkspaceCheckpoint(ctx, undo, deps); err == nil || !strings.Contains(err.Error(), "stale") {
 		t.Fatalf("undo of a stale checkpoint: %v", err)
 	}
 	write(after.Bytes)
-	if err := app.UndoWorkspaceCheckpoint(ctx, undo); err != nil {
+	if err := app.UndoWorkspaceCheckpoint(ctx, undo, deps); err != nil {
 		t.Fatal(err)
 	}
 	if got, err := os.ReadFile(path); err != nil || string(got) != before.Bytes {
 		t.Fatalf("restored file = %q, %v; want %q", got, err, before.Bytes)
 	}
 	diff.Reset()
-	if err := app.WriteWorkspaceDiff(ctx, req, &diff); err != nil || diff.Len() != 0 {
+	if err := app.WriteWorkspaceDiff(ctx, req, &diff, deps); err != nil || diff.Len() != 0 {
 		t.Fatalf("diff after undo = %q, %v", diff.String(), err)
 	}
 }

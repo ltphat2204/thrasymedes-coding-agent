@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"golang.org/x/sys/unix"
+	"thrasymedes/internal/domain/project"
 )
 
 const (
@@ -23,19 +24,8 @@ const (
 	labelLimit    = 256
 )
 
-type Package struct {
-	Path    string   `json:"path"`
-	Name    string   `json:"name,omitempty"`
-	Scripts []string `json:"scripts,omitempty"`
-}
-
-type Project struct {
-	Manager    string    `json:"manager,omitempty"`
-	Lockfiles  []string  `json:"lockfiles,omitempty"`
-	TypeScript []string  `json:"typescript_configs,omitempty"`
-	Packages   []Package `json:"packages,omitempty"`
-	Truncated  bool      `json:"truncated,omitempty"`
-}
+type Package = project.Package
+type Project = project.Project
 
 type discovery struct {
 	Project
