@@ -30,6 +30,22 @@ func TestSessionOrchestrationBoundaries(t *testing.T) {
 	}
 }
 
+// Management/probe facades may only expose inward contracts, not select adapters.
+func TestProviderOrchestrationBoundaries(t *testing.T) {
+	for _, path := range []string{"app/provider_management.go", "usecase/provider/management.go", "usecase/provider/probe.go", "domain/modelroute/routes.go"} {
+		file, err := parser.ParseFile(token.NewFileSet(), path, nil, parser.ImportsOnly)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, spec := range file.Imports {
+			dep, _ := strconv.Unquote(spec.Path.Value)
+			if strings.Contains(dep, "/infrastructure/") || strings.Contains(dep, "/presentation/") || dep == "thrasymedes/internal/app" || dep == "os" || dep == "os/exec" || dep == "syscall" || dep == "unsafe" {
+				t.Errorf("provider orchestration %s must not import %s", path, dep)
+			}
+		}
+	}
+}
+
 // Session methods are promoted from the inward core. Checking only the core's
 // imports misses a facade method that shadows the core and reopens concrete
 // journals or restores a second chat/resume execution path.
@@ -106,8 +122,8 @@ func TestPackageBoundaries(t *testing.T) {
 		}
 		layers[layer] = true
 		for _, dep := range pkg.Imports {
-			if path == root+"usecase/session" && (dep == "os" || dep == "os/exec" || dep == "syscall" || dep == "unsafe") {
-				t.Errorf("session orchestration %s must leave OS I/O and identity interpretation to adapters (imports %s)", path, dep)
+			if (path == root+"usecase/session" || path == root+"usecase/provider" || path == root+"domain/modelroute") && (dep == "os" || dep == "os/exec" || dep == "syscall" || dep == "unsafe") {
+				t.Errorf("application orchestration %s must leave OS I/O and identity interpretation to adapters (imports %s)", path, dep)
 			}
 			if packages[dep].Standard {
 				continue
