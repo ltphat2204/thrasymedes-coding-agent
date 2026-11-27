@@ -48,7 +48,7 @@ func TestProviderOrchestrationBoundaries(t *testing.T) {
 
 // Migrated resource facades must not conceal concrete loading or storage.
 func TestResourceOrchestrationBoundaries(t *testing.T) {
-	for _, path := range []string{"app/resources.go", "app/guidance.go", "app/memory.go"} {
+	for _, path := range []string{"app/resources.go", "app/guidance.go", "app/memory.go", "usecase/session/guidance.go"} {
 		file, err := parser.ParseFile(token.NewFileSet(), path, nil, parser.ImportsOnly)
 		if err != nil {
 			t.Fatal(err)
@@ -138,7 +138,7 @@ func TestPackageBoundaries(t *testing.T) {
 		}
 		layers[layer] = true
 		for _, dep := range pkg.Imports {
-			if (path == root+"usecase/session" || path == root+"usecase/provider" || path == root+"domain/modelroute") && (dep == "os" || dep == "os/exec" || dep == "syscall" || dep == "unsafe") {
+			if (path == root+"usecase/session" || path == root+"usecase/provider" || path == root+"domain/modelroute" || path == root+"usecase/resources" || path == root+"domain/guidance" || path == root+"domain/memory") && (dep == "os" || dep == "os/exec" || dep == "syscall" || dep == "unsafe") {
 				t.Errorf("application orchestration %s must leave OS I/O and identity interpretation to adapters (imports %s)", path, dep)
 			}
 			if packages[dep].Standard {
