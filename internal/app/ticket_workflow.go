@@ -1,6 +1,9 @@
 package app
 
-import core "thrasymedes/internal/usecase/session"
+import (
+	"context"
+	core "thrasymedes/internal/usecase/session"
+)
 
 type TicketWorkflowOptions = core.TicketWorkflowOptions
 type StartTicketWorkflowRequest = core.StartTicketWorkflowRequest
@@ -21,5 +24,9 @@ const (
 	TicketCommitApproved  = core.TicketCommitApproved
 )
 
-var StartTicketWorkflow = core.StartTicketWorkflow
-var ResumeTicketWorkflow = core.ResumeTicketWorkflow
+func StartTicketWorkflow(ctx context.Context, req StartTicketWorkflowRequest, opts TicketWorkflowOptions) (TicketWorkflowResult, error) {
+	return core.StartTicketWorkflow(ctx, req, opts)
+}
+func ResumeTicketWorkflow(ctx context.Context, req ResumeTicketWorkflowRequest, opts TicketWorkflowOptions) (TicketWorkflowResult, error) {
+	return core.ResumeTicketWorkflow(ctx, req, opts)
+}

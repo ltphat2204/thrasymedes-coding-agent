@@ -1,6 +1,9 @@
 package app
 
-import core "thrasymedes/internal/usecase/session"
+import (
+	values "thrasymedes/internal/domain/session"
+	core "thrasymedes/internal/usecase/session"
+)
 
 type ResumeAction = core.ResumeAction
 type ResumeRouting = core.ResumeRouting
@@ -13,4 +16,7 @@ const (
 )
 
 var ErrInvalidPlanningDraft = core.ErrInvalidPlanningDraft
-var ExplainWorkflow = core.ExplainWorkflow
+
+func ExplainWorkflow(workspace, id, taskID string, deps core.Dependencies) (values.WorkflowHistory, error) {
+	return core.ExplainWorkflow(workspace, id, taskID, deps)
+}

@@ -53,14 +53,10 @@ type WorkflowDependencies struct {
 	CheckTicketCheckout func(context.Context, string) error
 	VerifyTicketCommit  func(context.Context, string, string, string) error
 
-	// Session construction still attaches the later-ticket guidance, compaction
-	// and delegation extensions. This callback does not own workflow policy.
+	// Session construction still attaches the later-ticket delegation extension.
+	// This callback does not own workflow policy or concrete lifecycle defaults.
 	OpenSession func(context.Context, Config) (*Session, error)
-	// Ticket 08 replaces this transition with the inward handoff capability.
-	SaveHandoff func(Journal, string, string, []string) (string, error)
 }
-
-const WorkflowHandoffTextLimit = 4096
 
 var ErrNoWorkflowCommitProposal = errors.New("no commit proposal for that session")
 

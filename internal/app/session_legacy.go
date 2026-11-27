@@ -33,15 +33,6 @@ func (s *Session) attach(opened *core.Session) {
 }
 func (s *Session) legacyExtensions() core.Extensions {
 	return core.Extensions{
-		LoadGuidance: func(opened *core.Session, workspace string, cfg Config) error {
-			s.attach(opened)
-			return s.loadGuidance(workspace, cfg)
-		},
-		Compact: func(ctx context.Context, opened *core.Session, model agent.Provider, request agent.ModelRequest, emit agent.Emit, parent string) ([]agent.Message, int, error) {
-			s.attach(opened)
-			result, err := s.compact(ctx, model, request, session.CompactionOptions{Budget: s.Budget, Emit: emit, Parent: parent, Redact: s.redact})
-			return result.History, result.Attempts, err
-		},
 		Delegate: func(opened *core.Session, model agent.Provider, task string) agent.Broker {
 			s.attach(opened)
 			return &delegateBroker{Broker: s.tools, parent: s, model: model, task: task}

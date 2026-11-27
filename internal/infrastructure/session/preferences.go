@@ -5,6 +5,7 @@ import (
 	"os"
 
 	values "thrasymedes/internal/domain/session"
+	"thrasymedes/internal/usecase/resources"
 )
 
 // PreferenceEvaluation stores only an allowlisted projection of the evaluation;
@@ -16,23 +17,15 @@ type PreferenceDecision = values.PreferenceDecision
 type PreferencePin = values.PreferencePin
 type TaskPreferences = values.TaskPreferences
 
-type PreferenceHistory struct {
-	Schema    string `json:"schema"`
-	SessionID string `json:"session_id"`
-	TaskID    string `json:"task_id,omitempty"`
-	Status    string `json:"status"`
-	Message   string `json:"message,omitempty"`
-	*PreferenceEvaluation
-	Pins []PreferencePin `json:"preference_pins"`
-}
+type PreferenceHistory = values.PreferenceHistory
 
-func InspectPreferences(id string, workspace os.FileInfo) (Header, PreferenceHistory, error) {
+func InspectPreferences(id string, workspace os.FileInfo) (Header, resources.RecordedPreferenceTask, error) {
 	log, err := openInspection(id, workspace)
 	if err != nil {
-		return Header{}, PreferenceHistory{}, err
+		return Header{}, resources.RecordedPreferenceTask{}, err
 	}
 	defer log.Close()
-	report := PreferenceHistory{Schema: "thras.preference-history/v1", SessionID: id, Pins: []PreferencePin{}, Status: "not_evaluated", Message: "No task start is recorded for this session."}
+	var report resources.RecordedPreferenceTask
 	for i := len(log.events) - 1; i >= 0; i-- {
 		event := log.events[i]
 		if event.Type != "task.started" {
@@ -40,16 +33,9 @@ func InspectPreferences(id string, workspace os.FileInfo) (Header, PreferenceHis
 		}
 		var saved TaskPreferences
 		if err := json.Unmarshal(event.Data, &saved); err != nil {
-			return Header{}, PreferenceHistory{}, invalidLog
+			return Header{}, resources.RecordedPreferenceTask{}, invalidLog
 		}
-		report.TaskID = event.TaskID
-		report.Pins = append(report.Pins, saved.Pins...)
-		if saved.Evaluation == nil {
-			report.Status, report.Message = "legacy", "Preference decisions were not journaled for this turn; only recorded applied pins are available."
-		} else {
-			report.Status, report.Message = "recorded", ""
-			report.PreferenceEvaluation = saved.Evaluation
-		}
+		report.TaskID, report.Preferences = event.TaskID, saved
 		break
 	}
 	return log.Header, report, nil

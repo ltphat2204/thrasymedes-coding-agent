@@ -15,6 +15,7 @@ import (
 
 	session "thrasymedes/internal/domain/session"
 	"thrasymedes/internal/usecase/agent"
+	"thrasymedes/internal/usecase/resources"
 )
 
 var validModel = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}$`)
@@ -463,10 +464,11 @@ func (s *Session) TurnAligned(ctx context.Context, prompt string, approve agent.
 		default:
 			window := agent.TurnContext{Budget: s.Budget, PriorCalls: priorCalls, Guidance: s.Guidance, ModelLimit: s.ModelResponseLimit}
 			if !header.PinnedReview {
-				evidence, _ := s.deps.Evidence(s.WorkspacePath(), s.Redact(prompt))
+				evidence, _ := resources.MemoryEvidence(s.deps.Memory, s.WorkspacePath(), s.Redact(prompt))
 				window.Evidence = s.Redact(evidence)
 				window.Compact = func(ctx context.Context, request agent.ModelRequest) ([]agent.Message, int, error) {
-					return s.extensions.Compact(ctx, s, model, request, emit, taskID)
+					result, err := s.compact(ctx, model, request, CompactionOptions{Budget: s.Budget, Emit: emit, Parent: taskID, Redact: s.Redact})
+					return result.History, result.Attempts, err
 				}
 			}
 			var tools agent.Broker = s.Tools

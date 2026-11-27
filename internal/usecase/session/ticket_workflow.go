@@ -638,10 +638,16 @@ func acceptWorkflowTicket(ctx context.Context, log Journal, gate session.Gate, t
 	}
 	decisions := fmt.Sprintf("Ticket %s completed against %s. Independent advisory review: %s. Acceptance criteria: %s", action.Ticket, live.Spec.Path, action.Review, strings.Join(live.Acceptance, "; "))
 	// Bound the handoff to references rather than importing prior messages or decisions granting authority.
-	if len(decisions) > WorkflowHandoffTextLimit {
+	if len(decisions) > HandoffTextLimit {
 		decisions = fmt.Sprintf("Ticket %s completed against %s. Independent advisory review: %s.", action.Ticket, live.Spec.Path, action.Review)
 	}
-	handoff, err := deps.Workflow.SaveHandoff(source, textsafe.Redact(decisions, key), "Continue only with the next dispatched ticket and use the recorded checks as historical evidence.", checks)
+	// Retain the already-held source journal lock. Ticket 08's evidence view
+	// owns handoff eligibility and appending; no model or second session opens.
+	view, err := evidenceView(source)
+	if err != nil {
+		return result, err
+	}
+	handoff, err := view.SaveHandoff(textsafe.Redact(decisions, key), "Continue only with the next dispatched ticket and use the recorded checks as historical evidence.", checks)
 	if err != nil {
 		return result, err
 	}

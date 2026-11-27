@@ -9,24 +9,11 @@ import (
 
 	"golang.org/x/sys/unix"
 	"thrasymedes/internal/usecase/agent"
+	core "thrasymedes/internal/usecase/session"
 )
 
-type CodeTrace struct {
-	TraceID  string            `json:"trace_id"`
-	ScriptID string            `json:"script_id"`
-	Source   string            `json:"source"`
-	Status   string            `json:"status"`
-	Calls    []CodeCall        `json:"calls"`
-	Result   *agent.ToolResult `json:"result,omitempty"`
-}
-
-type CodeCall struct {
-	Number   int               `json:"number"`
-	Call     agent.Call        `json:"call"`
-	Approval agent.Decision    `json:"approval,omitempty"`
-	Outcome  string            `json:"outcome"`
-	Result   *agent.ToolResult `json:"result,omitempty"`
-}
+type CodeTrace = core.CodeTrace
+type CodeCall = core.CodeCall
 
 var missingTrace = errors.New("Code Mode trace not found")
 
@@ -46,7 +33,7 @@ func (l *Log) CodeTrace(id string) (CodeTrace, error) {
 	if err != nil {
 		return CodeTrace{}, err
 	}
-	return trace.withSource(l)
+	return traceWithSource(trace, l)
 }
 
 // codeTrace correlates execution records without loading saved source.
@@ -124,7 +111,7 @@ func (l *Log) codeTrace(id string) (CodeTrace, error) {
 	return trace, nil
 }
 
-func (t CodeTrace) withSource(l *Log) (CodeTrace, error) {
+func traceWithSource(t CodeTrace, l *Log) (CodeTrace, error) {
 	var ok bool
 	t.Source, ok = l.SavedScript(t.ScriptID)
 	if !ok {

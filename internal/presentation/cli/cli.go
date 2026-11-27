@@ -14,14 +14,17 @@ import (
 	"thrasymedes/internal/app"
 	"thrasymedes/internal/usecase/agent"
 	"thrasymedes/internal/usecase/delegation"
+	"thrasymedes/internal/usecase/resources"
 	core "thrasymedes/internal/usecase/session"
 )
 
-// RunOptions contains capabilities selected explicitly by the executable.
+// RunOptions carries independently composed application capabilities.
 type RunOptions struct {
 	Session    core.Dependencies
 	Providers  app.ProviderManagement
 	Delegation delegation.Dependencies
+	Resources  resources.Dependencies
+	Inspection core.InspectionDependencies
 }
 
 // Run parses commands and renders application results. Its caller owns signals and process exit.
@@ -56,13 +59,13 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer, transport
 	case "push":
 		return pushCommand(ctx, args[1:], stdout, stderr)
 	case "resources", "prefs":
-		return guidanceCommand(args[0], args[1:], stdout, stderr)
+		return guidanceCommand(args[0], args[1:], stdout, stderr, options.Resources)
 	case "memory":
-		return memoryCommand(args[1:], stdout, stderr)
+		return memoryCommand(args[1:], stdout, stderr, options.Resources)
 	case "mcp":
 		return runMCP(ctx, args[1:], stdout, stderr)
 	case "handoff":
-		return handoffCommand(args[1:], stdout, stderr)
+		return handoffCommand(args[1:], stdout, stderr, dependencies, options.Inspection)
 	case "compact":
 		return compactSession(ctx, args[1:], stdout, stderr, transport, dependencies)
 	case "gate":
@@ -74,7 +77,7 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer, transport
 			fmt.Fprintln(stderr, usage)
 			return 2
 		}
-		trace, err := app.InspectCodeTrace(args[2])
+		trace, err := app.InspectCodeTrace(options.Inspection, args[2])
 		if err == nil {
 			encoder := json.NewEncoder(stdout)
 			encoder.SetIndent("", "  ")
@@ -169,7 +172,7 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer, transport
 		}
 		return listModels(ctx, args[1:], stdout, stderr, providers)
 	case "context":
-		return explainContext(args[1:], stdout, stderr)
+		return explainContext(args[1:], stdout, stderr, dependencies, options.Inspection)
 	case "project", "git", "diff", "checkpoint", "undo", "lsp":
 		return workspaceCommand(ctx, args[0], args[1:], stdout, stderr)
 	case "commit":

@@ -13,6 +13,7 @@ import (
 	"thrasymedes/internal/infrastructure/desktop"
 	"thrasymedes/internal/infrastructure/github"
 	"thrasymedes/internal/infrastructure/provider"
+	"thrasymedes/internal/infrastructure/resourceadapter"
 	"thrasymedes/internal/infrastructure/sessionruntime"
 	"thrasymedes/internal/presentation/cli"
 	core "thrasymedes/internal/usecase/session"
@@ -55,8 +56,12 @@ func entrypointWithBrowser(args []string, stdout, stderr io.Writer, transport ht
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	dependencies := applicationDependencies()
+	resources := resourceadapter.Dependencies()
+	dependencies.Guidance, dependencies.Memory, dependencies.CheckTimeout = resources.Sources, resources.Memory, resources.CheckTimeout
 	return cli.Run(ctx, args, stdout, stderr, transport, browser, github.GHAdapter{}, cli.RunOptions{
-		Session: dependencies, Providers: provider.Management(transport, browser, dependencies),
+		Session: dependencies, Resources: resources,
+		Providers:  provider.Management(transport, browser, dependencies),
 		Delegation: sessionruntime.DelegationDependencies(),
+		Inspection: sessionruntime.InspectionDependencies(),
 	})
 }

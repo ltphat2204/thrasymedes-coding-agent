@@ -12,7 +12,6 @@ import (
 	"thrasymedes/internal/domain/modelroute"
 	values "thrasymedes/internal/domain/session"
 	"thrasymedes/internal/infrastructure/broker"
-	"thrasymedes/internal/infrastructure/projectmemory"
 	"thrasymedes/internal/infrastructure/provider"
 	"thrasymedes/internal/infrastructure/session"
 	"thrasymedes/internal/usecase/agent"
@@ -72,9 +71,10 @@ func identityInfo(selected core.WorkspaceIdentity) (os.FileInfo, error) {
 // Dependencies is an adapter bundle, selected explicitly at the composition root.
 func Dependencies() core.Dependencies {
 	return core.Dependencies{
-		Workflow:           WorkflowDependencies(),
-		InspectWorkspace:   inspectWorkspace,
-		CanonicalWorkspace: CanonicalWorkspace,
+		Workflow:                WorkflowDependencies(),
+		InspectWorkspace:        inspectWorkspace,
+		CanonicalWorkspace:      CanonicalWorkspace,
+		CanonicalExactWorkspace: CanonicalExactWorkspace,
 		VerifyWorkspace: func(saved values.Header, path string, selected core.WorkspaceIdentity) error {
 			if selected.Path != path {
 				return errors.New("session workspace differs; use the original workspace directory")
@@ -131,7 +131,6 @@ func Dependencies() core.Dependencies {
 			}
 			return session.ReadHandoff(id, info)
 		},
-		Evidence: projectmemory.Evidence,
 		LoadContextLimits: func(workspace string) ([]core.ContextLimit, error) {
 			cfg, err := provider.LoadCustomConfig(workspace)
 			var result []core.ContextLimit

@@ -12,7 +12,6 @@ import (
 	"testing"
 
 	"thrasymedes/internal/app"
-	"thrasymedes/internal/infrastructure/sessionruntime"
 	"thrasymedes/internal/usecase/agent"
 )
 
@@ -25,7 +24,7 @@ func TestSessionAPIResumeRefusesDriftWithoutAppending(t *testing.T) {
 	const check = `["/usr/bin/true"]`
 	requests := 0
 	cfg := app.Config{
-		Dependencies: sessionruntime.Dependencies(), Workspace: workspace,
+		Dependencies: sessionDependencies(), Workspace: workspace,
 		Model: "gpt-4.1-mini", OpenAIKey: "sk-original-scripted-key",
 		WorkflowMode: "direct", ProjectCheck: check,
 		Transport: scriptedModel(func(r *http.Request) (*http.Response, error) {
@@ -108,7 +107,7 @@ func TestSessionAPIResumeRejectsRepeatedUnknownCallWithoutReplay(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg := app.Config{
-		Dependencies: sessionruntime.Dependencies(), Workspace: workspace,
+		Dependencies: sessionDependencies(), Workspace: workspace,
 		Model: "gpt-4.1-mini", OpenAIKey: "sk-scripted-no-network", WorkflowMode: "direct",
 		Transport: scriptedModel(func(*http.Request) (*http.Response, error) {
 			return response(completed(`[{"type":"function_call","id":"fc_interrupted","call_id":"interrupted","name":"edit_file","arguments":"{\"path\":\"file.txt\",\"content\":\"must not replay\"}","status":"completed"}]`)), nil

@@ -78,12 +78,6 @@ func (m observedModel) Stream(ctx context.Context, r agent.ModelRequest, delta f
 	agent.Observe(m.hook, agent.ModelObservation{ToolCount: len(r.Tools)})
 	return m.Provider.Stream(ctx, r, delta)
 }
-func (s *Session) loadGuidance(workspace string, cfg Config) error {
-	if s.extensions.LoadGuidance == nil {
-		return nil
-	}
-	return s.extensions.LoadGuidance(s, workspace, cfg)
-}
 func bindHandoff(cfg *Config, workspace string) (values.Handoff, error) {
 	info, err := cfg.Dependencies.InspectWorkspace(workspace)
 	if err != nil {

@@ -53,9 +53,6 @@ func WorkflowDependencies() core.WorkflowDependencies {
 			}
 			return result, nil
 		},
-		SaveHandoff: func(source core.Journal, decisions, next string, checks []string) (string, error) {
-			return source.(*Journal).Log.SaveHandoff(decisions, next, checks)
-		},
 	}
 }
 

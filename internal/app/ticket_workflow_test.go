@@ -14,14 +14,13 @@ import (
 
 	"thrasymedes/internal/app"
 	"thrasymedes/internal/infrastructure/session"
-	"thrasymedes/internal/infrastructure/sessionruntime"
 	core "thrasymedes/internal/usecase/session"
 )
 
 // The terminal-free caller selects the same real adapters and explicit
 // transitions as the executable; only the external model transport is scripted.
 func workflowTestDependencies() core.Dependencies {
-	deps := sessionruntime.Dependencies()
+	deps := sessionDependencies()
 	deps.Workflow.OpenSession = func(ctx context.Context, cfg core.Config) (*core.Session, error) {
 		s, err := app.Open(ctx, cfg)
 		if err != nil {
