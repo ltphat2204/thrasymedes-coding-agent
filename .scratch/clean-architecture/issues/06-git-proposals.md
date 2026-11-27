@@ -55,3 +55,17 @@ Các ghi chú baseline dưới đây mô tả trước khi triển khai; evidenc
 - Remaining delegation execution is still in app/delegate.go, with concrete app Session attachment/extension and Workflow.OpenSession composition callback. Do not remove those by concealing child execution in an adapter. Reuse core Session/Journal/ReviewSource and existing scope/lease/budget semantics when migrating it inward.
 - App Git aliases/forwarders now depend only inward; final 12 should remove obsolete facade APIs/aliases or enforce the whole surviving app package, including platform files and transitive contracts. The current general package guard still skips app; this ticket adds focused Git ownership enforcement but does not claim whole-application enforcement. The final audit also identifies remaining manual-compaction lifecycle and broker/Code Mode coordination outside the named use-case layer; those are not ticket 06 completion claims.
 - Shared wiring/helper changes for 12: core Dependencies gained Git; sessionruntime.Dependencies explicitly supplies it; CLI Git commands receive the existing Session bundle. Root/test workflow helpers lost only the three Git callbacks. `session_legacy.go` retains only attach/legacyExtensions/redact for delegation; the unused six helper bridges listed above were removed. No delegation execution, app-mode aliases or global import enforcement was broadened here.
+
+### Final committed-candidate synchronization and evidence
+
+- Implementation committed as `6f41d08f3d18dd564f5a8b0f5b5c596ea1b7e9c8`. Ran `git merge refactor/clean-architecture` in this ticket worktree: **Already up to date** against integration `4da045bf48cc9a99c51289b61cf0c6027fdd3ae9`; `git merge-base --is-ancestor refactor/clean-architecture HEAD` PASS. No main-worktree edits. Verification platform: **Go 1.25.5, darwin/arm64, Darwin 25.6.0**.
+- Final focused command PASS on that committed candidate:
+  ```sh
+  rtk proxy sh -c 'cd /tmp/thras-clean-architecture-06 && go test ./internal ./internal/app ./internal/infrastructure/sessionruntime ./internal/infrastructure/github ./cmd/thras -run "^(Test.*Boundaries|TestChatResumeDoesNotShadowInwardSession|TestGitProposalAPI.*|TestPush.*|TestM6Commit.*|TestM6GitBoundary.*|TestM6OrdinaryCheckApprovalCannotOverrideGitBoundary|TestM6PR.*|TestGHAdapterUsesOnlyPinnedGitHubAPI|TestTicketWorkflowAPI.*|TestM6TicketWorkflow.*|TestM6ReadOnlyGitTicket.*|TestM6TwoTicketIndependentGate|TestReviewAPI.*)$" -json -count=1 -timeout=150s'
+  ```
+  `/tmp/thras-clean-architecture-06-final-focused.json`: **37 top-level tests PASS, zero skips/failures**, now explicitly including read-only `TestGHAdapterUsesOnlyPinnedGitHubAPI` (CLI 46.033s, app 5.316s, sessionruntime 22.796s, GitHub 2.828s).
+- Final full command PASS on the same candidate:
+  ```sh
+  rtk proxy sh -c 'cd /tmp/thras-clean-architecture-06 && go test ./... -json -count=1 -timeout=240s'
+  ```
+  `/tmp/thras-clean-architecture-06-final-full.json`: **254 top-level tests PASS, zero failures** (CLI 175.740s, app 7.573s, sessionruntime 20.792s). Same two default opt-in top-level skips and one deadline subtest skip as recorded above. This supersedes the earlier run for final implementation evidence. `git diff --check` and staged check PASS before commit; only this evidence follow-up changes after the final test run. No live/private evaluation, real external push/PR or M9 acceptance is claimed.
