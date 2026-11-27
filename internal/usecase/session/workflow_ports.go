@@ -46,7 +46,6 @@ type WorkflowDependencies struct {
 
 	// Session construction still attaches the later-ticket delegation extension.
 	// This callback does not own workflow policy or concrete lifecycle defaults.
-	OpenSession func(context.Context, Config) (*Session, error)
 }
 
 var ErrNoWorkflowCommitProposal = errors.New("no commit proposal for that session")

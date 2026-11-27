@@ -2,51 +2,37 @@ package broker
 
 import (
 	"context"
-
+	"thrasymedes/internal/domain/textsafe"
 	"thrasymedes/internal/usecase/agent"
+	"thrasymedes/internal/usecase/toolbroker"
 )
 
-// Invoke owns the review, decision and durable tool trace around execution.
-func (b *Workspace) Invoke(ctx context.Context, call agent.Call, modelResponseEventID string, approve agent.Approve, emit agent.Emit) (message agent.Message, blocked bool, err error) {
-	emit, done := b.observeTool(call, false, emit)
-	defer func() { done(ctx, message, err) }()
-	if refusal := b.toolRefusal(call.Name, false); refusal != "" {
-		return agent.ExecutePreparedAction(ctx, call, modelResponseEventID, approve, emit, agent.PreparedAction{}, agent.ToolResult{Error: refusal})
+func (b *Workspace) policy() *toolbroker.Broker {
+	p := &toolbroker.Broker{Scope: &b.scope, Effects: b, Worker: codeWorker{b}, Secrets: b.secrets, Hooks: b.hooks}
+	if b.log != nil {
+		p.Journal = codeJournal{b.log}
 	}
-	if call.Name == codeTool {
-		return b.invokeCode(ctx, call, modelResponseEventID, approve, emit)
-	}
-	if b.mcp != nil && b.mcp.Handles(call.Name) {
-		return b.mcp.Invoke(ctx, call, modelResponseEventID, approve, emit)
-	}
-	action, result := b.prepare(ctx, call, false)
-	return agent.ExecutePreparedAction(ctx, call, modelResponseEventID, approve, emit, action, result)
+	return p
 }
-
-// Review tools are default-deny, including calls not advertised to the model.
-// The isolated Code Mode worker may compute, but cannot reach workspace tools.
+func (b *Workspace) Invoke(ctx context.Context, call agent.Call, parent string, approve agent.Approve, emit agent.Emit) (agent.Message, bool, error) {
+	return b.policy().Invoke(ctx, call, parent, approve, emit)
+}
 func (b *Workspace) toolRefusal(name string, nested bool) string {
-	if b.parentPolicy != nil {
-		if name != readTool && !(name == editTool && len(b.writePaths) > 0) && !(name == codeTool && !nested && b.codeExecutable != "") {
-			return "tool denied by delegated scope"
-		}
-		if refusal := b.parentPolicy.toolRefusal(name, nested); refusal != "" {
-			return refusal
-		}
-	}
-	if b.pinnedReview && (nested || name != codeTool) {
-		return "tool denied: pinned review is read-only and uses only its recorded inputs"
-	}
-	if nested && name == directoryTool {
-		return "tool denied in Code Mode"
-	}
-	if b.gitToolDenied(name) {
-		return gitBoundaryRefusal
-	}
-	return ""
+	return b.scope.Refusal(name, nested, b.gitToolDenied(name))
 }
+func (b *Workspace) SetHooks(hooks agent.Hooks) { b.hooks = hooks }
 
-func (b *Workspace) prepare(ctx context.Context, call agent.Call, nested bool) (agent.PreparedAction, agent.ToolResult) {
+// Prepare validates and binds concrete effects, not their authorization/order.
+func (b *Workspace) Prepare(ctx context.Context, call agent.Call, nested bool, parent string, emit agent.Emit) (agent.PreparedAction, agent.ToolResult) {
+	if b.mcp != nil && b.mcp.Handles(call.Name) {
+		return b.mcp.prepare(call, func(server string) error {
+			_, err := emit("mcp.connection.started", parent, struct {
+				CallID string `json:"call_id"`
+				Server string `json:"server"`
+			}{call.ID, textsafe.Redact(server, b.secrets...)})
+			return err
+		})
+	}
 	switch call.Name {
 	case readTool, directoryTool:
 		return agent.PreparedAction{Run: func(ctx context.Context, start func() (string, error)) (agent.ToolResult, error) {
@@ -60,7 +46,6 @@ func (b *Workspace) prepare(ctx context.Context, call agent.Call, nested bool) (
 		}}, agent.ToolResult{}
 	case evidenceTool:
 		if b.log != nil {
-			// Reading the in-memory journal has no external effect to start.
 			return agent.PreparedAction{}, b.readEvidence(call.Arguments)
 		}
 		return agent.PreparedAction{}, agent.ToolResult{Error: "historical evidence is unavailable without a session"}

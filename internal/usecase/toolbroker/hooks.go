@@ -1,4 +1,4 @@
-package broker
+package toolbroker
 
 import (
 	"context"
@@ -7,12 +7,10 @@ import (
 	"thrasymedes/internal/usecase/agent"
 )
 
-func (b *Workspace) SetHooks(hooks agent.Hooks) { b.hooks = hooks }
-
-func (b *Workspace) observeTool(call agent.Call, nested bool, emit agent.Emit) (agent.Emit, func(context.Context, agent.Message, error)) {
-	event := agent.ToolObservation{Name: textsafe.Redact(call.Name, b.secrets...), Nested: nested}
-	agent.Observe(b.hooks.BeforeTool, event)
-	if b.hooks.AfterTool == nil {
+func (b *Broker) observeTool(call agent.Call, nested bool, emit agent.Emit) (agent.Emit, func(context.Context, agent.Message, error)) {
+	event := agent.ToolObservation{Name: textsafe.Redact(call.Name, b.Secrets...), Nested: nested}
+	agent.Observe(b.Hooks.BeforeTool, event)
+	if b.Hooks.AfterTool == nil {
 		return emit, func(context.Context, agent.Message, error) {}
 	}
 	var decision agent.Decision
@@ -33,6 +31,6 @@ func (b *Workspace) observeTool(call agent.Call, nested bool, emit agent.Emit) (
 		default:
 			event.Status = "completed"
 		}
-		agent.Observe(b.hooks.AfterTool, event)
+		agent.Observe(b.Hooks.AfterTool, event)
 	}
 }

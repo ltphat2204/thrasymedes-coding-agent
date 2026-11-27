@@ -1,6 +1,6 @@
 package app
 
-import "thrasymedes/internal/infrastructure/session"
+import "thrasymedes/internal/domain/session"
 
 const (
 	WorkspaceDirect   = session.WorkspaceDirect

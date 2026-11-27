@@ -8,10 +8,11 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"thrasymedes/internal/usecase/toolbroker"
 	"time"
 )
 
-const gitBoundaryRefusal = "tool unavailable: the broker cannot enforce the Git approval boundary for this tool; verify independently outside the managed task"
+const gitBoundaryRefusal = toolbroker.GitBoundaryRefusal
 
 func gitMetadataPresent(root *os.Root) bool {
 	if _, err := root.Lstat(".git"); !errors.Is(err, os.ErrNotExist) {
@@ -30,15 +31,7 @@ func gitMetadataPresent(root *os.Root) bool {
 func (b *Workspace) GitBacked() bool { return b.gitBacked || gitMetadataPresent(b.workspace) }
 
 func (b *Workspace) gitToolDenied(name string) bool {
-	if name == checkTool || name == mcpCall {
-		return b.GitBacked()
-	}
-	for _, op := range lspOperations {
-		if name == op.name {
-			return b.GitBacked()
-		}
-	}
-	return false
+	return toolbroker.GitToolDenied(name, true) && b.GitBacked()
 }
 
 // Git inspection must not refresh the index or run hooks/fsmonitor. The Git
