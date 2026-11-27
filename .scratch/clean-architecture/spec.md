@@ -2,13 +2,15 @@
 
 Status: ready-for-agent
 
-Revision: 1.1
+Implementation: partial — shared API delivered; application dependency inversion remains open.
+
+Revision: 1.2
 
 Architecture decision: [ADR 0023 — Adopt Clean Architecture for the shared application core](../../docs/adr/0023-share-the-application-and-tool-broker-between-presentations.md).
 
 ## Problem Statement
 
-Thrasymedes developers need to add a full-screen TUI and evolve the CLI without maintaining a second implementation of session, approval, or workflow behavior. The CLI already shares session opening and turn execution across `run`, `chat`, and `resume`, but it still owns parts of alignment, resume, and ticket orchestration. Other commands call concrete storage and execution packages directly. The application code also constructs infrastructure dependencies. This makes terminal behavior, business rules, and I/O difficult to change or test independently.
+Thrasymedes developers need to add a full-screen TUI and evolve the CLI without maintaining a second implementation of session, approval, or workflow behavior. The CLI now calls the shared application API for session, workflow, workspace, and management operations. The remaining gap is inside that API: `internal/app` still constructs concrete adapters, owns session and workflow orchestration tied to those adapters, and exposes infrastructure types. The current import check excludes `internal/app`. A shared facade therefore exists, but the application's dependency inversion is not complete.
 
 ## Solution
 
@@ -56,11 +58,42 @@ Move all CLI business operations behind one presentation-independent use case la
 - Verify compatibility with pre-refactor session and journal data through normal CLI read and resume paths. Keep fixtures through package moves, including the process-entry tests that launch the worker.
 - Add one package import check for the dependency rules. Check that domain stays standard-library-only, use cases do not import presentation or concrete infrastructure, and presentation routes business operations through use cases. Run `go test ./...` before handoff.
 
+## Implementation Plan and Evidence
+
+The original goal and acceptance criteria remain unchanged. Reuse the existing shared API, agent loop, execution policy, CLI fixtures, and journal fixture; complete the missing boundaries rather than reimplementing their behavior. `ready-for-agent` is a triage label, not a completion claim. Each ticket records existing implementation, remaining work, and regressions to rerun. Acceptance checkboxes remain open until the corresponding boundary move and verification are complete.
+
+### Delivery order
+
+Follow each ticket's existing `Blocked by` links and verify each command group before moving on:
+
+| Group | Tickets | Remaining focus |
+|---|---|---|
+| Session and workflow | [01](issues/01-shared-session-turn.md), [02](issues/02-chat-and-resume.md), [03](issues/03-alignment-and-ticket-workflow.md) | Put session lifecycle, route and workflow orchestration behind consumer-owned ports; wire concrete adapters at the executable. Preserve typed events, consent and recovery. |
+| Workspace and Git | [04](issues/04-workspace-tools-and-undo.md), [05](issues/05-diff-and-pinned-review.md), [06](issues/06-git-proposals.md) | Retain shared broker policy; separate workspace, journal, Git and subprocess I/O from use cases and public contracts. |
+| Remaining capabilities | [07](issues/07-accounts-models-and-probe.md), [08](issues/08-session-inspection-and-compaction.md), [09](issues/09-delegation-status.md), [10](issues/10-resources-preferences-and-memory.md), [11](issues/11-lsp-and-mcp.md) | Invert the remaining provider, storage and resource dependencies without changing CLI or trust behavior. |
+| Integration and evidence | [12](issues/12-verify-layer-boundaries.md) | Enforce boundaries across all application orchestration, remove obsolete APIs, run the full suite, and update preparatory evidence without claiming M9 acceptance. |
+
+As each group moves, place orchestration in the use-case layer, pure shared values in domain, and concrete I/O implementations in infrastructure. Define ports at their actual consumers and map persisted records and CLI output at their boundaries. Remove infrastructure types from use-case-facing requests, results and events. If `internal/app` remains as a transitional facade, it must not conceal adapter construction, business orchestration or outward dependencies from the import check. Reuse the existing interfaces where they fit; no new engine, event bus, DI framework or generic repository abstraction is needed.
+
+### Verified baseline at `bb93dbb`
+
+The reconciliation audit ran this deterministic subset successfully (`internal`, `internal/app`, and `cmd/thras` all reported `ok`):
+
+```sh
+go test ./internal ./internal/app ./cmd/thras -run '^(TestPackageBoundaries|TestSessionAPIWithoutTerminal|TestSessionOpenCancelsWhileWaitingForWorktreeLease|TestTicketWorkflowAPIWaitsForQAAndResumesInDependencyOrder|TestTicketWorkflowAPIDoesNotReplayIncompleteAttempt|TestResumeRouteReusesApprovedPlanWorkflow|TestCLIReadsAndResumesLegacyJournal)$' -count=1 -timeout=90s
+```
+
+- The [terminal-free tests](../../internal/app/session_api_test.go) verify typed streaming, per-action approval/denial, actual edits, unknown outcomes and resume without replay. Cancellation is exercised at the model transport and while opening a session waiting for a worktree lease; this is not evidence of stopping an active check subprocess through a terminal-free caller.
+- The [workflow tests](../../internal/app/ticket_workflow_test.go) verify QA/dependency gates, interrupted-attempt refusal and approved-plan resume routing.
+- The [legacy CLI test](../../cmd/thras/legacy_journal_test.go) verifies pinned-route resume and preserves the existing journal prefix while appending new records.
+- The [import test](../../internal/architecture_test.go) passes for the named layers but skips `internal/app`. Its current green result is a baseline, not evidence of completed dependency inversion.
+
+Other regressions linked in the tickets are verification targets, not claims that they were rerun in this audit. The complete `go test ./...` run remains required before handoff. No live provider, full-screen TUI or M9 acceptance was run.
+
 ## Out of Scope
 
 - Full-screen TUI implementation, a prototype TUI, M9 internal acceptance, and the developer pilot.
 - New CLI behavior, additional providers or tools, permission policy changes, and persisted-data migration.
-- Separate implementation tickets. This working spec is the tracker item for the agreed refactor.
 
 ## Further Notes
 
