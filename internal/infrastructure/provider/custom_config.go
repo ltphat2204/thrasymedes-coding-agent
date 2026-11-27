@@ -10,7 +10,7 @@ import (
 	"syscall"
 
 	"go.yaml.in/yaml/v3"
-	"thrasymedes/internal/usecase/modelroute"
+	"thrasymedes/internal/domain/modelroute"
 )
 
 const CustomKind = modelroute.CustomKind

@@ -9,13 +9,13 @@ import (
 	"os"
 	"syscall"
 
+	"thrasymedes/internal/domain/modelroute"
 	values "thrasymedes/internal/domain/session"
 	"thrasymedes/internal/infrastructure/broker"
 	"thrasymedes/internal/infrastructure/projectmemory"
 	"thrasymedes/internal/infrastructure/provider"
 	"thrasymedes/internal/infrastructure/session"
 	"thrasymedes/internal/usecase/agent"
-	"thrasymedes/internal/usecase/modelroute"
 	core "thrasymedes/internal/usecase/session"
 )
 

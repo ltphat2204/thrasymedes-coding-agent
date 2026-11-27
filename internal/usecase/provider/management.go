@@ -4,8 +4,8 @@ package provider
 import (
 	"context"
 
+	"thrasymedes/internal/domain/modelroute"
 	"thrasymedes/internal/usecase/agent"
-	"thrasymedes/internal/usecase/modelroute"
 	core "thrasymedes/internal/usecase/session"
 )
 

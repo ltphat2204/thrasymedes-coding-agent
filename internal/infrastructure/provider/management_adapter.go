@@ -4,8 +4,8 @@ import (
 	"context"
 	"net/http"
 
+	"thrasymedes/internal/domain/modelroute"
 	"thrasymedes/internal/usecase/agent"
-	"thrasymedes/internal/usecase/modelroute"
 	management "thrasymedes/internal/usecase/provider"
 	core "thrasymedes/internal/usecase/session"
 )

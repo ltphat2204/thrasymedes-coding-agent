@@ -9,8 +9,8 @@ import (
 	"net/http"
 	"time"
 
+	"thrasymedes/internal/domain/modelroute"
 	"thrasymedes/internal/domain/textsafe"
-	"thrasymedes/internal/usecase/modelroute"
 )
 
 // ListCustomModels performs catalog I/O on the route selected by the use case.

@@ -32,7 +32,7 @@ func TestSessionOrchestrationBoundaries(t *testing.T) {
 
 // Management/probe facades may only expose inward contracts, not select adapters.
 func TestProviderOrchestrationBoundaries(t *testing.T) {
-	for _, path := range []string{"app/provider_management.go", "usecase/provider/management.go", "usecase/provider/probe.go", "usecase/modelroute/routes.go"} {
+	for _, path := range []string{"app/provider_management.go", "usecase/provider/management.go", "usecase/provider/probe.go", "domain/modelroute/routes.go"} {
 		file, err := parser.ParseFile(token.NewFileSet(), path, nil, parser.ImportsOnly)
 		if err != nil {
 			t.Fatal(err)
@@ -122,7 +122,7 @@ func TestPackageBoundaries(t *testing.T) {
 		}
 		layers[layer] = true
 		for _, dep := range pkg.Imports {
-			if (path == root+"usecase/session" || path == root+"usecase/provider" || path == root+"usecase/modelroute") && (dep == "os" || dep == "os/exec" || dep == "syscall" || dep == "unsafe") {
+			if (path == root+"usecase/session" || path == root+"usecase/provider" || path == root+"domain/modelroute") && (dep == "os" || dep == "os/exec" || dep == "syscall" || dep == "unsafe") {
 				t.Errorf("application orchestration %s must leave OS I/O and identity interpretation to adapters (imports %s)", path, dep)
 			}
 			if packages[dep].Standard {
