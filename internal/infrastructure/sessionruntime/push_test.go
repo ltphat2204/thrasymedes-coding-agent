@@ -1,4 +1,4 @@
-package app
+package sessionruntime
 
 import (
 	"context"
@@ -16,11 +16,15 @@ import (
 	"testing"
 	"time"
 
+	values "thrasymedes/internal/domain/session"
 	"thrasymedes/internal/infrastructure/session"
-	"thrasymedes/internal/infrastructure/sessionruntime"
+	core "thrasymedes/internal/usecase/session"
 )
 
 const fixtureGitHub = "https://github.com/thras-fixture/reviewed.git"
+const PushGate = core.PushGate
+
+type PushRequest = core.PushRequest
 
 type pushFixture struct {
 	url           string
@@ -126,7 +130,7 @@ func (s *pushScenario) journal(commit string) string {
 	if err != nil {
 		s.t.Fatal(err)
 	}
-	device, inode, err := identityNumbers(st)
+	device, inode, err := IdentityNumbers(st)
 	if err != nil {
 		s.t.Fatal(err)
 	}
@@ -157,7 +161,18 @@ func (s *pushScenario) journal(commit string) string {
 
 func (s *pushScenario) call(req PushRequest) (session.Gate, error) {
 	req.Workspace = s.workspace
-	return pushProposal(context.Background(), req, commitReceiptForPush, s.remote)
+	deps := Dependencies()
+	inspect := deps.Git.InspectGates
+	deps.Git.InspectGates = func(id string, identity core.WorkspaceIdentity) (values.Header, []core.Gate, error) {
+		if id == s.owner {
+			s.t.Fatal("push reopened the already-held owner journal")
+		}
+		return inspect(id, identity)
+	}
+	deps.Git.Push = func(ctx context.Context, workspace string, header values.Header) (core.PushRepository, error) {
+		return openPushRepository(ctx, workspace, header, s.remote)
+	}
+	return core.PushProposal(context.Background(), req, deps)
 }
 func (s *pushScenario) propose(branch string, commits ...string) (session.Gate, error) {
 	return s.call(PushRequest{Operation: "propose", SessionID: s.owner, Branch: branch, CommitSessions: commits})
@@ -172,7 +187,7 @@ func (s *pushScenario) proposal() session.Gate {
 }
 func (s *pushScenario) approve(g session.Gate) {
 	s.t.Helper()
-	if _, err := WorkspaceGate(s.workspace, g.ID, PushGate, g.Fingerprint, "approve", sessionruntime.Dependencies()); err != nil {
+	if _, err := core.WorkspaceGate(s.workspace, g.ID, PushGate, g.Fingerprint, "approve", Dependencies()); err != nil {
 		s.t.Fatal(err)
 	}
 }
@@ -214,10 +229,10 @@ func TestPushPublishesTwoReviewedCommitsOnlyAfterExactApproval(t *testing.T) {
 	if _, err := s.execute(g); err == nil {
 		t.Fatal("commit receipts authorized push")
 	}
-	if _, err := WorkspaceGate(s.workspace, g.ID, "commit", g.Fingerprint, "approve", sessionruntime.Dependencies()); err == nil {
+	if _, err := core.WorkspaceGate(s.workspace, g.ID, "commit", g.Fingerprint, "approve", Dependencies()); err == nil {
 		t.Fatal("cross-action approval succeeded")
 	}
-	if _, err := WorkspaceGate(s.workspace, g.ID, PushGate, "wrong", "approve", sessionruntime.Dependencies()); err == nil {
+	if _, err := core.WorkspaceGate(s.workspace, g.ID, PushGate, "wrong", "approve", Dependencies()); err == nil {
 		t.Fatal("wrong fingerprint approved")
 	}
 	s.assertNoWrite()
@@ -328,6 +343,22 @@ func TestPushRefusesDriftAndNonFastForward(t *testing.T) {
 			}
 			s.assertNoWrite()
 		})
+	}
+}
+
+func TestPushOwnerCommitReceiptUsesHeldJournal(t *testing.T) {
+	s := newPushScenario(t)
+	// The owner supplies one of the reviewed commits. Reopening its journal
+	// would fail its already-held append lock; use the ordinary public API.
+	s.owner = s.second
+	g := s.proposal()
+	s.assertNoWrite()
+	s.approve(g)
+	if done, err := s.execute(g); err != nil || done.Status != session.GateFinished {
+		t.Fatalf("same-owner publication: %s %v", done.Status, err)
+	}
+	if got := fixtureGit(t, s.bare, "rev-parse", "refs/heads/work"); got != s.head {
+		t.Fatalf("remote head=%s", got)
 	}
 }
 

@@ -1,9 +1,6 @@
 package app
 
 import (
-	"context"
-	"os"
-
 	"thrasymedes/internal/infrastructure/broker"
 	"thrasymedes/internal/infrastructure/session"
 	"thrasymedes/internal/infrastructure/sessionruntime"
@@ -11,9 +8,9 @@ import (
 	core "thrasymedes/internal/usecase/session"
 )
 
-// Session retains concrete handles ONLY for the unmigrated capabilities in
-// tickets 04–11. Lifecycle, route selection and Turn use the embedded inward
-// session and its consumer-owned ports. Remove this bridge as those move.
+// Session retains concrete handles only for delegation execution (ticket 12).
+// Lifecycle, workflow, Git, review and Turn use inward policy and ports.
+// Ticket 12 must remove these concrete assertions with the delegation bridge.
 type Session struct {
 	*core.Session
 	log   *session.Log
@@ -39,19 +36,4 @@ func (s *Session) legacyExtensions() core.Extensions {
 		},
 	}
 }
-func (s *Session) redact(text string) string                            { return s.Redact(text) }
-func (s *Session) provider(ctx context.Context) (agent.Provider, error) { return s.Provider(ctx) }
-func validObjectID(id string) bool                                      { return sessionruntime.ValidObjectID(id) }
-func canonicalWorkspace(path string) (string, error)                    { return sessionruntime.CanonicalWorkspace(path) }
-func headerMode(h session.Header) string {
-	if h.WorkspaceMode == "" {
-		return session.WorkspaceDirect
-	}
-	return h.WorkspaceMode
-}
-func checkWorkspace(h session.Header, path string, info os.FileInfo) error {
-	return sessionruntime.VerifyWorkspace(h, path, info)
-}
-func identityNumbers(info os.FileInfo) (uint64, uint64, error) {
-	return sessionruntime.IdentityNumbers(info)
-}
+func (s *Session) redact(text string) string { return s.Redact(text) }

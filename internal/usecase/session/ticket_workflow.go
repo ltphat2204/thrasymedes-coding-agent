@@ -202,18 +202,18 @@ func (p ticketManifest) ready(done map[string]bool) *workflowTicket {
 
 // QA identifies the reviewed work unit. Only its separately approved commit
 // can clear the next writer or final completion boundary.
-func ticketWriteBoundary(ctx context.Context, workspace string, gitBacked bool, previous *ticketAccepted, ports WorkflowDependencies) error {
+func ticketWriteBoundary(ctx context.Context, workspace string, gitBacked bool, previous *ticketAccepted, deps Dependencies) error {
 	if !gitBacked {
 		return ctx.Err()
 	}
 	if previous == nil {
-		return ports.CheckTicketCheckout(ctx, workspace)
+		return CheckTicketCheckout(ctx, workspace, deps)
 	}
 	req := WorkflowCommitRequest{Operation: "status", Workspace: workspace, SessionID: previous.Implementation}
-	gate, err := ports.CommitProposal(ctx, req)
+	gate, err := CommitProposal(ctx, req, deps)
 	if errors.Is(err, ErrNoWorkflowCommitProposal) {
 		req.Operation, req.ReviewID, req.Message = "propose", previous.Review, "Complete ticket "+previous.ID
-		gate, err = ports.CommitProposal(ctx, req)
+		gate, err = CommitProposal(ctx, req, deps)
 	}
 	if err != nil {
 		return err
@@ -221,7 +221,7 @@ func ticketWriteBoundary(ctx context.Context, workspace string, gitBacked bool, 
 	if gate.Status != session.GateFinished {
 		return &AlignmentWait{Gate: gate}
 	}
-	return ports.VerifyTicketCommit(ctx, workspace, previous.Implementation, previous.Review)
+	return VerifyTicketCommit(ctx, workspace, previous.Implementation, previous.Review, deps)
 }
 
 // StartTicketWorkflow validates and pins the standalone manifest before
@@ -431,7 +431,7 @@ func runTicketWorkflow(ctx context.Context, log Journal, tools PlanningWorkspace
 			break
 		}
 	}
-	if err := ticketWriteBoundary(ctx, workspace, gitBacked, lastEdited, opts.Dependencies.Workflow); err != nil {
+	if err := ticketWriteBoundary(ctx, workspace, gitBacked, lastEdited, opts.Dependencies); err != nil {
 		var wait *AlignmentWait
 		if errors.As(err, &wait) {
 			if wait.Gate.Status == session.GateApproved {

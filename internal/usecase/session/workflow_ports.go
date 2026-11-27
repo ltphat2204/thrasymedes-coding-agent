@@ -44,11 +44,6 @@ type WorkflowDependencies struct {
 	InspectWorkflow func(id, task string, identity WorkspaceIdentity) (values.Header, values.WorkflowHistory, error)
 	ReviewedChanges func(Journal, Workspace) ([]ReviewedChange, error)
 
-	// Explicit Git transitions until ticket 06 migrates publication policy.
-	CommitProposal      func(context.Context, WorkflowCommitRequest) (values.Gate, error)
-	CheckTicketCheckout func(context.Context, string) error
-	VerifyTicketCommit  func(context.Context, string, string, string) error
-
 	// Session construction still attaches the later-ticket delegation extension.
 	// This callback does not own workflow policy or concrete lifecycle defaults.
 	OpenSession func(context.Context, Config) (*Session, error)
