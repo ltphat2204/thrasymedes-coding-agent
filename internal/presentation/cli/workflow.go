@@ -9,11 +9,12 @@ import (
 	"net/http"
 
 	"thrasymedes/internal/app"
+	core "thrasymedes/internal/usecase/session"
 )
 
-func workflowCommand(ctx context.Context, args []string, stdout, stderr io.Writer, transport http.RoundTripper) int {
+func workflowCommand(ctx context.Context, args []string, stdout, stderr io.Writer, transport http.RoundTripper, dependencies core.Dependencies) int {
 	if len(args) > 0 && (args[0] == "run" || args[0] == "resume") {
-		return ticketWorkflowCommand(ctx, args, stdout, stderr, transport)
+		return ticketWorkflowCommand(ctx, args, stdout, stderr, transport, dependencies)
 	}
 	const help = "Usage: thras workflow explain [--session ID] [--task TASK_ID]"
 	if len(args) == 0 || args[0] != "explain" {

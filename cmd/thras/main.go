@@ -12,6 +12,7 @@ import (
 	"thrasymedes/internal/infrastructure/codemode"
 	"thrasymedes/internal/infrastructure/desktop"
 	"thrasymedes/internal/infrastructure/github"
+	"thrasymedes/internal/infrastructure/sessionruntime"
 	"thrasymedes/internal/presentation/cli"
 )
 
@@ -32,5 +33,5 @@ func entrypoint(args []string, stdout, stderr io.Writer, transport http.RoundTri
 func entrypointWithBrowser(args []string, stdout, stderr io.Writer, transport http.RoundTripper, browser app.Browser) int {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	return cli.Run(ctx, args, stdout, stderr, transport, browser, github.GHAdapter{})
+	return cli.Run(ctx, args, stdout, stderr, transport, browser, github.GHAdapter{}, sessionruntime.Dependencies())
 }

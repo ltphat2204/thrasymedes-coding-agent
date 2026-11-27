@@ -14,6 +14,7 @@ import (
 
 	"thrasymedes/internal/app"
 	"thrasymedes/internal/infrastructure/session"
+	"thrasymedes/internal/infrastructure/sessionruntime"
 )
 
 type ticketModelTransport func(*http.Request) (*http.Response, error)
@@ -49,7 +50,8 @@ func TestTicketWorkflowAPIWaitsForQAAndResumesInDependencyOrder(t *testing.T) {
 	var stages []string
 	var observedTurns int
 	opts := app.TicketWorkflowOptions{
-		OpenAIKey: "sk-scripted-ticket-no-network",
+		Dependencies: sessionruntime.Dependencies(),
+		OpenAIKey:    "sk-scripted-ticket-no-network",
 		ObserveTurn: func(e app.TurnEvent) error {
 			if e.Type == "model.response" {
 				observedTurns++
@@ -144,7 +146,8 @@ func TestTicketWorkflowAPIDoesNotReplayIncompleteAttempt(t *testing.T) {
 	var calls int
 	interrupted := errors.New("client disconnected before review")
 	opts := app.TicketWorkflowOptions{
-		OpenAIKey: "sk-scripted-ticket-no-network",
+		Dependencies: sessionruntime.Dependencies(),
+		OpenAIKey:    "sk-scripted-ticket-no-network",
 		Transport: ticketModelTransport(func(*http.Request) (*http.Response, error) {
 			calls++
 			return ticketModelAnswer("implementation completed"), nil
@@ -177,14 +180,14 @@ func TestResumeRouteReusesApprovedPlanWorkflow(t *testing.T) {
 		`{"spec_compliance":"met","code_quality":"no changes"}`,
 	}
 	calls := 0
-	opts := app.TicketWorkflowOptions{OpenAIKey: "sk-scripted-ticket-no-network", Transport: ticketModelTransport(func(*http.Request) (*http.Response, error) {
+	opts := app.TicketWorkflowOptions{Dependencies: sessionruntime.Dependencies(), OpenAIKey: "sk-scripted-ticket-no-network", Transport: ticketModelTransport(func(*http.Request) (*http.Response, error) {
 		if calls == len(responses) {
 			t.Fatal("unexpected provider replay")
 		}
 		calls++
 		return ticketModelAnswer(responses[calls-1]), nil
 	})}
-	cfg := app.Config{Workspace: req.Workspace, Model: req.Model, WorkflowMode: "auto", OpenAIKey: opts.OpenAIKey, Transport: opts.Transport}
+	cfg := app.Config{Dependencies: sessionruntime.Dependencies(), Workspace: req.Workspace, Model: req.Model, WorkflowMode: "auto", OpenAIKey: opts.OpenAIKey, Transport: opts.Transport}
 	s, err := app.Open(t.Context(), cfg)
 	if err != nil {
 		t.Fatal(err)

@@ -7,36 +7,16 @@ import (
 	"os"
 	"strings"
 
-	"thrasymedes/internal/domain/workflow"
 	"thrasymedes/internal/infrastructure/session"
 	"thrasymedes/internal/usecase/agent"
+	core "thrasymedes/internal/usecase/session"
 )
 
 const AlignmentGate = "alignment"
 const escalationGate = "sensitive_edit"
 
-type alignmentAction struct {
-	Prompt     string            `json:"prompt"`
-	Decision   workflow.Decision `json:"workflow_decision"`
-	RiskDigest string            `json:"sensitive_edit_fingerprint,omitempty"`
-}
-
-type AlignmentWait struct{ Gate session.Gate }
-
-func (a *AlignmentWait) Error() string { return string(a.Gate.Status) }
-
-func (s *Session) Alignment() (session.Gate, error) {
-	gates, err := s.log.Gates()
-	if err != nil {
-		return session.Gate{}, err
-	}
-	for i := len(gates) - 1; i >= 0; i-- {
-		if gates[i].Kind == AlignmentGate || gates[i].Kind == escalationGate || gates[i].Kind == PlanAlignmentGate {
-			return gates[i], nil
-		}
-	}
-	return session.Gate{}, nil
-}
+type alignmentAction = core.AlignmentAction
+type AlignmentWait = core.AlignmentWait
 
 // Inspect and decide are local journal operations. No provider is resolved.
 func WorkspaceGate(workspace, id, kind, fingerprint, decision string) (session.Gate, error) {

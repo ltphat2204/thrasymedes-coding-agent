@@ -1,4 +1,4 @@
-package app
+package sessionruntime
 
 import (
 	"bufio"
@@ -17,7 +17,7 @@ import (
 	"thrasymedes/internal/infrastructure/session"
 )
 
-func canonicalWorkspace(workspace string) (string, error) {
+func CanonicalWorkspace(workspace string) (string, error) {
 	if workspace == "" {
 		return guidance.Workspace("")
 	}
@@ -38,7 +38,7 @@ func headerMode(saved session.Header) string {
 	return saved.WorkspaceMode
 }
 
-func createWorktree(ctx context.Context, source string) (saved session.Header, rollback func(), err error) {
+func CreateWorktree(ctx context.Context, source string) (saved session.Header, rollback func(), err error) {
 	// Require the same conventional layout permitted by the direct broker,
 	// then ask Git to confirm this exact directory is the top-level checkout.
 	original, err := broker.Open(source, "")
@@ -72,7 +72,7 @@ func createWorktree(ctx context.Context, source string) (saved session.Header, r
 	}
 	head, err := git.command(ctx, "rev-parse", "--verify", "HEAD^{commit}").Output()
 	commit := strings.TrimSuffix(string(head), "\n")
-	if err != nil || !validObjectID(commit) {
+	if err != nil || !ValidObjectID(commit) {
 		return saved, nil, errors.New("worktree mode requires a valid current Git commit")
 	}
 	path, err := session.NewWorktreeDirectory(sourceInfo)
@@ -143,7 +143,7 @@ func createWorktree(ctx context.Context, source string) (saved session.Header, r
 	if err := git.materialize(ctx, root, commit); err != nil {
 		return saved, nil, errors.New("could not materialize the committed Git tree")
 	}
-	device, inode, err := identityNumbers(info)
+	device, inode, err := IdentityNumbers(info)
 	if err != nil {
 		return saved, nil, err
 	}
@@ -177,7 +177,7 @@ func (g worktreeGit) command(ctx context.Context, args ...string) *exec.Cmd {
 	return cmd
 }
 
-func validObjectID(id string) bool {
+func ValidObjectID(id string) bool {
 	return (len(id) == 40 || len(id) == 64) && strings.Trim(id, "0123456789abcdef") == ""
 }
 
@@ -221,7 +221,7 @@ func (g worktreeGit) materialize(ctx context.Context, root *os.Root, commit stri
 		}
 		meta, name, ok := strings.Cut(string(entry[:len(entry)-1]), "\t")
 		fields := strings.Split(meta, " ")
-		if !ok || !checkoutPath(name) || len(fields) != 3 || !validObjectID(fields[2]) {
+		if !ok || !checkoutPath(name) || len(fields) != 3 || !ValidObjectID(fields[2]) {
 			return errGitTree
 		}
 		if err := makeTreeParents(root, filepath.Dir(name), dirs); err != nil {

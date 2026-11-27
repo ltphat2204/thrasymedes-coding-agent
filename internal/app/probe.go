@@ -7,9 +7,10 @@ import (
 	"net/http"
 	"time"
 
-	"thrasymedes/internal/domain/textsafe"
 	"thrasymedes/internal/infrastructure/provider"
+	"thrasymedes/internal/infrastructure/sessionruntime"
 	"thrasymedes/internal/usecase/agent"
+	core "thrasymedes/internal/usecase/session"
 )
 
 // ProbeCustomTools sends one synthetic request to a named endpoint and model.
@@ -23,16 +24,10 @@ func ProbeCustomTools(ctx context.Context, endpoint, model string, transport htt
 
 // ProbeChatGPTTools sends one synthetic request on the selected plan route.
 func ProbeChatGPTTools(ctx context.Context, model string, transport http.RoundTripper) error {
-	route, err := resolveRoute(Config{Provider: "chatgpt", Model: model, ExplicitModel: true, Transport: transport}, "")
+	pinned, err := core.PlanProbeModel(Config{Dependencies: sessionruntime.Dependencies(), Provider: "chatgpt", Model: model, ExplicitModel: true, Transport: transport})
 	if err != nil {
 		return err
 	}
-	pinned := provider.NewPinnedChatGPTModel(model, "", route.account, transport, func(current ...string) ([]string, error) {
-		if textsafe.ContainsSecret(model, current...) {
-			return nil, errors.New("invalid ChatGPT model ID")
-		}
-		return append(route.secrets, current...), nil
-	})
 	return probeTools(ctx, pinned, "ChatGPT model")
 }
 

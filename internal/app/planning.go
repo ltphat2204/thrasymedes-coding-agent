@@ -110,7 +110,7 @@ func (s *Session) draftPlan(ctx context.Context, taskID, prompt string, decision
 			}{node.Phase, kind, parent, encoded})
 			return event.ID, err
 		}
-		out := agent.Turn(ctx, model, reader, nil, nil, string(input), taskID, emit, agent.TurnContext{Budget: s.budget, Guidance: instructions})
+		out := agent.Turn(ctx, model, reader, nil, nil, string(input), taskID, emit, agent.TurnContext{Budget: s.Budget, Guidance: instructions})
 		if out.Status != "completed" {
 			return session.Gate{}, errors.New("planning phase " + string(node.Phase) + " did not complete: " + s.redact(out.Error))
 		}

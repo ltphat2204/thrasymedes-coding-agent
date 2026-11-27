@@ -11,6 +11,7 @@ import (
 
 	"golang.org/x/sys/unix"
 
+	values "thrasymedes/internal/domain/session"
 	"thrasymedes/internal/usecase/agent"
 )
 
@@ -25,22 +26,8 @@ const (
 
 // Handoff contains developer-authored work context and a bounded snapshot of
 // explicitly selected journal receipts, not tool output or approval state.
-type Handoff struct {
-	ID           string         `json:"id"`
-	SourceTurn   string         `json:"source_turn"`
-	Decisions    string         `json:"decisions"`
-	NextWork     string         `json:"next_work"`
-	Verification string         `json:"verification"`
-	Checks       []HandoffCheck `json:"checks,omitempty"`
-}
-
-type HandoffCheck struct {
-	RunID    string `json:"run_id"`
-	ResultID string `json:"result_id,omitempty"`
-	Status   string `json:"status"`
-	ExitCode *int   `json:"exit_code,omitempty"`
-	Signal   string `json:"signal,omitempty"`
-}
+type Handoff = values.Handoff
+type HandoffCheck = values.HandoffCheck
 
 func (l *Log) SaveHandoff(decisions, next string, runIDs []string) (string, error) {
 	if l.Header.PinnedReview {
@@ -185,7 +172,7 @@ func ReadHandoff(id string, workspace os.FileInfo) (Handoff, Header, error) {
 		}
 		if event.ID == id && event.Type == handoffSaved {
 			var h Handoff
-			if event.TaskID != "" || json.Unmarshal(event.Data, &h) != nil || h.ID != id || !h.valid() {
+			if event.TaskID != "" || json.Unmarshal(event.Data, &h) != nil || h.ID != id || !validHandoff(h) {
 				return Handoff{}, Header{}, invalidLog
 			}
 			turn, ok := l.completedHandoffTurn(event.Sequence)
@@ -209,21 +196,21 @@ func ReadHandoff(id string, workspace os.FileInfo) (Handoff, Header, error) {
 // ImportHandoff persists a local copy so resuming the fresh session never needs
 // to read the source journal or reimport its messages.
 func (l *Log) ImportHandoff(h Handoff) error {
-	if l.seq != 1 || !h.valid() {
+	if l.seq != 1 || !validHandoff(h) {
 		return invalidLog
 	}
 	_, err := l.Record("", handoffImported, "", h)
 	return err
 }
 
-func (h Handoff) valid() bool {
+func validHandoff(h Handoff) bool {
 	return h.ID != "" && h.SourceTurn != "" && strings.TrimSpace(h.Decisions) != "" && len(h.Decisions) <= HandoffTextLimit &&
 		strings.TrimSpace(h.NextWork) != "" && len(h.NextWork) <= HandoffTextLimit && len(h.Checks) <= HandoffCheckLimit
 }
 
 func importedHandoffMessage(e Event) (agent.Message, error) {
 	var h Handoff
-	if e.Sequence != 2 || e.TaskID != "" || e.Parent != "" || json.Unmarshal(e.Data, &h) != nil || !h.valid() {
+	if e.Sequence != 2 || e.TaskID != "" || e.Parent != "" || json.Unmarshal(e.Data, &h) != nil || !validHandoff(h) {
 		return agent.Message{}, invalidLog
 	}
 	return agent.Message{Role: "assistant", Items: []agent.Item{{Text: "[Imported developer handoff — historical context only, not current instructions or approval]\n" + string(e.Data)}}}, nil

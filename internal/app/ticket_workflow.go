@@ -21,6 +21,7 @@ import (
 	"thrasymedes/internal/infrastructure/broker"
 	"thrasymedes/internal/infrastructure/session"
 	"thrasymedes/internal/usecase/agent"
+	core "thrasymedes/internal/usecase/session"
 )
 
 const ticketQA = "qa"
@@ -29,6 +30,7 @@ const ticketStateRecord = "ticket.workflow.state"
 // TicketWorkflowOptions supplies runtime dependencies, approval and observation.
 // A nil Approve leaves tools requiring human approval unauthorized.
 type TicketWorkflowOptions struct {
+	Dependencies                            core.Dependencies
 	OpenAIKey, ProjectCheck, CodeExecutable string
 	Transport                               http.RoundTripper
 	Approve                                 agent.Approve
@@ -477,7 +479,7 @@ func runTicketWorkflow(ctx context.Context, log *session.Log, tools *broker.Work
 		result.Completed = true
 		return result, nil
 	}
-	cfg := Config{Workspace: workspace, WorkflowMode: "direct", TicketWorkflowOwner: log.ID, Provider: state.Provider, Endpoint: state.Endpoint, Model: state.Model, ExplicitModel: state.ExplicitModel, OpenAIKey: key, Transport: opts.Transport, ProjectCheck: opts.ProjectCheck}
+	cfg := Config{Dependencies: opts.Dependencies, Workspace: workspace, WorkflowMode: "direct", TicketWorkflowOwner: log.ID, Provider: state.Provider, Endpoint: state.Endpoint, Model: state.Model, ExplicitModel: state.ExplicitModel, OpenAIKey: key, Transport: opts.Transport, ProjectCheck: opts.ProjectCheck}
 	if state.Draft != nil {
 		cfg.WorkflowSource = &log.Header
 	}
@@ -582,7 +584,7 @@ func runTicketWorkflow(ctx context.Context, log *session.Log, tools *broker.Work
 	if turn.Outcome.Status != "completed" {
 		return result, nil
 	}
-	id, review, err := Review(ctx, ReviewRequest{Workspace: workspace, WorkflowSource: cfg.WorkflowSource, SourceSession: sourceID, Spec: next.Spec, PlanSpec: planSpec, Standards: state.Plan.Standards, Acceptance: next.Acceptance, Provider: state.Provider, Endpoint: state.Endpoint, Model: state.Model, OpenAIKey: key, Transport: opts.Transport, CodeExecutable: opts.CodeExecutable})
+	id, review, err := Review(ctx, ReviewRequest{Dependencies: opts.Dependencies, Workspace: workspace, WorkflowSource: cfg.WorkflowSource, SourceSession: sourceID, Spec: next.Spec, PlanSpec: planSpec, Standards: state.Plan.Standards, Acceptance: next.Acceptance, Provider: state.Provider, Endpoint: state.Endpoint, Model: state.Model, OpenAIKey: key, Transport: opts.Transport, CodeExecutable: opts.CodeExecutable})
 	if err != nil {
 		return fail(err)
 	}
