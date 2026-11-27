@@ -12,6 +12,7 @@ import (
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 	"thrasymedes/internal/infrastructure/broker"
 	"thrasymedes/internal/usecase/agent"
+	mcpcase "thrasymedes/internal/usecase/mcp"
 )
 
 func TestMCPHTTPReviewedInventory(t *testing.T) {
@@ -57,11 +58,11 @@ func TestMCPHTTPReviewedInventory(t *testing.T) {
 		}
 	}
 	echo := `{"server":"test","tool":"echo","arguments":{"text":"ok"}}`
-	if err := b.Load(ctx, "test", cfg, func(context.Context, string) agent.Decision { return agent.Denied }); err == nil {
+	if err := mcpcase.ReviewInventory(ctx, b, "test", cfg, func(context.Context, string) agent.Decision { return agent.Denied }); err == nil {
 		t.Fatal("denial recorded grant")
 	}
 	invoke(b, echo, false)
-	if err := b.Load(ctx, "test", cfg, approval); err != nil {
+	if err := mcpcase.ReviewInventory(ctx, b, "test", cfg, approval); err != nil {
 		t.Fatal(err)
 	}
 	b = open(root)
@@ -78,7 +79,7 @@ func TestMCPHTTPReviewedInventory(t *testing.T) {
 		http.Redirect(w, r, unexpected.URL, http.StatusTemporaryRedirect)
 	}))
 	defer redirect.Close()
-	if err := b.Load(ctx, "test", broker.MCPConfig{URL: redirect.URL}, approval); err == nil || redirected.Load() != 0 {
+	if err := mcpcase.ReviewInventory(ctx, b, "test", broker.MCPConfig{URL: redirect.URL}, approval); err == nil || redirected.Load() != 0 {
 		t.Fatalf("redirect escaped the authorized endpoint: hits=%d err=%v", redirected.Load(), err)
 	}
 	// A failed replacement never changes the previously approved endpoint.

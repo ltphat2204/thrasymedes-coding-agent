@@ -26,6 +26,8 @@ type RunOptions struct {
 	Resources  resources.Dependencies
 	Inspection core.InspectionDependencies
 	Workspace  app.WorkspaceDependencies
+	LSP        app.LSPDependencies
+	MCP        app.MCPDependencies
 }
 
 // Run parses commands and renders application results. Its caller owns signals and process exit.
@@ -64,7 +66,7 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer, transport
 	case "memory":
 		return memoryCommand(args[1:], stdout, stderr, options.Resources)
 	case "mcp":
-		return runMCP(ctx, args[1:], stdout, stderr)
+		return runMCP(ctx, args[1:], stdout, stderr, options.MCP)
 	case "handoff":
 		return handoffCommand(args[1:], stdout, stderr, dependencies, options.Inspection)
 	case "compact":
@@ -175,7 +177,7 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer, transport
 	case "context":
 		return explainContext(args[1:], stdout, stderr, dependencies, options.Inspection)
 	case "project", "git", "diff", "checkpoint", "undo", "lsp":
-		return workspaceCommand(ctx, args[0], args[1:], stdout, stderr, options.Workspace)
+		return workspaceCommand(ctx, args[0], args[1:], stdout, stderr, options.Workspace, options.LSP)
 	case "commit":
 		return commitCommand(ctx, args[1:], stdout, stderr)
 	case "review":

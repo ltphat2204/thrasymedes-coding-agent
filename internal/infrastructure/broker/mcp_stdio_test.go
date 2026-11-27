@@ -15,6 +15,7 @@ import (
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 	"thrasymedes/internal/infrastructure/broker"
 	"thrasymedes/internal/usecase/agent"
+	mcpcase "thrasymedes/internal/usecase/mcp"
 )
 
 func TestMCPStdioFixture(t *testing.T) {
@@ -62,7 +63,7 @@ func TestMCPStdioBoundsCredentialsAndCancellation(t *testing.T) {
 	}
 	marker := filepath.Join(home, "started")
 	cfg := broker.MCPConfig{Command: []string{executable, "-test.run=^TestMCPStdioFixture$", "--", marker}}
-	if err := b.Load(context.Background(), "local", cfg, func(context.Context, string) agent.Decision { return agent.Approved }); err != nil {
+	if err := mcpcase.ReviewInventory(context.Background(), b, "local", cfg, func(context.Context, string) agent.Decision { return agent.Approved }); err != nil {
 		t.Fatal(err)
 	}
 	invoke := func(ctx context.Context, args string) (agent.ToolResult, error) {

@@ -60,6 +60,7 @@ type Workspace interface {
 	RestrictToPinnedReview()
 	ConfigureDocs([]string) error
 	EnableMCP(string) error
+	EnableTaskLSP() error
 	SetHooks(agent.Hooks)
 	SetEditBoundary(func(path, digest string) bool)
 	VerifyCodeMode(context.Context, string) error
