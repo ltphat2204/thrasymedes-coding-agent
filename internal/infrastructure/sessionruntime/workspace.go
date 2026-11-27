@@ -36,8 +36,7 @@ func WorkspaceDependencies() workspacecase.Dependencies {
 			}
 			return w.(*Workspace), nil
 		},
-		Discover: projectintel.Discover,
-		// Ticket 05 retains the agent-only diff/display implementation.
-		WriteDiff: session.WriteWorkspaceDiff,
+		Discover:    projectintel.Discover,
+		RenderPatch: session.RenderPatch,
 	}
 }

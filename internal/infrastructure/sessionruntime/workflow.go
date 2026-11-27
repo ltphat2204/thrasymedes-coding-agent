@@ -1,7 +1,6 @@
 package sessionruntime
 
 import (
-	"context"
 	"errors"
 	"io"
 	"os"
@@ -21,7 +20,7 @@ func (j *Journal) LastRecord(kind string) (core.Record, bool) {
 func (w *Workspace) PlanningReader() core.PlanningReader { return w.Workspace.PlanningReader() }
 
 // WorkflowDependencies supplies only concrete filesystem/journal operations.
-// Review and commit transitions must be supplied explicitly by the executable;
+// Git transitions must be supplied explicitly by the executable;
 // no workflow runner, readiness or gate decision is hidden in this adapter.
 func WorkflowDependencies() core.WorkflowDependencies {
 	return core.WorkflowDependencies{
@@ -33,13 +32,6 @@ func WorkflowDependencies() core.WorkflowDependencies {
 				return values.Header{}, values.WorkflowHistory{}, err
 			}
 			return session.InspectWorkflow(id, task, info)
-		},
-		PinReviewSource: func(ctx context.Context, id string, selected core.WorkspaceIdentity) (values.Header, values.ReviewInputs, error) {
-			info, err := identityInfo(selected)
-			if err != nil {
-				return values.Header{}, values.ReviewInputs{}, err
-			}
-			return session.PinReviewSource(ctx, id, info)
 		},
 		ReviewedChanges: func(source core.Journal, workspace core.Workspace) ([]core.ReviewedChange, error) {
 			checkpoints, err := source.(*Journal).Log.Checkpoints()

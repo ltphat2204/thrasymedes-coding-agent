@@ -28,8 +28,6 @@ func workflowTestDependencies() core.Dependencies {
 		}
 		return s.Session, nil
 	}
-	deps.Workflow.Review = app.Review
-	deps.Workflow.ShowReview = app.ShowWorkspaceReview
 	deps.Workflow.CommitProposal = app.CommitProposal
 	deps.Workflow.CheckTicketCheckout = app.CheckTicketCheckout
 	deps.Workflow.VerifyTicketCommit = app.VerifyTicketCommit

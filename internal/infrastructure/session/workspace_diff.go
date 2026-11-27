@@ -4,45 +4,25 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"fmt"
 	"io"
 	"os"
 	"os/exec"
-	"sort"
 	"strconv"
 	"strings"
 	"unicode"
+
+	core "thrasymedes/internal/usecase/session"
 )
 
 // WriteWorkspaceDiff attributes only uninterrupted recorded transitions. Live
 // contents cannot turn an edit into an attributed change (or vice versa).
 func WriteWorkspaceDiff(ctx context.Context, w io.Writer, checkpoints []Checkpoint) error {
-	return writeWorkspaceDiff(ctx, w, checkpoints, true)
+	return core.WriteCheckpointDiff(ctx, w, checkpoints, RenderPatch, true)
 }
 
-func writeWorkspaceDiff(ctx context.Context, w io.Writer, checkpoints []Checkpoint, terminalSafe bool) error {
-	paths := WorkspaceChanges(checkpoints)
-	names := make([]string, 0, len(paths))
-	for path := range paths {
-		names = append(names, path)
-	}
-	sort.Strings(names)
-	for _, path := range names {
-		p := paths[path]
-		if p.Problem != "" {
-			if _, err := fmt.Fprintf(w, "%q: %s; excluded from agent-only diff\n", path, p.Problem); err != nil {
-				return err
-			}
-		} else if before, after := p.First.Edit.Before.Bytes, p.Latest.Edit.After.Bytes; before != after {
-			if err := writePatch(ctx, w, path, before, after, terminalSafe); err != nil {
-				return err
-			}
-		}
-	}
-	return nil
-}
-
-func writePatch(ctx context.Context, w io.Writer, path, before, after string, terminalSafe bool) error {
+// RenderPatch renders the supplied snapshots only. It never reads Git or live
+// workspace files. Context-free hunks omit unrelated dirty baseline lines.
+func RenderPatch(ctx context.Context, w io.Writer, path, before, after string) error {
 	var readers []*os.File
 	var writers []*os.File
 	for range 2 {
@@ -81,17 +61,6 @@ func writePatch(ctx context.Context, w io.Writer, path, before, after string, te
 			return errors.New("could not render the agent-only diff")
 		}
 	}
-	if !terminalSafe {
-		_, err := w.Write(diff.Bytes())
-		return err
-	}
-	// Keep ordinary patch text intact without interpreting workspace terminal control sequences.
-	safe := strings.Map(func(r rune) rune {
-		if r != '\n' && r != '\t' && !unicode.IsPrint(r) {
-			return '�'
-		}
-		return r
-	}, diff.String())
-	_, err := io.WriteString(w, safe)
+	_, err := w.Write(diff.Bytes())
 	return err
 }

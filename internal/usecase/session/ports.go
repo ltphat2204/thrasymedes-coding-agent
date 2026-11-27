@@ -91,6 +91,7 @@ type PlanConnection interface {
 // There is no global registration or implicit production default.
 type Dependencies struct {
 	Workflow                WorkflowDependencies
+	Review                  ReviewDependencies
 	InspectWorkspace        func(string) (WorkspaceIdentity, error)
 	CanonicalWorkspace      func(string) (string, error)
 	CanonicalExactWorkspace func(string) (string, error)
