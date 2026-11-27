@@ -3,10 +3,12 @@ package internal_test
 import (
 	"encoding/json"
 	"errors"
+	"go/ast"
 	"go/parser"
 	"go/token"
 	"io"
 	"os/exec"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
@@ -39,6 +41,43 @@ func TestResourceOrchestrationBoundaries(t *testing.T) {
 			dep, _ := strconv.Unquote(spec.Path.Value)
 			if strings.Contains(dep, "/infrastructure/") || strings.Contains(dep, "/presentation/") || dep == "os" || dep == "os/exec" || dep == "syscall" {
 				t.Errorf("resource orchestration %s must not import %s", path, dep)
+			}
+		}
+	}
+}
+
+// Session methods are promoted from the inward core. Checking only the core's
+// imports misses a facade method that shadows the core and reopens concrete
+// journals or restores a second chat/resume execution path.
+func TestChatResumeDoesNotShadowInwardSession(t *testing.T) {
+	paths, err := filepath.Glob("app/*.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	migrated := map[string]bool{
+		"Close": true, "ID": true, "Route": true, "UnknownOutcomes": true,
+		"WorkspacePath": true, "WorkspaceMode": true, "SkippedNPMChecks": true,
+		"Turn": true, "TurnAligned": true, "VerifyCodeMode": true,
+	}
+	for _, path := range paths {
+		if strings.HasSuffix(path, "_test.go") {
+			continue
+		}
+		file, err := parser.ParseFile(token.NewFileSet(), path, nil, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, decl := range file.Decls {
+			method, ok := decl.(*ast.FuncDecl)
+			if !ok || method.Recv == nil || !migrated[method.Name.Name] {
+				continue
+			}
+			receiver := method.Recv.List[0].Type
+			if pointer, ok := receiver.(*ast.StarExpr); ok {
+				receiver = pointer.X
+			}
+			if name, ok := receiver.(*ast.Ident); ok && name.Name == "Session" {
+				t.Errorf("%s: app.Session.%s shadows the inward chat/resume use case", path, method.Name.Name)
 			}
 		}
 	}
