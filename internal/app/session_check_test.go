@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"thrasymedes/internal/app"
-	"thrasymedes/internal/infrastructure/sessionruntime"
 	"thrasymedes/internal/usecase/agent"
 )
 
@@ -41,7 +40,7 @@ func TestSessionAPICancelsActiveCheckWithoutTerminal(t *testing.T) {
 		t.Fatal(err)
 	}
 	argv, _ := json.Marshal([]string{executable, "-test.run=^TestSessionCheckProcess$", "--", "hold"})
-	cfg := app.Config{Dependencies: sessionruntime.Dependencies(), Workspace: workspace, WorkflowMode: "direct", Model: "gpt-4.1-mini", OpenAIKey: "sk-scripted-no-network", ProjectCheck: string(argv), Transport: scriptedModel(func(*http.Request) (*http.Response, error) {
+	cfg := app.Config{Dependencies: sessionDependencies(), Workspace: workspace, WorkflowMode: "direct", Model: "gpt-4.1-mini", OpenAIKey: "sk-scripted-no-network", ProjectCheck: string(argv), Transport: scriptedModel(func(*http.Request) (*http.Response, error) {
 		return response(completed(`[{"type":"function_call","id":"fc_check","call_id":"check","name":"run_project_check","arguments":"{}","status":"completed"}]`)), nil
 	})}
 	s, err := app.Open(t.Context(), cfg)

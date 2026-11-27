@@ -14,14 +14,16 @@ import (
 	"thrasymedes/internal/app"
 	"thrasymedes/internal/usecase/agent"
 	"thrasymedes/internal/usecase/delegation"
+	"thrasymedes/internal/usecase/resources"
 	core "thrasymedes/internal/usecase/session"
 )
 
-// RunOptions contains capabilities selected explicitly by the executable.
+// RunOptions carries independently composed application capabilities.
 type RunOptions struct {
 	Session    core.Dependencies
 	Providers  app.ProviderManagement
 	Delegation delegation.Dependencies
+	Resources  resources.Dependencies
 }
 
 // Run parses commands and renders application results. Its caller owns signals and process exit.
@@ -56,9 +58,9 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer, transport
 	case "push":
 		return pushCommand(ctx, args[1:], stdout, stderr)
 	case "resources", "prefs":
-		return guidanceCommand(args[0], args[1:], stdout, stderr)
+		return guidanceCommand(args[0], args[1:], stdout, stderr, options.Resources)
 	case "memory":
-		return memoryCommand(args[1:], stdout, stderr)
+		return memoryCommand(args[1:], stdout, stderr, options.Resources)
 	case "mcp":
 		return runMCP(ctx, args[1:], stdout, stderr)
 	case "handoff":

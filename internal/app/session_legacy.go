@@ -36,10 +36,6 @@ func (s *Session) attach(opened *core.Session) {
 }
 func (s *Session) legacyExtensions() core.Extensions {
 	return core.Extensions{
-		LoadGuidance: func(opened *core.Session, workspace string, cfg Config) error {
-			s.attach(opened)
-			return s.loadGuidance(workspace, cfg)
-		},
 		DraftPlan: func(ctx context.Context, opened *core.Session, task, prompt string, d workflow.Decision) (session.Gate, string, error) {
 			s.attach(opened)
 			gate, err := s.draftPlan(ctx, task, prompt, d, session.Gate{}, "")

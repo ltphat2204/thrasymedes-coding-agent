@@ -8,6 +8,7 @@ import (
 	values "thrasymedes/internal/domain/session"
 	"thrasymedes/internal/domain/workflow"
 	"thrasymedes/internal/usecase/agent"
+	"thrasymedes/internal/usecase/resources"
 	"time"
 )
 
@@ -94,7 +95,9 @@ type Dependencies struct {
 	AttachJournal         func(Workspace, Journal)
 	ReadHandoff           func(string, WorkspaceIdentity) (values.Handoff, values.Header, error)
 	LoadContextLimits     func(string) ([]ContextLimit, error)
-	Evidence              func(string, string) (string, error)
+	Guidance              resources.GuidanceSources
+	Memory                resources.MemoryReader
+	CheckTimeout          time.Duration
 	LoadCustomRoutes      func(string) (CustomRoutes, error)
 	InvalidCustomConfig   error
 	LoadPlanConnection    func(string) (PlanConnection, error)
@@ -105,11 +108,10 @@ type Dependencies struct {
 }
 
 // Extensions is an explicit, temporary seam for capabilities owned by later
-// tickets (planning, guidance, compaction, delegation). Session lifecycle, route
+// tickets (planning, compaction, delegation). Session lifecycle, route
 // selection and the turn loop stay here, not in those bridges.
 type Extensions struct {
-	LoadGuidance func(*Session, string, Config) error
-	DraftPlan    func(context.Context, *Session, string, string, workflow.Decision) (domain.Gate, string, error)
-	Compact      func(context.Context, *Session, agent.Provider, agent.ModelRequest, agent.Emit, string) ([]agent.Message, int, error)
-	Delegate     func(*Session, agent.Provider, string) agent.Broker
+	DraftPlan func(context.Context, *Session, string, string, workflow.Decision) (domain.Gate, string, error)
+	Compact   func(context.Context, *Session, agent.Provider, agent.ModelRequest, agent.Emit, string) ([]agent.Message, int, error)
+	Delegate  func(*Session, agent.Provider, string) agent.Broker
 }

@@ -16,7 +16,6 @@ import (
 
 	"thrasymedes/internal/app"
 	"thrasymedes/internal/infrastructure/broker"
-	"thrasymedes/internal/infrastructure/sessionruntime"
 	"thrasymedes/internal/usecase/agent"
 )
 
@@ -50,7 +49,7 @@ func TestSessionAPIWithoutTerminal(t *testing.T) {
 		}
 	}
 	var requests int
-	cfg := app.Config{Dependencies: sessionruntime.Dependencies(), Workspace: workspace, Model: "gpt-4.1-mini", OpenAIKey: "sk-scripted-no-network", WorkflowMode: "direct", Transport: scriptedModel(func(r *http.Request) (*http.Response, error) {
+	cfg := app.Config{Dependencies: sessionDependencies(), Workspace: workspace, Model: "gpt-4.1-mini", OpenAIKey: "sk-scripted-no-network", WorkflowMode: "direct", Transport: scriptedModel(func(r *http.Request) (*http.Response, error) {
 		requests++
 		if requests == 1 {
 			var calls []map[string]string
@@ -194,7 +193,7 @@ func TestSessionOpenCancelsWhileWaitingForWorktreeLease(t *testing.T) {
 	}()
 	ctx, cancel := context.WithTimeout(t.Context(), 150*time.Millisecond)
 	defer cancel()
-	s, err := app.Open(ctx, app.Config{Dependencies: sessionruntime.Dependencies(), Workspace: workspace, WorkspaceMode: app.WorkspaceWorktree})
+	s, err := app.Open(ctx, app.Config{Dependencies: sessionDependencies(), Workspace: workspace, WorkspaceMode: app.WorkspaceWorktree})
 	if s != nil {
 		s.Close()
 	}
