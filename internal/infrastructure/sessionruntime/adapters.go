@@ -73,6 +73,7 @@ func Dependencies() core.Dependencies {
 	return core.Dependencies{
 		Workflow:                WorkflowDependencies(),
 		Review:                  ReviewDependencies(),
+		Git:                     GitDependencies(),
 		InspectWorkspace:        inspectWorkspace,
 		CanonicalWorkspace:      CanonicalWorkspace,
 		CanonicalExactWorkspace: CanonicalExactWorkspace,

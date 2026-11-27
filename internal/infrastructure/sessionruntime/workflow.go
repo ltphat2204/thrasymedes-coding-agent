@@ -20,8 +20,8 @@ func (j *Journal) LastRecord(kind string) (core.Record, bool) {
 func (w *Workspace) PlanningReader() core.PlanningReader { return w.Workspace.PlanningReader() }
 
 // WorkflowDependencies supplies only concrete filesystem/journal operations.
-// Git transitions must be supplied explicitly by the executable;
-// no workflow runner, readiness or gate decision is hidden in this adapter.
+// Workflow calls inward Git/review policy directly; no workflow runner,
+// readiness or gate decision is hidden in this adapter.
 func WorkflowDependencies() core.WorkflowDependencies {
 	return core.WorkflowDependencies{
 		ExactWorkspace: CanonicalExactWorkspace,

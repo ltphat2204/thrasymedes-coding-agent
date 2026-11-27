@@ -92,6 +92,7 @@ type PlanConnection interface {
 type Dependencies struct {
 	Workflow                WorkflowDependencies
 	Review                  ReviewDependencies
+	Git                     GitDependencies
 	InspectWorkspace        func(string) (WorkspaceIdentity, error)
 	CanonicalWorkspace      func(string) (string, error)
 	CanonicalExactWorkspace func(string) (string, error)

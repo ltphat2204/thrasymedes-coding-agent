@@ -34,8 +34,8 @@ func entrypoint(args []string, stdout, stderr io.Writer, transport http.RoundTri
 	return entrypointWithBrowser(args, stdout, stderr, transport, desktop.OpenBrowser)
 }
 
-// applicationDependencies is manual composition, including explicit transitions
-// for Git publication until ticket 06 migrates that policy inward.
+// applicationDependencies is manual composition. Git adapters supply I/O;
+// proposal execution and workflow gate policy are owned by the use cases.
 func applicationDependencies() core.Dependencies {
 	deps := sessionruntime.Dependencies()
 	deps.Workflow.OpenSession = func(ctx context.Context, cfg core.Config) (*core.Session, error) {
@@ -45,9 +45,6 @@ func applicationDependencies() core.Dependencies {
 		}
 		return s.Session, nil
 	}
-	deps.Workflow.CommitProposal = app.CommitProposal
-	deps.Workflow.CheckTicketCheckout = app.CheckTicketCheckout
-	deps.Workflow.VerifyTicketCommit = app.VerifyTicketCommit
 	return deps
 }
 

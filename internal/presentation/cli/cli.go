@@ -60,7 +60,7 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer, transport
 	case "workflow":
 		return workflowCommand(ctx, args[1:], stdout, stderr, transport, dependencies)
 	case "push":
-		return pushCommand(ctx, args[1:], stdout, stderr)
+		return pushCommand(ctx, args[1:], stdout, stderr, dependencies)
 	case "resources", "prefs":
 		return guidanceCommand(args[0], args[1:], stdout, stderr, options.Resources)
 	case "memory":
@@ -74,7 +74,7 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer, transport
 	case "gate":
 		return gateCommand(args[1:], stdout, stderr, dependencies)
 	case "pr":
-		return pullRequestCommand(ctx, args[1:], stdout, stderr, github)
+		return pullRequestCommand(ctx, args[1:], stdout, stderr, github, dependencies)
 	case "trace":
 		if len(args) != 3 || args[1] != "show" {
 			fmt.Fprintln(stderr, usage)
@@ -179,7 +179,7 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer, transport
 	case "project", "git", "diff", "checkpoint", "undo", "lsp":
 		return workspaceCommand(ctx, args[0], args[1:], stdout, stderr, options.Workspace, options.LSP)
 	case "commit":
-		return commitCommand(ctx, args[1:], stdout, stderr)
+		return commitCommand(ctx, args[1:], stdout, stderr, dependencies)
 	case "review":
 		return reviewCommand(ctx, args[1:], stdout, stderr, transport, dependencies)
 	case "run", "chat", "resume":

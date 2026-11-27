@@ -8,9 +8,10 @@ import (
 	"io"
 
 	"thrasymedes/internal/app"
+	core "thrasymedes/internal/usecase/session"
 )
 
-func commitCommand(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+func commitCommand(ctx context.Context, args []string, stdout, stderr io.Writer, deps core.Dependencies) int {
 	invalid := func() int { fmt.Fprintln(stderr, usage); return 2 }
 	if len(args) == 0 {
 		return invalid()
@@ -33,7 +34,7 @@ func commitCommand(ctx context.Context, args []string, stdout, stderr io.Writer)
 	if flags.Parse(args[1:]) != nil || flags.NArg() != 0 || req.SessionID == "" {
 		return invalid()
 	}
-	gate, err := app.CommitProposal(ctx, req)
+	gate, err := app.CommitProposal(ctx, req, deps)
 	if err == nil || gate.Status == app.GateUnknown {
 		enc := json.NewEncoder(stdout)
 		enc.SetIndent("", "  ")

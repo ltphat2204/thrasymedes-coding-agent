@@ -1,4 +1,4 @@
-package app
+package sessionruntime
 
 import (
 	"bufio"
@@ -11,26 +11,17 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"sort"
 	"strings"
 	"syscall"
 
 	"thrasymedes/internal/infrastructure/session"
+	core "thrasymedes/internal/usecase/session"
 )
 
 type commitGit struct{ workspace string }
 
-type commitCheckout struct {
-	Workspace string               `json:"workspace"`
-	GitDir    string               `json:"git_dir"`
-	CommonDir string               `json:"common_dir"`
-	GitID     session.FileIdentity `json:"git_dir_identity"`
-	CommonID  session.FileIdentity `json:"common_dir_identity"`
-	ObjectsID session.FileIdentity `json:"objects_identity"`
-	Base      string               `json:"base_commit"`
-	Branch    string               `json:"branch,omitempty"` // empty means detached HEAD
-	Index     string               `json:"index_sha256"`
-}
+type commitCheckout = core.CommitCheckout
+type commitEdit = core.CommitEdit
 
 func (g commitGit) command(ctx context.Context, env []string, args ...string) *exec.Cmd {
 	cmd := exec.CommandContext(ctx, "/usr/bin/git", append([]string{
@@ -131,60 +122,27 @@ func gitExit(err error, status int) bool {
 	return errors.As(err, &e) && e.ExitCode() == status
 }
 
-type commitEdit struct {
-	Path   string
-	Before session.FileState
-	After  session.FileState
-	Parent session.FileIdentity
-	Stage  string
-}
-
-func (e commitEdit) mode() string {
-	if e.After.Mode&0100 != 0 {
-		return "100755"
-	}
-	return "100644"
-}
-
-func (g commitGit) attributableEdits(ctx context.Context, c commitCheckout, checkpoints []session.Checkpoint) ([]commitEdit, error) {
-	var edits []commitEdit
-	for path, change := range session.WorkspaceChanges(checkpoints) {
-		if change.Problem != "" {
-			return nil, errors.New("cannot commit unknown or ambiguous edits")
-		}
-		first, last := change.First.Edit, change.Latest.Edit
-		if first.Before.Bytes == last.After.Bytes && first.Before.Mode == last.After.Mode {
-			continue
-		}
-		edits = append(edits, commitEdit{path, first.Before, last.After, last.Parent, string(first.Staged)})
-	}
-	if len(edits) == 0 {
-		return nil, errors.New("no attributable changes to commit")
-	}
-	sort.Slice(edits, func(i, j int) bool { return edits[i].Path < edits[j].Path })
+func (g commitGit) ValidateEdits(ctx context.Context, c commitCheckout, edits []commitEdit) error {
 	for _, e := range edits {
 		mixed := fmt.Errorf("cannot commit %q: affected path overlaps staged, untracked or pre-existing work", e.Path)
-		if e.Before.Mode != e.After.Mode {
-			return nil, fmt.Errorf("cannot commit %q: unreviewed permission change", e.Path)
-		}
 		before, err := g.hash(ctx, nil, e.Before.Bytes, false)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		base, err := g.run(ctx, nil, "", "ls-tree", "-z", c.Base, "--", e.Path)
-		if err != nil || base != e.mode()+" blob "+before+"\t"+e.Path+"\x00" {
-			return nil, mixed
+		if err != nil || base != e.Mode()+" blob "+before+"\t"+e.Path+"\x00" {
+			return mixed
 		}
 		stage, err := g.run(ctx, nil, "", "ls-files", "--stage", "-z", "--", e.Path)
-		if err != nil || stage != e.Stage || stage != e.mode()+" "+before+" 0\t"+e.Path+"\x00" {
-			return nil, mixed
+		if err != nil || stage != e.Stage || stage != e.Mode()+" "+before+" 0\t"+e.Path+"\x00" {
+			return mixed
 		}
 		flags, err := g.run(ctx, nil, "", "ls-files", "--debug", "--", e.Path)
 		if err != nil || !strings.HasSuffix(flags, "\tflags: 0\n") {
-			return nil, fmt.Errorf("cannot commit %q: unsupported Git index flags", e.Path)
+			return fmt.Errorf("cannot commit %q: unsupported Git index flags", e.Path)
 		}
 	}
-	return edits, verifyCommitFiles(g.workspace, edits)
+	return verifyCommitFiles(g.workspace, edits)
 }
 
 func verifyCommitFiles(workspace string, edits []commitEdit) error {
@@ -242,6 +200,33 @@ func (g commitGit) hash(ctx context.Context, env []string, contents string, writ
 type commitCandidate struct {
 	dir, tree, nextIndex, entries string
 	edits                         []commitEdit
+	git                           commitGit
+	checkout                      commitCheckout
+}
+
+func (c commitCandidate) Close() error       { return os.RemoveAll(c.dir) }
+func (c commitCandidate) Tree() string       { return c.tree }
+func (c commitCandidate) VerifyFiles() error { return verifyCommitFiles(c.git.workspace, c.edits) }
+func (g commitGit) Inspect(ctx context.Context) (core.CommitCheckout, error) {
+	c, _, err := g.inspect(ctx)
+	return c, err
+}
+func (g commitGit) ReadCommit(ctx context.Context, id string) (string, error) {
+	return g.run(ctx, nil, "", "cat-file", "commit", id)
+}
+func (g commitGit) IsAncestor(ctx context.Context, base, head string) error {
+	_, err := g.run(ctx, nil, "", "merge-base", "--is-ancestor", base, head)
+	return err
+}
+func (g commitGit) Candidate(ctx context.Context, c commitCheckout, edits []commitEdit) (core.CommitCandidate, error) {
+	live, index, err := g.inspect(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if live != c {
+		return nil, errors.New("commit proposal is stale: checkout, base, branch or index changed")
+	}
+	return g.candidate(ctx, c, index, edits)
 }
 
 func (g commitGit) candidate(ctx context.Context, c commitCheckout, index []byte, edits []commitEdit) (result commitCandidate, err error) {
@@ -265,7 +250,7 @@ func (g commitGit) candidate(ctx context.Context, c commitCheckout, index []byte
 		if err != nil {
 			return result, err
 		}
-		fmt.Fprintf(&entries, "%s %s\t%s\x00", e.mode(), id, e.Path)
+		fmt.Fprintf(&entries, "%s %s\t%s\x00", e.Mode(), id, e.Path)
 	}
 	entryData := entries.String()
 	tree, err := g.buildTree(ctx, c.Base, filepath.Join(dir, "tree-index"), env, entryData)
@@ -279,7 +264,7 @@ func (g commitGit) candidate(ctx context.Context, c commitCheckout, index []byte
 	if err := g.updateIndex(ctx, next, env, entryData); err != nil {
 		return result, err
 	}
-	return commitCandidate{dir, tree, next, entryData, edits}, nil
+	return commitCandidate{dir, tree, next, entryData, edits, g, c}, nil
 }
 
 func (g commitGit) updateIndex(ctx context.Context, index string, env []string, entries string) error {
@@ -306,8 +291,8 @@ func (g commitGit) buildTree(ctx context.Context, base, index string, env []stri
 	return tree, nil
 }
 
-func (g commitGit) publishCommit(ctx context.Context, log *session.Log, gate session.Gate, action commitAction, candidate commitCandidate, verify func() error) error {
-	c := action.Checkout
+func (candidate commitCandidate) WithLock(ctx context.Context, verify func() error, policy func(core.CommitTransaction) error) error {
+	c := candidate.checkout
 	index := filepath.Join(c.GitDir, "index")
 	lock := index + ".lock"
 	indexInfo, err := os.Lstat(index)
@@ -349,74 +334,72 @@ func (g commitGit) publishCommit(ctx context.Context, log *session.Log, gate ses
 	if err := f.Close(); err != nil {
 		return err
 	}
-	if gate.Status == session.GatePending {
-		if err := log.DecideGate(gate.ID, CommitGate, gate.Fingerprint, true); err != nil {
-			return err
+	tx := &commitTransaction{candidate: candidate, ownsLock: ownsLock, lock: lock, index: index}
+	defer func() {
+		if tx.ref != nil {
+			tx.ref.close()
 		}
-	}
-	finish, err := log.StartGate(gate.ID, CommitGate, gate.Fingerprint)
-	if err != nil {
-		return err
-	}
-	failed := func(err error) error {
-		if recordErr := finish(CommitOutcome{Error: err.Error()}); recordErr != nil {
-			return errors.Join(err, recordErr)
-		}
-		return err
-	}
-	// Only now write objects in the repository. Rebuild rather than allowing
-	// the live index or worktree (including clean filters) to supply any bytes.
+	}()
+	return policy(tx)
+}
+
+type commitTransaction struct {
+	candidate   commitCandidate
+	ownsLock    func() bool
+	lock, index string
+	ref         *commitRef
+}
+
+func (t *commitTransaction) Prepare(ctx context.Context, approvedMessage string) (string, error) {
+	candidate := t.candidate
+	g, c := candidate.git, candidate.checkout
+	// Only after the inward start receipt may repository objects be written.
 	for _, edit := range candidate.edits {
 		if _, err := g.hash(ctx, nil, edit.After.Bytes, true); err != nil {
-			return failed(err)
+			return "", err
 		}
 	}
 	tree, err := g.buildTree(ctx, c.Base, filepath.Join(candidate.dir, "publish-index"), nil, candidate.entries)
 	if err != nil || tree != candidate.tree {
-		return failed(errors.New("repository tree differs from the approved candidate"))
+		return "", errors.New("repository tree differs from the approved candidate")
 	}
-	out, err := g.run(ctx, nil, action.Message, "commit-tree", tree, "-p", c.Base, "-F", "-")
+	out, err := g.run(ctx, nil, approvedMessage, "commit-tree", tree, "-p", c.Base, "-F", "-")
 	commit := strings.TrimSuffix(out, "\n")
 	if err != nil || !validObjectID(commit) {
-		return failed(errors.New("could not create the commit object; configure user.name and user.email in this repository"))
+		return "", errors.New("could not create the commit object; configure user.name and user.email in this repository")
 	}
 	raw, err := g.run(ctx, nil, "", "cat-file", "commit", commit)
 	headers, message, delimiter := strings.Cut(raw, "\n\n")
-	if err != nil || !delimiter || message != action.Message || !strings.HasPrefix(headers, "tree "+tree+"\nparent "+c.Base+"\n") {
-		return failed(errors.New("commit object differs from the approved message, tree or base"))
+	if err != nil || !delimiter || message != approvedMessage || !strings.HasPrefix(headers, "tree "+tree+"\nparent "+c.Base+"\n") {
+		return "", errors.New("commit object differs from the approved message, tree or base")
 	}
-	// A prepared update of HEAD locks HEAD and (if attached) its referent.
-	// Recheck the symbolic branch under that lock, not merely its old OID:
-	// a concurrent switch to another branch at the same OID must not pass.
-	tx, err := g.prepareCommitRef(ctx, c.Base, commit)
+	t.ref, err = g.prepareCommitRef(ctx, c.Base, commit)
 	if err != nil {
-		return failed(err)
+		return "", err
 	}
-	defer tx.close()
 	refLocks := []string{filepath.Join(c.GitDir, "HEAD.lock")}
 	if c.Branch != "" {
 		refLocks = append(refLocks, filepath.Join(c.CommonDir, c.Branch)+".lock")
 	}
 	for _, path := range refLocks {
 		if info, err := os.Lstat(path); err != nil || !info.Mode().IsRegular() {
-			return failed(errors.New("cannot verify that Git locked the approved HEAD and branch"))
+			return "", errors.New("cannot verify that Git locked the approved HEAD and branch")
 		}
 	}
-	if err := verify(); err != nil {
-		return failed(err)
+	return commit, nil
+}
+
+func (t *commitTransaction) Publish(ctx context.Context) error {
+	if !t.ownsLock() || ctx.Err() != nil {
+		return errors.New("Git index lock lost or commit canceled before publication")
 	}
-	if !ownsLock() || ctx.Err() != nil {
-		return failed(errors.New("Git index lock lost or commit canceled before publication"))
+	if err := t.ref.send("commit"); err != nil {
+		return fmt.Errorf("%w: Git did not confirm the ref update; inspect Git before continuing", core.ErrCommitPublicationUnknown)
 	}
-	// Git cannot atomically publish a ref and an index together. Once the
-	// ref update is attempted, any uncertain or partial result stays UNKNOWN.
-	if err := tx.send("commit"); err != nil {
-		return errors.New("commit outcome unknown: Git did not confirm the ref update; inspect Git before continuing")
+	if !t.ownsLock() || os.Rename(t.lock, t.index) != nil {
+		return fmt.Errorf("%w: ref updated but index publication could not be confirmed; inspect Git before continuing", core.ErrCommitPublicationUnknown)
 	}
-	if !ownsLock() || os.Rename(lock, index) != nil {
-		return errors.New("commit outcome unknown: ref updated but index publication could not be confirmed; inspect Git before continuing")
-	}
-	return finish(CommitOutcome{Commit: commit})
+	return nil
 }
 
 type commitRef struct {

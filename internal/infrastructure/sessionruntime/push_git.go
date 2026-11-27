@@ -1,4 +1,4 @@
-package app
+package sessionruntime
 
 import (
 	"bytes"
@@ -14,10 +14,10 @@ import (
 	"regexp"
 	"strings"
 	"syscall"
+	core "thrasymedes/internal/usecase/session"
 )
 
 var (
-	pushSessionID    = regexp.MustCompile(`^[0-9a-f]{32}$`)
 	githubPushURL    = regexp.MustCompile(`^https://github\.com/[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9_.-]+\.git$`)
 	loosePushObject  = regexp.MustCompile(`^objects/[0-9a-f]{2}/[0-9a-f]{38}$`)
 	packedPushObject = regexp.MustCompile(`^objects/pack/pack-[0-9a-f]{40}\.(pack|idx)$`)
@@ -35,7 +35,41 @@ func validGitHubPushURL(s string) bool {
 	return repo != "" && repo != "." && repo != ".."
 }
 
+type pushAction = core.PushAction
+
 type pushGit struct{ dir string }
+
+// pushRepository binds the private snapshot and transport, never gate policy.
+type pushRepository struct {
+	git           pushGit
+	admin, common string
+	remote        pushTransport
+}
+type pushTransport interface {
+	observe(context.Context, pushGit, string, string) (string, error)
+	publish(context.Context, pushGit, pushAction) error
+}
+
+func (p *pushRepository) Close() error { return os.RemoveAll(p.git.dir) }
+func (p *pushRepository) Snapshot(ctx context.Context, branch string) (core.PushAction, error) {
+	return p.git.snapshot(ctx, p.admin, p.common, branch)
+}
+func (p *pushRepository) Observe(ctx context.Context, target, branch string) (string, error) {
+	return p.remote.observe(ctx, p.git, target, branch)
+}
+func (p *pushRepository) IsAncestor(ctx context.Context, base, head string) (bool, error) {
+	_, err := p.git.run(ctx, "merge-base", "--is-ancestor", base, head)
+	if gitExit(err, 1) {
+		return false, nil
+	}
+	return err == nil, err
+}
+func (p *pushRepository) Outgoing(ctx context.Context, head, base string) ([]string, error) {
+	return p.git.outgoing(ctx, head, base)
+}
+func (p *pushRepository) Publish(ctx context.Context, action core.PushAction) error {
+	return p.remote.publish(ctx, p.git, action)
+}
 
 func newPushGit(ctx context.Context) (pushGit, error) {
 	dir, err := os.MkdirTemp("", "thras-push-")
@@ -269,32 +303,16 @@ func (g pushGit) snapshot(ctx context.Context, adminPath, commonPath, branch str
 	return action, nil
 }
 
-func (g pushGit) outgoing(ctx context.Context, head, base string, receipts map[string]string) ([]outgoingCommit, error) {
+func (g pushGit) outgoing(ctx context.Context, head, base string) ([]string, error) {
 	args := []string{"rev-list", "--topo-order", "--reverse", head}
 	if base != "" {
-		if !pushOID(base) {
-			return nil, errors.New("invalid remote branch object ID")
-		}
-		if _, err := g.run(ctx, "merge-base", "--is-ancestor", base, head); err != nil {
-			return nil, errors.New("push would not be a fast-forward")
-		}
 		args = append(args, "^"+base)
 	}
 	raw, err := g.run(ctx, args...)
 	if err != nil {
 		return nil, err
 	}
-	var commits []outgoingCommit
-	for _, oid := range strings.Fields(string(raw)) {
-		if !pushOID(oid) || receipts[oid] == "" {
-			return nil, fmt.Errorf("unreviewed outgoing commit %s; refusing push", oid)
-		}
-		commits = append(commits, outgoingCommit{oid, receipts[oid]})
-	}
-	if len(commits) == 0 {
-		return nil, errors.New("no outgoing commits")
-	}
-	return commits, nil
+	return strings.Fields(string(raw)), nil
 }
 
 type githubPush struct{}
