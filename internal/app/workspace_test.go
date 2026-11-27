@@ -17,7 +17,7 @@ import (
 func TestWorkspaceLSPRequiresExplicitOptIn(t *testing.T) {
 	_, err := app.QueryWorkspaceLSP(t.Context(), app.WorkspaceRequest{Workspace: t.TempDir()}, app.LSPRequest{}, false, func() {
 		t.Fatal("about to enable the language server without consent")
-	})
+	}, sessionruntime.LSPDependencies())
 	if err == nil || !strings.Contains(err.Error(), "LSP is disabled") {
 		t.Fatalf("query without consent: %v", err)
 	}

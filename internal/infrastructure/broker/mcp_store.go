@@ -12,14 +12,13 @@ import (
 	"regexp"
 	"strings"
 	"syscall"
+
+	values "thrasymedes/internal/domain/mcp"
 )
 
-var (
-	mcpServerName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{0,62}$`)
-	mcpToolName   = regexp.MustCompile(`^[A-Za-z0-9_.-]{1,128}$`)
-)
+var mcpToolName = regexp.MustCompile(`^[A-Za-z0-9_.-]{1,128}$`)
 
-func validMCPServer(name string) bool { return mcpServerName.MatchString(name) }
+func validMCPServer(name string) bool { return values.ValidServerName(name) }
 func validMCPTool(name string) bool   { return mcpToolName.MatchString(name) }
 
 func OpenMCP(workspace string, secrets ...string) (*MCP, error) {
@@ -171,7 +170,8 @@ func readMCPGrant(root *os.Root, name string) (MCPGrant, error) {
 	return grant, nil
 }
 
-func (b *MCP) save(grant MCPGrant) error {
+// Save persists exactly the inventory approved by the use case.
+func (b *MCP) Save(grant MCPGrant) error {
 	raw, err := json.Marshal(grant)
 	if err != nil || len(raw) > mcpMaxStore {
 		return errors.New("MCP grant exceeds storage limits")
