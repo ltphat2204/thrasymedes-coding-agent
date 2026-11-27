@@ -52,8 +52,8 @@ type Workspace interface {
 }
 
 // Dependencies reuse the session identity and journal runtime. No resolver may
-// substitute enclosing-workspace discovery for ExactWorkspace. Diff is an
-// explicit transition until ticket 05 moves its review/display orchestration.
+// substitute enclosing-workspace discovery for ExactWorkspace. Patch rendering
+// receives only the checkpoint snapshots selected by the inward diff policy.
 type Dependencies struct {
 	ExactWorkspace     func(string) (string, error)
 	Identify           func(string) (core.WorkspaceIdentity, error)
@@ -61,7 +61,7 @@ type Dependencies struct {
 	OpenJournal        func(string, core.WorkspaceIdentity) (UndoJournal, error)
 	OpenWorkspace      func(string, *values.Header, ...string) (Workspace, error)
 	Discover           func(string) (Project, error)
-	WriteDiff          func(context.Context, io.Writer, []values.Checkpoint) error
+	RenderPatch        core.PatchRenderer
 }
 
 func (d Dependencies) inspect(req Request, requireSession bool) (string, Workspace, []values.Checkpoint, error) {
@@ -135,10 +135,7 @@ func WriteDiff(ctx context.Context, req Request, w io.Writer, d Dependencies) er
 		return err
 	}
 	defer tools.Close()
-	if d.WriteDiff == nil {
-		return errors.New("workspace diff capability is required")
-	}
-	return d.WriteDiff(ctx, w, checkpoints)
+	return core.WriteCheckpointDiff(ctx, w, checkpoints, d.RenderPatch, true)
 }
 
 type UndoRequest struct {

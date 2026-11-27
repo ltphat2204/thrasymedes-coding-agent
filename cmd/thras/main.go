@@ -34,7 +34,7 @@ func entrypoint(args []string, stdout, stderr io.Writer, transport http.RoundTri
 }
 
 // applicationDependencies is manual composition, including explicit transitions
-// for review/commit until tickets 05/06 migrate those policies inward.
+// for Git publication until ticket 06 migrates that policy inward.
 func applicationDependencies() core.Dependencies {
 	deps := sessionruntime.Dependencies()
 	deps.Workflow.OpenSession = func(ctx context.Context, cfg core.Config) (*core.Session, error) {
@@ -44,8 +44,6 @@ func applicationDependencies() core.Dependencies {
 		}
 		return s.Session, nil
 	}
-	deps.Workflow.Review = app.Review
-	deps.Workflow.ShowReview = app.ShowWorkspaceReview
 	deps.Workflow.CommitProposal = app.CommitProposal
 	deps.Workflow.CheckTicketCheckout = app.CheckTicketCheckout
 	deps.Workflow.VerifyTicketCommit = app.VerifyTicketCommit

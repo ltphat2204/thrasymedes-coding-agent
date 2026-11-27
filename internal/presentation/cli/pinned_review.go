@@ -48,7 +48,7 @@ func reviewCommand(ctx context.Context, args []string, stdout, stderr io.Writer,
 		if len(args) != 2 {
 			return invalid()
 		}
-		report, err = app.ShowReview(args[1])
+		report, err = app.ShowReview(args[1], dependencies)
 	default:
 		return invalid()
 	}

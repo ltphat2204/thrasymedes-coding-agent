@@ -554,7 +554,7 @@ func runTicketWorkflow(ctx context.Context, log Journal, tools PlanningWorkspace
 	if turn.Outcome.Status != "completed" {
 		return result, nil
 	}
-	id, review, err := opts.Dependencies.Workflow.Review(ctx, WorkflowReviewRequest{Dependencies: opts.Dependencies, Workspace: workspace, WorkflowSource: cfg.WorkflowSource, SourceSession: sourceID, Spec: next.Spec, PlanSpec: planSpec, Standards: state.Plan.Standards, Acceptance: next.Acceptance, Provider: state.Provider, Endpoint: state.Endpoint, Model: state.Model, OpenAIKey: key, Transport: opts.Transport, CodeExecutable: opts.CodeExecutable})
+	id, review, err := Review(ctx, ReviewRequest{Dependencies: opts.Dependencies, Workspace: workspace, WorkflowSource: cfg.WorkflowSource, SourceSession: sourceID, Spec: next.Spec, PlanSpec: planSpec, Standards: state.Plan.Standards, Acceptance: next.Acceptance, Provider: state.Provider, Endpoint: state.Endpoint, Model: state.Model, OpenAIKey: key, Transport: opts.Transport, CodeExecutable: opts.CodeExecutable})
 	if err != nil {
 		return fail(err)
 	}
@@ -576,7 +576,7 @@ func runTicketWorkflow(ctx context.Context, log Journal, tools PlanningWorkspace
 
 func acceptWorkflowTicket(ctx context.Context, log Journal, gate session.Gate, tools PlanningWorkspace, info WorkspaceIdentity, action TicketQAAction, key string, draft *PlanDraft, next *workflowTicket, deps Dependencies) (ticketAccepted, error) {
 	var result ticketAccepted
-	report, err := deps.Workflow.ShowReview(log.Metadata().Workspace, action.Review)
+	report, err := ShowWorkspaceReview(log.Metadata().Workspace, action.Review, deps)
 	if err != nil {
 		return result, err
 	}
@@ -588,7 +588,11 @@ func acceptWorkflowTicket(ctx context.Context, log Journal, gate session.Gate, t
 		return result, err
 	}
 	defer source.Close()
-	_, live, err := deps.Workflow.PinReviewSource(ctx, action.Implementation, info)
+	reviewSource, ok := source.(ReviewSource)
+	if !ok {
+		return result, errors.New("review source evidence is required")
+	}
+	_, live, err := PinReviewEvidence(ctx, action.Implementation, reviewSource, deps.Review.RenderPatch)
 	if err != nil {
 		return result, err
 	}

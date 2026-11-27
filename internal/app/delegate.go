@@ -212,7 +212,7 @@ func (d *delegateBroker) parse(raw string) ([]assignment, error) {
 
 func (d *delegateBroker) runChild(ctx context.Context, child *session.Log, job assignment, approve agent.Approve) (agent.Outcome, string) {
 	failed := func(message string) agent.Outcome { return agent.Outcome{Status: "failed", Error: message} }
-	var pinned session.Event
+	var pinned core.Record
 	var setupErr error
 	tools, err := broker.OpenForSession(child.Header.Workspace, "", child.Header, d.parent.Secrets...)
 	budget := childCalls
@@ -257,7 +257,7 @@ func (d *delegateBroker) runChild(ctx context.Context, child *session.Log, job a
 		prompt, _ := json.Marshal(job)
 		guidance := "\nYou are a delegated coding child. Use only your assignment, selected context and allowed tools. Summarize findings and cite file paths; never output credentials."
 		if pinned.ID != "" {
-			prompt, guidance, approve = pinned.Data, reviewInstructions, nil
+			prompt, guidance, approve = pinned.Data, core.ReviewInstructions, nil
 		}
 		window := agent.TurnContext{Budget: d.parent.Budget, ModelLimit: childModels, ToolBudget: &budget, OutputBytes: 2048, RecordRequests: true, Guidance: guidance}
 		if child.Header.Provider == "chatgpt" {
@@ -282,7 +282,7 @@ func (d *delegateBroker) runChild(ctx context.Context, child *session.Log, job a
 			out = agent.Turn(ctx, model, tools, approve, nil, string(prompt), task, emit, window)
 		}
 		if pinned.ID != "" && out.Status == "completed" {
-			parsed, err := parseReview(childSession.redact(out.Text))
+			parsed, err := core.ParseReview(childSession.redact(out.Text))
 			if err != nil {
 				out = failed(err.Error())
 			} else {
@@ -297,7 +297,7 @@ func (d *delegateBroker) runChild(ctx context.Context, child *session.Log, job a
 		return failed("could not journal delegated outcome"), ""
 	}
 	if findings != nil {
-		report, err := child.RecordReviewFindings(pinned, *findings)
+		report, err := child.EvidenceView().RecordReviewFindings(pinned, *findings)
 		if err != nil {
 			return failed("could not journal delegated review"), evidence
 		}
@@ -306,21 +306,21 @@ func (d *delegateBroker) runChild(ctx context.Context, child *session.Log, job a
 	return out, evidence
 }
 
-func (d *delegateBroker) pinChildReview(ctx context.Context, child *session.Log, tools *broker.Workspace, review delegatedReview) (session.Event, error) {
+func (d *delegateBroker) pinChildReview(ctx context.Context, child *session.Log, tools *broker.Workspace, review delegatedReview) (core.Record, error) {
 	info, err := tools.Identity()
 	if err != nil {
-		return session.Event{}, err
+		return core.Record{}, err
 	}
 	header, inputs, err := session.PinReviewSource(ctx, review.Source, info)
 	if err != nil {
-		return session.Event{}, err
+		return core.Record{}, err
 	}
 	if header.Delegated == nil || header.Delegated.Mode != session.WriterChild || header.Delegated.Parent != d.parent.ID() || header.Delegated.ParentTask != d.task || inputs.Patch == "" {
-		return session.Event{}, errors.New("review requires a nonempty, attributable patch from this task's completed writer")
+		return core.Record{}, errors.New("review requires a nonempty, attributable patch from this task's completed writer")
 	}
 	inputs.ParentChecks, err = d.parent.log.HistoricalTaskChecks(d.task)
 	if err != nil {
-		return session.Event{}, err
+		return core.Record{}, err
 	}
-	return pinReview(child, tools, ReviewRequest{Spec: review.Spec, Standards: review.Standards, Acceptance: review.Acceptance}, inputs, d.parent.redact)
+	return core.PinReviewInputs(child.EvidenceView(), tools, ReviewRequest{Spec: review.Spec, Standards: review.Standards, Acceptance: review.Acceptance}, inputs, d.parent.redact)
 }

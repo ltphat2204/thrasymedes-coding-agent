@@ -3,7 +3,6 @@ package session
 import (
 	"context"
 	"errors"
-	"net/http"
 
 	values "thrasymedes/internal/domain/session"
 	"thrasymedes/internal/usecase/agent"
@@ -24,7 +23,7 @@ type PlanningWorkspace interface {
 	PlanningReader() PlanningReader
 	PlanningRevision(context.Context) (string, error)
 	CheckPlanningInputs(map[string]string) error
-	PinReviewArtifact(string) agent.ToolResult
+	ReviewArtifacts
 }
 
 func (s *Session) planningWorkspace() PlanningWorkspace { return s.Tools.(PlanningWorkspace) }
@@ -43,12 +42,9 @@ type WorkflowDependencies struct {
 	ExactWorkspace  func(string) (string, error)
 	ReadManifest    func(workspace, path string) ([]byte, error)
 	InspectWorkflow func(id, task string, identity WorkspaceIdentity) (values.Header, values.WorkflowHistory, error)
-	PinReviewSource func(context.Context, string, WorkspaceIdentity) (values.Header, values.ReviewInputs, error)
 	ReviewedChanges func(Journal, Workspace) ([]ReviewedChange, error)
 
-	// Explicit transitions until tickets 05/06 migrate review and Git policy.
-	Review              func(context.Context, WorkflowReviewRequest) (string, values.ReviewReport, error)
-	ShowReview          func(workspace, id string) (values.ReviewReport, error)
+	// Explicit Git transitions until ticket 06 migrates publication policy.
 	CommitProposal      func(context.Context, WorkflowCommitRequest) (values.Gate, error)
 	CheckTicketCheckout func(context.Context, string) error
 	VerifyTicketCommit  func(context.Context, string, string, string) error
@@ -62,17 +58,4 @@ var ErrNoWorkflowCommitProposal = errors.New("no commit proposal for that sessio
 
 type WorkflowCommitRequest struct {
 	Operation, Workspace, SessionID, ReviewID, Message, Fingerprint string
-}
-
-type WorkflowReviewRequest struct {
-	Dependencies                   Dependencies
-	Workspace, SourceSession, Spec string
-	PlanSpec                       string
-	WorkflowSource                 *values.Header
-	Standards                      []string
-	Acceptance                     []string
-	Provider, Endpoint             string
-	Model, OpenAIKey               string
-	Transport                      http.RoundTripper
-	CodeExecutable                 string
 }
