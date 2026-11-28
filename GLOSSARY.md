@@ -59,10 +59,13 @@ A session works in the developer's existing checkout, which may already contain 
 A separate checkout assigned to a session on a task branch. It starts without the developer's uncommitted changes and is not a sandbox.
 
 **Agent-only change**:
-A change attributable to a completed, approved agent edit, including an edit made through Code Mode. User edits, project-check side effects, and unknown tool outcomes are not agent-only changes.
+A change attributable to a completed, authorized agent edit, including an approved edit made through Code Mode. User edits, project-check side effects, and unknown tool outcomes are not agent-only changes.
 
 **Workspace checkpoint**:
-A record of a completed, approved edit and the before-and-after state needed to determine whether it can be undone. One checkpoint covers one file edit, not a whole turn or Code Mode script.
+A record of a completed, authorized edit and the before-and-after state needed to determine whether it can be undone. One checkpoint covers one file edit, not a whole turn or Code Mode script.
+
+**Session auto-write**:
+An explicit authorization when starting a session for the main agent to make eligible direct file edits without per-edit approval. It does not authorize commands or Git actions and does not carry over on resume.
 
 **Handoff**:
 A durable record of a completed work unit's decisions, recorded verification evidence, and next work that a developer can carry into a fresh session in the same workspace. It does not transfer approvals.

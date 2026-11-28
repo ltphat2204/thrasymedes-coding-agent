@@ -1,7 +1,7 @@
 # PRD-0001 — Thrasymedes
 
 - **Status**: Draft
-- **Revision**: 0.21
+- **Revision**: 0.22
 - **Source**: [RFC-0001](rfc.md)
 - **Evaluation input**: [Evaluation case catalog](../../../evals/case-catalog.yaml)
 
@@ -31,7 +31,7 @@ Thrasymedes targets the author and a small group of opt-in developers working on
 | PR-06 | Apply project instructions and workspace skills, let developers approve reviewed MCP tools once, support observational hooks and bounded coding docs, and let developers manage project memory and explain scoped preferences. See [MCP approval ADR](../../adr/0012-pin-mcp-approval-to-reviewed-tools.md). | [M5](../../milestones/0006-skills-mcp-hooks-and-memory.md) |
 | PR-07 | Select an explainable workflow by default using the M5 preference snapshot, keeping trivial work direct. Use fresh contexts for tickets and review. Persist human gates, protect Git-backed tasks from unapproved actions, and require separate approval for per-ticket commits, pushes, and PR creation. | [M6](../../milestones/0007-workflow-and-git-approvals.md); [ADR-0013](../../adr/0013-enforce-git-approvals-from-task-start.md) |
 | PR-08 | Let developers opt into bounded foreground delegation on a CLI task. Permit concurrent read-only work and one writer per workspace without waiving approvals. Make child scopes, results, traces, and usage/cost inspectable after a stop. | [M7](../../milestones/0008-lightweight-delegation.md); [ADR-0006](../../adr/0006-stage-coding-delegation.md) |
-| PR-09 | Deliver a full-screen TUI after CLI and core stabilization. Preserve the same permissions, sessions, and approval semantics as the CLI. | M9 |
+| PR-09 | Deliver a transcript-first full-screen TUI after CLI and core stabilization. Preserve the same permissions, sessions, and approval semantics as the CLI, including a shared [explicit auto-write opt-in](../../adr/0024-scope-session-auto-write-to-direct-edits.md) for eligible direct edits without weakening command or Git gates. | [M9](../../milestones/0011-full-screen-tui.md) |
 
 ## Delivery and success criteria
 

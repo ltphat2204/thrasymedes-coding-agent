@@ -1,6 +1,6 @@
 # ATS-0001 — Thrasymedes acceptance test specification
 
-**Status:** Draft · **Revision:** 0.28
+**Status:** Draft · **Revision:** 0.29
 
 Source requirements are in the [SRS](srs.md) and expected behavior is in the [FSD](fsd.md). Section numbers from RFC-0001 v0.9 are retained for traceability. The cases and phase gates below describe planned evidence.
 
@@ -142,12 +142,12 @@ Deferred private comparison only: these [ADR 0019](../../adr/0019-scope-gpt-disc
 
 ### M9 — Required full-screen TUI
 
-Start after M8 exit. Use the same application/event APIs for streaming chat, code diff review, approval/commit gates, provider routes/accounts, context meter, code traces, active child coding tasks and workflow/ticket status. Verify internally; external developer feedback is not an M9 prerequisite.
+Start after M8 exit. Use the same application/event APIs for the transcript-first TUI, streaming chat, code diff review, approval/commit gates, and Stop/resume. Use local slash commands for session navigation, provider routes/accounts and ChatGPT login/logout, context meter, code traces, active child coding tasks, and workflow/ticket status. Verify internally; external developer feedback is not an M9 prerequisite. See the [working spec](../../../.scratch/m9-full-screen-tui/spec.md) for planned deterministic coverage.
 
 | ID | Scenario and expected evidence | Requirements and behavior |
 |---|---|---|
 | M9-AC-01 | On the intended macOS build, complete a real end-to-end task through the TUI. Observe progress and review the diff before approval; verify the result independently. | [SR-09](srs.md#sr-09), [FSD §7.2](fsd.md#72-tui-acceptance-gate) |
-| M9-AC-02 | Verify CLI-equivalent permissions and sessions. Approval is bound to the reviewed action, denial leaves the workspace unchanged, stop halts active work, and recovery does not replay applied actions. Verify the actual workspace state. | [SR-04](srs.md#sr-04), [SR-09](srs.md#sr-09), [FSD §7.2](fsd.md#72-tui-acceptance-gate) |
+| M9-AC-02 | Verify CLI-equivalent permissions and sessions on the intended build. In default mode, approval is bound to the reviewed action and denying an edit leaves the workspace unchanged. Under the explicit auto-write opt-in, only eligible direct edits skip individual approval; denied commands do not run, protected actions retain their gates, and resume does not inherit the opt-in. Stop halts active work, and recovery does not replay applied actions. Verify actual workspace and process effects, not just presentation output. | [SR-04](srs.md#sr-04), [SR-09](srs.md#sr-09), [FSD §7.2](fsd.md#72-tui-acceptance-gate), [FSD §7.3](fsd.md#73-m9-session-auto-write) |
 
 **Preparatory evidence only (not TUI acceptance):** [Pinned final core verification](../../../.scratch/clean-architecture/verification.md) records candidate `9d30b5f` on Go 1.25.5/darwin-arm64: full deterministic suite **261 top-level passes**, relevant race gates **15 passes**, and separately enabled real 45/60-second deadline gates passed. The unprovisioned independent TS-01 toolchain gate is explicitly skipped, not claimed. Historical ticket results retain their original commit attribution; the following scenarios were rerun on this candidate.
 
@@ -159,7 +159,7 @@ Start after M8 exit. Use the same application/event APIs for streaming chat, cod
 | Gates and delegation | [Workflow](../../../internal/app/ticket_workflow_test.go): dependency order, persistent pending QA and interrupted-attempt refusal. [Delegated writers/reviewers](../../../cmd/thras/delegate_writer_test.go) and [crash recovery](../../../cmd/thras/m7_gate_test.go): exact scope, separate direct/nested approval, leases, parent/task-bound review and unknown/no-replay. |
 | Replaceable ports; complete source enforcement | [Independent adapters](../../../internal/app/session_ports_test.go) exercise the shared Open/Turn with non-sessionruntime implementations and no panic. [All-source import/I/O guard](../../../internal/package_boundaries_test.go), [negative/positive sensitivity](../../../internal/package_boundaries_guard_test.go), and [whole-app ownership](../../../internal/final_orchestration_test.go) include app, unknown roots and platform/build-tag source. |
 
-This supports [ADR 0023](../../adr/0023-share-the-application-and-tool-broker-between-presentations.md) and the actual [SAD tree](sad.md#5-go-package-and-module-boundaries). **M9-AC-01 and M9-AC-02 above remain unchanged and pending**: offline core verification does not demonstrate an actual full-screen macOS TUI task, TUI stop/recovery or internal acceptance.
+This supports [ADR 0023](../../adr/0023-share-the-application-and-tool-broker-between-presentations.md) and the actual [SAD tree](sad.md#5-go-package-and-module-boundaries). **M9-AC-01 and M9-AC-02 above remain pending**: offline core verification does not demonstrate an actual full-screen macOS TUI task, TUI stop/recovery or internal acceptance.
 
 <a id="m85--level-2-small-developer-pilot-cli-not-a-third-architecture-milestone"></a>
 

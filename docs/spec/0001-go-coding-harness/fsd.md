@@ -1,6 +1,6 @@
 # FSD-0001 — Thrasymedes functional specification
 
-**Status:** Draft · **Revision:** 0.27
+**Status:** Draft · **Revision:** 0.28
 
 Describes behavior and interfaces for the [system requirements](srs.md). The [ATS](ats.md) defines acceptance evidence. See the [SAD](sad.md) for component architecture and shared interfaces. Section numbers from RFC-0001 v0.9 are retained for traceability. Code samples are design illustrations.
 
@@ -245,22 +245,9 @@ For provider conformance tests, stub network responses and cover each dialect in
 
 **CLI now:** `thras chat` is line-oriented; `thras run` executes a task and prints streaming progress; `thras run --output jsonl` produces typed machine-readable events; `thras --non-interactive` refuses approval-gated operations instead of silently approving. Include `--verbose` and trace references rather than dumping raw tool output into terminal/model context.
 
-**TUI later (required):** start only after M0–M8 core and CLI reliability gates pass. Candidate implementation: Bubble Tea or equivalent Go terminal library. TUI supports streaming chat, tool timeline, approvals, diff viewer, session navigation, context/token meter, workflow/profile explanation, active skills/MCP panel and trace drill-down.
+**TUI later (required):** start after the M8 CLI reliability gate. Spike Bubble Tea or an equivalent Go terminal library on macOS. The primary view is a streaming transcript with a composer and compact status. Reviews and approvals appear in context; local slash commands open secondary views. Context/token usage, workflow/profile and ticket status, active child sessions, skills/MCP information, and bounded trace detail are available without a permanent dashboard. `/login` and `/logout` reuse the application’s ChatGPT account operations while idle; logout requires confirmation. See the [M9 working spec](../../../.scratch/m9-full-screen-tui/spec.md) for the interaction contract.
 
-Both clients use application use cases, not direct access to `agent/` internals:
-
-```go
-type Application interface {
-    StartTask(ctx context.Context, cmd StartTask) (TaskID, error)
-    SubmitUserMessage(ctx context.Context, id TaskID, text string) error
-    DecideApproval(ctx context.Context, id TaskID, decision ApprovalDecision) error
-    CancelTask(ctx context.Context, id TaskID) error
-    Subscribe(ctx context.Context, id TaskID) (<-chan AppEvent, error)
-    GetSnapshot(ctx context.Context, id TaskID) (TaskSnapshot, error)
-}
-```
-
-Events: `task.started`, `model.delta`, `tool.started`, `approval.requested`, `tool.completed`, `context.compacted`, `workflow.changed`, `usage.updated`, `task.finished`. Every task event has a stable event ID, session/task ID, sequence, timestamp and payload schema. Transient text deltas may be coalesced but actions/results are durable.
+Both clients use the shared application session lifecycle, typed turn observer, approval callback, and cancellation context, as described in [ADR 0023](../../adr/0023-share-the-application-and-tool-broker-between-presentations.md). The TUI runs the turn independently of rendering and may coalesce transient deltas, but must preserve action decisions and terminal outcomes. It neither parses the journal nor introduces an event bus. Read-only views use bounded application queries.
 
 **M0 CLI contract:** `internal/app` opens or resumes the session and runs a turn with presentation and approval callbacks. JSONL approval requests expose a title, tool and call ID; decisions reference the approval event, and the formatted review stays on the terminal. Text mode escapes model terminal controls while preserving ordinary text and newlines. `chat` and `resume` reaching EOF without an instruction return a `session.idle` status with the actual session ID, without creating a turn or calling the model. Setup and persistence errors are `cli.error` records with a phase, not fabricated task events. With JSON, line-mode output is an array; an idle status is its sole entry. These status records are not persisted task events.
 
@@ -272,6 +259,11 @@ Verify the gate internally on the intended macOS build, without external partici
 - A user can approve/deny the same tool call from CLI or TUI without duplicate execution.
 - TUI can attach to an existing session, follow streaming events, recover after terminal resize/interruption, and show a bounded trace/diff without loading huge raw logs in memory.
 - CLI remains usable in CI, SSH, pipes, inaccessible terminals and scripts even after TUI ships. `thras run --output jsonl` remains stable; TUI is an additional presentation layer, not the default execution dependency.
+
+### 7.3. M9 session auto-write
+
+Per-edit approval remains the default. [ADR 0024](../../adr/0024-scope-session-auto-write-to-direct-edits.md) adds a planned opt-in for new sessions, applied by the shared Tool Broker on behalf of either presentation. It waives individual prompts only for otherwise-allowed direct edits by the main agent; completed changes are still recorded and reviewable. File scope, stale-edit checks, writer leases, checkpoints, and unknown-outcome handling are unchanged. Resume does not inherit the opt-in. Nested and child edits, restore, command execution, and Git proposals retain their existing policy. The default-mode task in §7.2 still requires a diff review before approval.
+
 ## 8. Main agent loop
 
 ### State machine
@@ -753,7 +745,7 @@ MVP requires **capture + inspect + explicit preference editing**. M5 owns prefer
 
 In M4 mode selection is explicit: default to direct in the existing supported checkout or plain directory. `run` and `chat` accept `--workspace worktree` to start on a separate task branch from the current commit of a conventional Git repository. Persist and verify the selected checkout identity; resume and local session commands require that checkout, not the source checkout. No mode switching, checkout hooks, external filters, submodule setup, dependency installation, or copying unstaged, staged, untracked or ignored user contents. Exit retains the task branch and worktree. Automatic routing and integration are deferred. For commands with an optional `--session ID`, supply the owning ID to operate in a managed worktree.
 
-Each approved broker edit (including a nested Code Mode edit) records exact bounded preimages and postimages, hashes, file modes, the affected path's staged baseline, and source event references in the private session journal. Record intent before publication. Require a durable completion to attribute a change; interruption of an edit or restore leaves the path unknown, even if the expected bytes are present, and never triggers replay. Keep raw checkpoints out of model context and evidence lookup. `thras diff --session ID` reviews recorded transitions, not current `git diff HEAD`; report ambiguous overlap and unknown outcomes separately. `thras git status` describes the live checkout. These local commands make no provider calls.
+Each authorized broker edit (including an approved nested Code Mode edit or an eligible [M9 auto-write](#73-m9-session-auto-write)) records exact bounded preimages and postimages, hashes, file modes, the affected path's staged baseline, and source event references in the private session journal. Record intent before publication. Require a durable completion to attribute a change; interruption of an edit or restore leaves the path unknown, even if the expected bytes are present, and never triggers replay. Keep raw checkpoints out of model context and evidence lookup. `thras diff --session ID` reviews recorded transitions, not current `git diff HEAD`; report ambiguous overlap and unknown outcomes separately. `thras git status` describes the live checkout. These local commands make no provider calls.
 
 In direct mode, explicitly restore one newest unreverted checkpoint for its path only while the current postimage still matches; preserve intervening user changes, file modes, and the Git index. Serialize Thrasymedes mutations within a workspace and revalidate immediately before publishing; external editors need not cooperate. A Code Mode script is **not** a transaction. Test/build side effects and unknown changes are not included in the agent-only diff or automatically undone. See [ADR-0011](../../adr/0011-attribute-workspace-changes-to-completed-edits.md).
 
