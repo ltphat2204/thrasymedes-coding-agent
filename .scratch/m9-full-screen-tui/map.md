@@ -12,6 +12,8 @@ The [working spec](spec.md) and individually numbered [issues](issues/) define d
 
 - [03 — Stop and stay in the session](issues/03-stop-active-turn.md): Ctrl-S cancels only the active turn, preserving transcript/draft/session; stopping lasts until shared core returns. Independent process/flock/receipt evidence and a controlled real pipe-drain window prove cleanup is not claimed early. Ctrl-D/C and SIGINT/SIGTERM cancel, join and restore the terminal. [Evidence, recovery of prior work and limits](03-stop-evidence.md). Ticket 04 separately owns interrupted/unknown-outcome display and no-replay on reopen; no M9 acceptance is claimed.
 
+- [04 — ID-based resume and no replay](issues/04-resume-session-by-id.md): `thras tui --resume SESSION_ID` uses shared Open/UnknownOutcomes, preserving original workspace, route/account and exclusive controller ownership. Reopen alone starts no turn or gate continuation. Deterministic production PTYs prove CLI/TUI history parity, busy/drift refusal, pending/approved gate inactivity, durable-edit sentinel preservation with no second effect, and explicit missing-result unknown recovery. [Evidence and limits](04-resume-evidence.md); repeated tests, targeted race and full regression pass. No live M9 acceptance claimed.
+
 ## Fog
 
 - Offline toolkit, streaming/review and Stop evidence do not establish TUI reopen/recovery or real-task M9 acceptance; see the remaining tickets and [milestone](../../docs/milestones/0011-full-screen-tui.md).

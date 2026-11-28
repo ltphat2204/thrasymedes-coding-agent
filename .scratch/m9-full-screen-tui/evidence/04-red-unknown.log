@@ -1,0 +1,33 @@
+=== RUN   TestTUIResumeMissingEditResultIsUnknownAndNeverReplayed
+    tui_resume_test.go:115: timed out: Unknown tool outcome
+        screen:
+        Session: 5b6d8e47d2ed50a58a8f09b111db8506                                       
+        Route: openai ·  · gpt-4.1-mini                                                 
+        Workspace: /private/var/folders/m9/0zl66hyj73z_6282rhmg77m80000gn/T/TestTUIResum
+        eMissingEditResultIsUnknownAndNeverReplayed1746728371/001                       
+        Resumed locally; waiting for a fresh instruction. No action will be replayed.   
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+        >                                                                               
+        idle · Ctrl-D exit · PgUp/PgDn scroll                                           
+        
+        raw tail: "\x1b]11;?\x1b\\\x1b[6n\x1b[?25l\x1b[?1049h\x1b[2J\x1b[H\x1b[?25l\x1b[?2004h\x1b[H\rSession: 5b6d8e47d2ed50a58a8f09b111db8506                                       \r\nRoute: openai ·  · gpt-4.1-mini                                                 \r\nWorkspace: /private/var/folders/m9/0zl66hyj73z_6282rhmg77m80000gn/T/TestTUIResum\r\neMissingEditResultIsUnknownAndNeverReplayed1746728371/001                       \r\nResumed locally; waiting for a fresh instruction. No action will be replayed.   \r\n                                                                                \r\n                                                                                \r\n                                                                                \r\n                                                                                \r\n                                                                                \r\n                                                                                \r\n                                                                                \r\n                                                                                \r\n                                                                                \r\n                                                                                \r\n                                                                                \r\n                                                                                \r\n                                                                                \r\n                                                                                \r\n                                                                                \r\n                                                                                \r\n                                                                                \r\n>                                                                               \r\nidle · Ctrl-D exit · PgUp/PgDn scroll\x1b[K\x1b[24;H"
+--- FAIL: TestTUIResumeMissingEditResultIsUnknownAndNeverReplayed (5.25s)
+FAIL
+FAIL	thrasymedes/cmd/thras	6.020s
+FAIL

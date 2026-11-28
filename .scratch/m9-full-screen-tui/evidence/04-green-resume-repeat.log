@@ -1,0 +1,182 @@
+=== RUN   TestTUIResumeRefusesBusyCLIControllerWithoutTakingOver
+--- PASS: TestTUIResumeRefusesBusyCLIControllerWithoutTakingOver (0.18s)
+=== RUN   TestTUIResumeDoesNotResolveOrAdvanceHumanGate
+=== RUN   TestTUIResumeDoesNotResolveOrAdvanceHumanGate/pending
+=== RUN   TestTUIResumeDoesNotResolveOrAdvanceHumanGate/approved-but-not-started
+--- PASS: TestTUIResumeDoesNotResolveOrAdvanceHumanGate (0.27s)
+    --- PASS: TestTUIResumeDoesNotResolveOrAdvanceHumanGate/pending (0.13s)
+    --- PASS: TestTUIResumeDoesNotResolveOrAdvanceHumanGate/approved-but-not-started (0.14s)
+=== RUN   TestTUIResumeRefusesWorkspaceRouteCredentialAndCheckDrift
+--- PASS: TestTUIResumeRefusesWorkspaceRouteCredentialAndCheckDrift (0.13s)
+=== RUN   TestTUIResumeKeepsPinnedChatGPTAccountAndRefusesMismatchBeforeRequests
+--- PASS: TestTUIResumeKeepsPinnedChatGPTAccountAndRefusesMismatchBeforeRequests (0.43s)
+=== RUN   TestTUIResumeDurableEditPreservesUserSentinelWithoutReplay
+--- PASS: TestTUIResumeDurableEditPreservesUserSentinelWithoutReplay (0.28s)
+=== RUN   TestTUIResumeMissingEditResultIsUnknownAndNeverReplayed
+--- PASS: TestTUIResumeMissingEditResultIsUnknownAndNeverReplayed (0.25s)
+=== RUN   TestTUIResumeCLIIdentityRouteAndContinueInCLI
+--- PASS: TestTUIResumeCLIIdentityRouteAndContinueInCLI (0.24s)
+=== RUN   TestTUIResumeRefusesBusyCLIControllerWithoutTakingOver
+--- PASS: TestTUIResumeRefusesBusyCLIControllerWithoutTakingOver (0.17s)
+=== RUN   TestTUIResumeDoesNotResolveOrAdvanceHumanGate
+=== RUN   TestTUIResumeDoesNotResolveOrAdvanceHumanGate/pending
+=== RUN   TestTUIResumeDoesNotResolveOrAdvanceHumanGate/approved-but-not-started
+--- PASS: TestTUIResumeDoesNotResolveOrAdvanceHumanGate (0.27s)
+    --- PASS: TestTUIResumeDoesNotResolveOrAdvanceHumanGate/pending (0.12s)
+    --- PASS: TestTUIResumeDoesNotResolveOrAdvanceHumanGate/approved-but-not-started (0.14s)
+=== RUN   TestTUIResumeRefusesWorkspaceRouteCredentialAndCheckDrift
+--- PASS: TestTUIResumeRefusesWorkspaceRouteCredentialAndCheckDrift (0.13s)
+=== RUN   TestTUIResumeKeepsPinnedChatGPTAccountAndRefusesMismatchBeforeRequests
+--- PASS: TestTUIResumeKeepsPinnedChatGPTAccountAndRefusesMismatchBeforeRequests (0.38s)
+=== RUN   TestTUIResumeDurableEditPreservesUserSentinelWithoutReplay
+--- PASS: TestTUIResumeDurableEditPreservesUserSentinelWithoutReplay (0.29s)
+=== RUN   TestTUIResumeMissingEditResultIsUnknownAndNeverReplayed
+--- PASS: TestTUIResumeMissingEditResultIsUnknownAndNeverReplayed (0.26s)
+=== RUN   TestTUIResumeCLIIdentityRouteAndContinueInCLI
+--- PASS: TestTUIResumeCLIIdentityRouteAndContinueInCLI (0.28s)
+=== RUN   TestTUIResumeRefusesBusyCLIControllerWithoutTakingOver
+--- PASS: TestTUIResumeRefusesBusyCLIControllerWithoutTakingOver (0.21s)
+=== RUN   TestTUIResumeDoesNotResolveOrAdvanceHumanGate
+=== RUN   TestTUIResumeDoesNotResolveOrAdvanceHumanGate/pending
+=== RUN   TestTUIResumeDoesNotResolveOrAdvanceHumanGate/approved-but-not-started
+--- PASS: TestTUIResumeDoesNotResolveOrAdvanceHumanGate (0.29s)
+    --- PASS: TestTUIResumeDoesNotResolveOrAdvanceHumanGate/pending (0.15s)
+    --- PASS: TestTUIResumeDoesNotResolveOrAdvanceHumanGate/approved-but-not-started (0.14s)
+=== RUN   TestTUIResumeRefusesWorkspaceRouteCredentialAndCheckDrift
+--- PASS: TestTUIResumeRefusesWorkspaceRouteCredentialAndCheckDrift (0.13s)
+=== RUN   TestTUIResumeKeepsPinnedChatGPTAccountAndRefusesMismatchBeforeRequests
+--- PASS: TestTUIResumeKeepsPinnedChatGPTAccountAndRefusesMismatchBeforeRequests (0.42s)
+=== RUN   TestTUIResumeDurableEditPreservesUserSentinelWithoutReplay
+--- PASS: TestTUIResumeDurableEditPreservesUserSentinelWithoutReplay (0.33s)
+=== RUN   TestTUIResumeMissingEditResultIsUnknownAndNeverReplayed
+--- PASS: TestTUIResumeMissingEditResultIsUnknownAndNeverReplayed (0.25s)
+=== RUN   TestTUIResumeCLIIdentityRouteAndContinueInCLI
+--- PASS: TestTUIResumeCLIIdentityRouteAndContinueInCLI (0.21s)
+=== RUN   TestTUIResumeRefusesBusyCLIControllerWithoutTakingOver
+--- PASS: TestTUIResumeRefusesBusyCLIControllerWithoutTakingOver (0.17s)
+=== RUN   TestTUIResumeDoesNotResolveOrAdvanceHumanGate
+=== RUN   TestTUIResumeDoesNotResolveOrAdvanceHumanGate/pending
+=== RUN   TestTUIResumeDoesNotResolveOrAdvanceHumanGate/approved-but-not-started
+--- PASS: TestTUIResumeDoesNotResolveOrAdvanceHumanGate (0.28s)
+    --- PASS: TestTUIResumeDoesNotResolveOrAdvanceHumanGate/pending (0.13s)
+    --- PASS: TestTUIResumeDoesNotResolveOrAdvanceHumanGate/approved-but-not-started (0.15s)
+=== RUN   TestTUIResumeRefusesWorkspaceRouteCredentialAndCheckDrift
+--- PASS: TestTUIResumeRefusesWorkspaceRouteCredentialAndCheckDrift (0.13s)
+=== RUN   TestTUIResumeKeepsPinnedChatGPTAccountAndRefusesMismatchBeforeRequests
+--- PASS: TestTUIResumeKeepsPinnedChatGPTAccountAndRefusesMismatchBeforeRequests (0.31s)
+=== RUN   TestTUIResumeDurableEditPreservesUserSentinelWithoutReplay
+--- PASS: TestTUIResumeDurableEditPreservesUserSentinelWithoutReplay (0.31s)
+=== RUN   TestTUIResumeMissingEditResultIsUnknownAndNeverReplayed
+--- PASS: TestTUIResumeMissingEditResultIsUnknownAndNeverReplayed (0.29s)
+=== RUN   TestTUIResumeCLIIdentityRouteAndContinueInCLI
+--- PASS: TestTUIResumeCLIIdentityRouteAndContinueInCLI (0.21s)
+=== RUN   TestTUIResumeRefusesBusyCLIControllerWithoutTakingOver
+--- PASS: TestTUIResumeRefusesBusyCLIControllerWithoutTakingOver (0.18s)
+=== RUN   TestTUIResumeDoesNotResolveOrAdvanceHumanGate
+=== RUN   TestTUIResumeDoesNotResolveOrAdvanceHumanGate/pending
+=== RUN   TestTUIResumeDoesNotResolveOrAdvanceHumanGate/approved-but-not-started
+--- PASS: TestTUIResumeDoesNotResolveOrAdvanceHumanGate (0.27s)
+    --- PASS: TestTUIResumeDoesNotResolveOrAdvanceHumanGate/pending (0.13s)
+    --- PASS: TestTUIResumeDoesNotResolveOrAdvanceHumanGate/approved-but-not-started (0.15s)
+=== RUN   TestTUIResumeRefusesWorkspaceRouteCredentialAndCheckDrift
+--- PASS: TestTUIResumeRefusesWorkspaceRouteCredentialAndCheckDrift (0.13s)
+=== RUN   TestTUIResumeKeepsPinnedChatGPTAccountAndRefusesMismatchBeforeRequests
+--- PASS: TestTUIResumeKeepsPinnedChatGPTAccountAndRefusesMismatchBeforeRequests (0.49s)
+=== RUN   TestTUIResumeDurableEditPreservesUserSentinelWithoutReplay
+--- PASS: TestTUIResumeDurableEditPreservesUserSentinelWithoutReplay (0.33s)
+=== RUN   TestTUIResumeMissingEditResultIsUnknownAndNeverReplayed
+--- PASS: TestTUIResumeMissingEditResultIsUnknownAndNeverReplayed (0.25s)
+=== RUN   TestTUIResumeCLIIdentityRouteAndContinueInCLI
+--- PASS: TestTUIResumeCLIIdentityRouteAndContinueInCLI (0.21s)
+=== RUN   TestTUIResumeRefusesBusyCLIControllerWithoutTakingOver
+--- PASS: TestTUIResumeRefusesBusyCLIControllerWithoutTakingOver (0.18s)
+=== RUN   TestTUIResumeDoesNotResolveOrAdvanceHumanGate
+=== RUN   TestTUIResumeDoesNotResolveOrAdvanceHumanGate/pending
+=== RUN   TestTUIResumeDoesNotResolveOrAdvanceHumanGate/approved-but-not-started
+--- PASS: TestTUIResumeDoesNotResolveOrAdvanceHumanGate (0.30s)
+    --- PASS: TestTUIResumeDoesNotResolveOrAdvanceHumanGate/pending (0.15s)
+    --- PASS: TestTUIResumeDoesNotResolveOrAdvanceHumanGate/approved-but-not-started (0.15s)
+=== RUN   TestTUIResumeRefusesWorkspaceRouteCredentialAndCheckDrift
+--- PASS: TestTUIResumeRefusesWorkspaceRouteCredentialAndCheckDrift (0.13s)
+=== RUN   TestTUIResumeKeepsPinnedChatGPTAccountAndRefusesMismatchBeforeRequests
+--- PASS: TestTUIResumeKeepsPinnedChatGPTAccountAndRefusesMismatchBeforeRequests (0.36s)
+=== RUN   TestTUIResumeDurableEditPreservesUserSentinelWithoutReplay
+--- PASS: TestTUIResumeDurableEditPreservesUserSentinelWithoutReplay (0.28s)
+=== RUN   TestTUIResumeMissingEditResultIsUnknownAndNeverReplayed
+--- PASS: TestTUIResumeMissingEditResultIsUnknownAndNeverReplayed (0.28s)
+=== RUN   TestTUIResumeCLIIdentityRouteAndContinueInCLI
+--- PASS: TestTUIResumeCLIIdentityRouteAndContinueInCLI (0.20s)
+=== RUN   TestTUIResumeRefusesBusyCLIControllerWithoutTakingOver
+--- PASS: TestTUIResumeRefusesBusyCLIControllerWithoutTakingOver (0.17s)
+=== RUN   TestTUIResumeDoesNotResolveOrAdvanceHumanGate
+=== RUN   TestTUIResumeDoesNotResolveOrAdvanceHumanGate/pending
+=== RUN   TestTUIResumeDoesNotResolveOrAdvanceHumanGate/approved-but-not-started
+--- PASS: TestTUIResumeDoesNotResolveOrAdvanceHumanGate (0.30s)
+    --- PASS: TestTUIResumeDoesNotResolveOrAdvanceHumanGate/pending (0.13s)
+    --- PASS: TestTUIResumeDoesNotResolveOrAdvanceHumanGate/approved-but-not-started (0.17s)
+=== RUN   TestTUIResumeRefusesWorkspaceRouteCredentialAndCheckDrift
+--- PASS: TestTUIResumeRefusesWorkspaceRouteCredentialAndCheckDrift (0.14s)
+=== RUN   TestTUIResumeKeepsPinnedChatGPTAccountAndRefusesMismatchBeforeRequests
+--- PASS: TestTUIResumeKeepsPinnedChatGPTAccountAndRefusesMismatchBeforeRequests (0.35s)
+=== RUN   TestTUIResumeDurableEditPreservesUserSentinelWithoutReplay
+--- PASS: TestTUIResumeDurableEditPreservesUserSentinelWithoutReplay (0.29s)
+=== RUN   TestTUIResumeMissingEditResultIsUnknownAndNeverReplayed
+--- PASS: TestTUIResumeMissingEditResultIsUnknownAndNeverReplayed (0.25s)
+=== RUN   TestTUIResumeCLIIdentityRouteAndContinueInCLI
+--- PASS: TestTUIResumeCLIIdentityRouteAndContinueInCLI (0.22s)
+=== RUN   TestTUIResumeRefusesBusyCLIControllerWithoutTakingOver
+--- PASS: TestTUIResumeRefusesBusyCLIControllerWithoutTakingOver (0.19s)
+=== RUN   TestTUIResumeDoesNotResolveOrAdvanceHumanGate
+=== RUN   TestTUIResumeDoesNotResolveOrAdvanceHumanGate/pending
+=== RUN   TestTUIResumeDoesNotResolveOrAdvanceHumanGate/approved-but-not-started
+--- PASS: TestTUIResumeDoesNotResolveOrAdvanceHumanGate (0.32s)
+    --- PASS: TestTUIResumeDoesNotResolveOrAdvanceHumanGate/pending (0.17s)
+    --- PASS: TestTUIResumeDoesNotResolveOrAdvanceHumanGate/approved-but-not-started (0.15s)
+=== RUN   TestTUIResumeRefusesWorkspaceRouteCredentialAndCheckDrift
+--- PASS: TestTUIResumeRefusesWorkspaceRouteCredentialAndCheckDrift (0.14s)
+=== RUN   TestTUIResumeKeepsPinnedChatGPTAccountAndRefusesMismatchBeforeRequests
+--- PASS: TestTUIResumeKeepsPinnedChatGPTAccountAndRefusesMismatchBeforeRequests (0.42s)
+=== RUN   TestTUIResumeDurableEditPreservesUserSentinelWithoutReplay
+--- PASS: TestTUIResumeDurableEditPreservesUserSentinelWithoutReplay (0.31s)
+=== RUN   TestTUIResumeMissingEditResultIsUnknownAndNeverReplayed
+--- PASS: TestTUIResumeMissingEditResultIsUnknownAndNeverReplayed (0.25s)
+=== RUN   TestTUIResumeCLIIdentityRouteAndContinueInCLI
+--- PASS: TestTUIResumeCLIIdentityRouteAndContinueInCLI (0.21s)
+=== RUN   TestTUIResumeRefusesBusyCLIControllerWithoutTakingOver
+--- PASS: TestTUIResumeRefusesBusyCLIControllerWithoutTakingOver (0.18s)
+=== RUN   TestTUIResumeDoesNotResolveOrAdvanceHumanGate
+=== RUN   TestTUIResumeDoesNotResolveOrAdvanceHumanGate/pending
+=== RUN   TestTUIResumeDoesNotResolveOrAdvanceHumanGate/approved-but-not-started
+--- PASS: TestTUIResumeDoesNotResolveOrAdvanceHumanGate (0.28s)
+    --- PASS: TestTUIResumeDoesNotResolveOrAdvanceHumanGate/pending (0.13s)
+    --- PASS: TestTUIResumeDoesNotResolveOrAdvanceHumanGate/approved-but-not-started (0.15s)
+=== RUN   TestTUIResumeRefusesWorkspaceRouteCredentialAndCheckDrift
+--- PASS: TestTUIResumeRefusesWorkspaceRouteCredentialAndCheckDrift (0.13s)
+=== RUN   TestTUIResumeKeepsPinnedChatGPTAccountAndRefusesMismatchBeforeRequests
+--- PASS: TestTUIResumeKeepsPinnedChatGPTAccountAndRefusesMismatchBeforeRequests (0.32s)
+=== RUN   TestTUIResumeDurableEditPreservesUserSentinelWithoutReplay
+--- PASS: TestTUIResumeDurableEditPreservesUserSentinelWithoutReplay (0.28s)
+=== RUN   TestTUIResumeMissingEditResultIsUnknownAndNeverReplayed
+--- PASS: TestTUIResumeMissingEditResultIsUnknownAndNeverReplayed (0.28s)
+=== RUN   TestTUIResumeCLIIdentityRouteAndContinueInCLI
+--- PASS: TestTUIResumeCLIIdentityRouteAndContinueInCLI (0.22s)
+=== RUN   TestTUIResumeRefusesBusyCLIControllerWithoutTakingOver
+--- PASS: TestTUIResumeRefusesBusyCLIControllerWithoutTakingOver (0.17s)
+=== RUN   TestTUIResumeDoesNotResolveOrAdvanceHumanGate
+=== RUN   TestTUIResumeDoesNotResolveOrAdvanceHumanGate/pending
+=== RUN   TestTUIResumeDoesNotResolveOrAdvanceHumanGate/approved-but-not-started
+--- PASS: TestTUIResumeDoesNotResolveOrAdvanceHumanGate (0.27s)
+    --- PASS: TestTUIResumeDoesNotResolveOrAdvanceHumanGate/pending (0.13s)
+    --- PASS: TestTUIResumeDoesNotResolveOrAdvanceHumanGate/approved-but-not-started (0.14s)
+=== RUN   TestTUIResumeRefusesWorkspaceRouteCredentialAndCheckDrift
+--- PASS: TestTUIResumeRefusesWorkspaceRouteCredentialAndCheckDrift (0.14s)
+=== RUN   TestTUIResumeKeepsPinnedChatGPTAccountAndRefusesMismatchBeforeRequests
+--- PASS: TestTUIResumeKeepsPinnedChatGPTAccountAndRefusesMismatchBeforeRequests (0.35s)
+=== RUN   TestTUIResumeDurableEditPreservesUserSentinelWithoutReplay
+--- PASS: TestTUIResumeDurableEditPreservesUserSentinelWithoutReplay (0.28s)
+=== RUN   TestTUIResumeMissingEditResultIsUnknownAndNeverReplayed
+--- PASS: TestTUIResumeMissingEditResultIsUnknownAndNeverReplayed (0.26s)
+=== RUN   TestTUIResumeCLIIdentityRouteAndContinueInCLI
+--- PASS: TestTUIResumeCLIIdentityRouteAndContinueInCLI (0.20s)
+PASS
+ok  	thrasymedes/cmd/thras	18.339s

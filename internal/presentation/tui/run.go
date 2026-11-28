@@ -14,7 +14,7 @@ import (
 	core "thrasymedes/internal/usecase/session"
 )
 
-const usage = "Usage: thras tui [--provider openai|chatgpt | --endpoint ENDPOINT] [--model MODEL] [--workflow auto|direct] [--workspace direct|worktree]"
+const usage = "Usage: thras tui [--resume SESSION_ID] [--provider openai|chatgpt | --endpoint ENDPOINT] [--model MODEL] [--workflow auto|direct] [--workspace direct|worktree]"
 
 // Run owns presentation lifetime; shared Open/Turn/Close remain the only agent
 // lifecycle. In particular Close must not race an active Turn.
@@ -27,6 +27,7 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer, transport
 	flags.StringVar(&cfg.Model, "model", "gpt-4.1-mini", "model")
 	flags.StringVar(&cfg.WorkflowMode, "workflow", "auto", "workflow")
 	flags.StringVar(&cfg.WorkspaceMode, "workspace", "", "workspace mode")
+	flags.StringVar(&cfg.SessionID, "resume", "", "resume a saved session by ID from its original workspace")
 	if err := flags.Parse(args); err != nil || flags.NArg() != 0 || (cfg.Provider != "" && cfg.Endpoint != "") {
 		fmt.Fprintln(stderr, usage)
 		if err == flag.ErrHelp {
@@ -38,7 +39,14 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer, transport
 		if f.Name == "model" {
 			cfg.ExplicitModel = true
 		}
+		if f.Name == "resume" {
+			cfg.Resume = true
+		}
 	})
+	if cfg.Resume && cfg.SessionID == "" {
+		fmt.Fprintln(stderr, usage)
+		return 2
+	}
 	out, ok := stdout.(*os.File)
 	if !ok || !term.IsTerminal(int(os.Stdin.Fd())) || !term.IsTerminal(int(out.Fd())) {
 		fmt.Fprintln(stderr, "thras tui requires a TTY on stdin and stdout; use the line-oriented CLI: thras chat or thras run --output jsonl")
@@ -50,11 +58,32 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer, transport
 		return 1
 	}
 	defer s.Close()
+	unknown, err := s.UnknownOutcomes()
+	if err != nil {
+		fmt.Fprintln(stderr, safeText(err.Error()))
+		return 1
+	}
 	// This independent lifetime lets the UI drain durable outcomes after turn
 	// cancellation, including when the process signal context is already done.
 	lifetime, closeUI := context.WithCancel(context.Background())
 	defer closeUI()
 	m := newModel(ctx, lifetime, s)
+	provider, endpoint, model := s.Route()
+	m.screen.Append("Route: " + safeText(provider+" · "+endpoint+" · "+model))
+	m.screen.Append("Workspace: " + safeText(s.WorkspacePath()))
+	if cfg.Resume {
+		m.screen.Append("Resumed locally; waiting for a fresh instruction. No action will be replayed.")
+	}
+	for _, action := range unknown {
+		text := fmt.Sprintf("Unknown tool outcome: %q (start %s) has no recorded result.", action.Name, action.ID)
+		if action.Path != "" {
+			text += fmt.Sprintf(" Affected path: %q.", action.Path)
+		}
+		m.screen.Append(safeText(text))
+	}
+	if len(unknown) != 0 {
+		m.screen.Append("Inspect the workspace before giving a fresh instruction. No retry or rollback will run automatically.")
+	}
 	// Match the CLI's shared capability verification, outside the UI loop.
 	executable, codeErr := os.Executable()
 	if codeErr == nil {

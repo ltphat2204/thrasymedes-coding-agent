@@ -1,0 +1,116 @@
+# thrasymedes/internal/app.test
+ld: warning: '/private/var/folders/m9/0zl66hyj73z_6282rhmg77m80000gn/T/go-link-315038725/000013.o' has malformed LC_DYSYMTAB, expected 98 undefined symbols to start at index 1626, found 95 undefined symbols starting at index 1626
+# thrasymedes/cmd/thras.test
+ld: warning: '/private/var/folders/m9/0zl66hyj73z_6282rhmg77m80000gn/T/go-link-3118754387/000013.o' has malformed LC_DYSYMTAB, expected 98 undefined symbols to start at index 1626, found 95 undefined symbols starting at index 1626
+=== RUN   TestChatAndResumeUsePersistedConversationAndRoute
+--- PASS: TestChatAndResumeUsePersistedConversationAndRoute (4.31s)
+=== RUN   TestChatAndResumeRestoreCompletedEffectsWithoutReplayingThem
+--- PASS: TestChatAndResumeRestoreCompletedEffectsWithoutReplayingThem (4.92s)
+=== RUN   TestResumeAfterNonInteractiveRefusalDoesNotDispatchBlockedOrPendingCalls
+--- PASS: TestResumeAfterNonInteractiveRefusalDoesNotDispatchBlockedOrPendingCalls (3.23s)
+=== RUN   TestResumeReportsInterruptedStartAndWaitsForFreshInstruction
+--- PASS: TestResumeReportsInterruptedStartAndWaitsForFreshInstruction (8.03s)
+=== RUN   TestResumeFailsClosedOnConcurrentWriterOrTruncatedTail
+--- PASS: TestResumeFailsClosedOnConcurrentWriterOrTruncatedTail (4.26s)
+=== RUN   TestResumeRejectsWorkspaceRouteAndProjectCheckDrift
+--- PASS: TestResumeRejectsWorkspaceRouteAndProjectCheckDrift (4.35s)
+=== RUN   TestResumePagesRetainedResultWithoutRepeatingRead
+--- PASS: TestResumePagesRetainedResultWithoutRepeatingRead (6.49s)
+=== RUN   TestM6AlignmentWaitsUntilAnExplicitMatchingDecision
+--- PASS: TestM6AlignmentWaitsUntilAnExplicitMatchingDecision (8.53s)
+=== RUN   TestChatAndResumeEOFReportSessionWithoutATurn
+=== RUN   TestChatAndResumeEOFReportSessionWithoutATurn/json
+=== RUN   TestChatAndResumeEOFReportSessionWithoutATurn/jsonl
+--- PASS: TestChatAndResumeEOFReportSessionWithoutATurn (8.34s)
+    --- PASS: TestChatAndResumeEOFReportSessionWithoutATurn/json (4.18s)
+    --- PASS: TestChatAndResumeEOFReportSessionWithoutATurn/jsonl (4.16s)
+=== RUN   TestResumeRejectsReplacedCredentialBeforeRequestOrAppend
+--- PASS: TestResumeRejectsReplacedCredentialBeforeRequestOrAppend (2.14s)
+=== RUN   TestTUIResumeRefusesBusyCLIControllerWithoutTakingOver
+--- PASS: TestTUIResumeRefusesBusyCLIControllerWithoutTakingOver (6.38s)
+=== RUN   TestTUIResumeDoesNotResolveOrAdvanceHumanGate
+=== RUN   TestTUIResumeDoesNotResolveOrAdvanceHumanGate/pending
+=== RUN   TestTUIResumeDoesNotResolveOrAdvanceHumanGate/approved-but-not-started
+--- PASS: TestTUIResumeDoesNotResolveOrAdvanceHumanGate (9.53s)
+    --- PASS: TestTUIResumeDoesNotResolveOrAdvanceHumanGate/pending (4.25s)
+    --- PASS: TestTUIResumeDoesNotResolveOrAdvanceHumanGate/approved-but-not-started (5.29s)
+=== RUN   TestTUIResumeRefusesWorkspaceRouteCredentialAndCheckDrift
+--- PASS: TestTUIResumeRefusesWorkspaceRouteCredentialAndCheckDrift (2.28s)
+=== RUN   TestTUIResumeKeepsPinnedChatGPTAccountAndRefusesMismatchBeforeRequests
+--- PASS: TestTUIResumeKeepsPinnedChatGPTAccountAndRefusesMismatchBeforeRequests (7.84s)
+=== RUN   TestTUIResumeDurableEditPreservesUserSentinelWithoutReplay
+--- PASS: TestTUIResumeDurableEditPreservesUserSentinelWithoutReplay (6.55s)
+=== RUN   TestTUIResumeMissingEditResultIsUnknownAndNeverReplayed
+--- PASS: TestTUIResumeMissingEditResultIsUnknownAndNeverReplayed (6.44s)
+=== RUN   TestTUIResumeCLIIdentityRouteAndContinueInCLI
+--- PASS: TestTUIResumeCLIIdentityRouteAndContinueInCLI (6.35s)
+=== RUN   TestTUIStreamsProductionTurnAndRestoresTerminal
+--- PASS: TestTUIStreamsProductionTurnAndRestoresTerminal (2.19s)
+=== RUN   TestTUIFailedStreamRetainsCappedTailAndAllowsFreshTurn
+--- PASS: TestTUIFailedStreamRetainsCappedTailAndAllowsFreshTurn (2.25s)
+=== RUN   TestTUICompletedResponseWithoutDeltasIsVisible
+--- PASS: TestTUICompletedResponseWithoutDeltasIsVisible (2.16s)
+=== RUN   TestTUIStreamScrollResizeAndSafeOutput
+--- PASS: TestTUIStreamScrollResizeAndSafeOutput (3.87s)
+=== RUN   TestTUIExactFocusedApprovalAndDenial
+--- PASS: TestTUIExactFocusedApprovalAndDenial (2.35s)
+=== RUN   TestTUIBackpressureRetainsDecisionsAndTerminalOutcome
+--- PASS: TestTUIBackpressureRetainsDecisionsAndTerminalOutcome (2.78s)
+=== RUN   TestTUILongReviewAndTooSmallRefusal
+--- PASS: TestTUILongReviewAndTooSmallRefusal (2.43s)
+=== RUN   TestTUIStaleAndCanceledRequestsNeverApply
+=== RUN   TestTUIStaleAndCanceledRequestsNeverApply/stale
+=== RUN   TestTUIStaleAndCanceledRequestsNeverApply/cancel
+=== RUN   TestTUIStaleAndCanceledRequestsNeverApply/SIGTERM
+--- PASS: TestTUIStaleAndCanceledRequestsNeverApply (12.83s)
+    --- PASS: TestTUIStaleAndCanceledRequestsNeverApply/stale (4.29s)
+    --- PASS: TestTUIStaleAndCanceledRequestsNeverApply/cancel (4.25s)
+    --- PASS: TestTUIStaleAndCanceledRequestsNeverApply/SIGTERM (4.29s)
+=== RUN   TestTUIReviewsAllowedCommandAndDenialCannotStartIt
+--- PASS: TestTUIReviewsAllowedCommandAndDenialCannotStartIt (3.33s)
+=== RUN   TestTUIExitJoinsActiveCommandBeforeRestoringTerminal
+--- PASS: TestTUIExitJoinsActiveCommandBeforeRestoringTerminal (2.29s)
+=== RUN   TestTUIUnreviewableEditNeverOffersApproval
+--- PASS: TestTUIUnreviewableEditNeverOffersApproval (2.23s)
+=== RUN   TestTUINoTTYDoesNotOpenSessionOrCallProvider
+--- PASS: TestTUINoTTYDoesNotOpenSessionOrCallProvider (0.02s)
+PASS
+ok  	thrasymedes/cmd/thras	142.707s
+?   	thrasymedes/internal/presentation/tui	[no test files]
+=== RUN   TestSessionAPIUsesScopedGuidanceAndLiveMemoryEvidence
+--- PASS: TestSessionAPIUsesScopedGuidanceAndLiveMemoryEvidence (0.18s)
+=== RUN   TestSessionAPIWithoutTerminal
+--- PASS: TestSessionAPIWithoutTerminal (0.31s)
+=== RUN   TestSessionAPICancelsActiveCheckWithoutTerminal
+--- PASS: TestSessionAPICancelsActiveCheckWithoutTerminal (0.20s)
+=== RUN   TestSessionAPIDelegationWithIndependentPorts
+=== RUN   TestSessionAPIDelegationWithIndependentPorts/true
+=== RUN   TestSessionAPIDelegationWithIndependentPorts/false
+--- PASS: TestSessionAPIDelegationWithIndependentPorts (0.03s)
+    --- PASS: TestSessionAPIDelegationWithIndependentPorts/true (0.02s)
+    --- PASS: TestSessionAPIDelegationWithIndependentPorts/false (0.02s)
+=== RUN   TestSessionAPIAcceptsIndependentLifecyclePorts
+--- PASS: TestSessionAPIAcceptsIndependentLifecyclePorts (0.02s)
+=== RUN   TestSessionAPIResumeRefusesDriftWithoutAppending
+=== RUN   TestSessionAPIResumeRefusesDriftWithoutAppending/workspace
+=== RUN   TestSessionAPIResumeRefusesDriftWithoutAppending/provider
+=== RUN   TestSessionAPIResumeRefusesDriftWithoutAppending/endpoint
+=== RUN   TestSessionAPIResumeRefusesDriftWithoutAppending/model
+=== RUN   TestSessionAPIResumeRefusesDriftWithoutAppending/credential
+=== RUN   TestSessionAPIResumeRefusesDriftWithoutAppending/check_disabled
+=== RUN   TestSessionAPIResumeRefusesDriftWithoutAppending/check_argv
+--- PASS: TestSessionAPIResumeRefusesDriftWithoutAppending (0.06s)
+    --- PASS: TestSessionAPIResumeRefusesDriftWithoutAppending/workspace (0.00s)
+    --- PASS: TestSessionAPIResumeRefusesDriftWithoutAppending/provider (0.00s)
+    --- PASS: TestSessionAPIResumeRefusesDriftWithoutAppending/endpoint (0.00s)
+    --- PASS: TestSessionAPIResumeRefusesDriftWithoutAppending/model (0.00s)
+    --- PASS: TestSessionAPIResumeRefusesDriftWithoutAppending/credential (0.00s)
+    --- PASS: TestSessionAPIResumeRefusesDriftWithoutAppending/check_disabled (0.00s)
+    --- PASS: TestSessionAPIResumeRefusesDriftWithoutAppending/check_argv (0.00s)
+=== RUN   TestSessionAPIResumeRejectsRepeatedUnknownCallWithoutReplay
+--- PASS: TestSessionAPIResumeRejectsRepeatedUnknownCallWithoutReplay (0.14s)
+=== RUN   TestResumeRouteReusesApprovedPlanWorkflow
+--- PASS: TestResumeRouteReusesApprovedPlanWorkflow (0.26s)
+PASS
+ok  	thrasymedes/internal/app	5.936s
+?   	thrasymedes/internal/usecase/session	[no test files]

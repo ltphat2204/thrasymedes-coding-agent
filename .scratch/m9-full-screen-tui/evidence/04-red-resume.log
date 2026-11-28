@@ -1,0 +1,33 @@
+=== RUN   TestTUIResumeCLIIdentityRouteAndContinueInCLI
+    tui_resume_test.go:53: timed out: initial layout
+        screen:
+        Usage: thras tui [--provider openai|chatgpt | --endpoint ENDPOINT] [--model MODE
+        L] [--workflow auto|direct] [--workspace direct|worktree]                       
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+        
+        raw tail: "\x1b]11;?\x1b\\\x1b[6nUsage: thras tui [--provider openai|chatgpt | --endpoint ENDPOINT] [--model MODEL] [--workflow auto|direct] [--workspace direct|worktree]\r\n"
+--- FAIL: TestTUIResumeCLIIdentityRouteAndContinueInCLI (5.10s)
+FAIL
+FAIL	thrasymedes/cmd/thras	6.010s
+FAIL
