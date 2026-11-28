@@ -1,0 +1,162 @@
+=== RUN   TestTUIStopCancelsActiveCheckAndStaysInSession
+--- PASS: TestTUIStopCancelsActiveCheckAndStaysInSession (0.30s)
+=== RUN   TestTUIExitWaitsForCanceledCheckDrain
+=== RUN   TestTUIExitWaitsForCanceledCheckDrain/Ctrl-D
+=== RUN   TestTUIExitWaitsForCanceledCheckDrain/Ctrl-C
+=== RUN   TestTUIExitWaitsForCanceledCheckDrain/SIGINT
+=== RUN   TestTUIExitWaitsForCanceledCheckDrain/SIGTERM
+--- PASS: TestTUIExitWaitsForCanceledCheckDrain (0.93s)
+    --- PASS: TestTUIExitWaitsForCanceledCheckDrain/Ctrl-D (0.23s)
+    --- PASS: TestTUIExitWaitsForCanceledCheckDrain/Ctrl-C (0.23s)
+    --- PASS: TestTUIExitWaitsForCanceledCheckDrain/SIGINT (0.24s)
+    --- PASS: TestTUIExitWaitsForCanceledCheckDrain/SIGTERM (0.23s)
+=== RUN   TestTUIStopCancelsFocusedApprovalWithoutApplyingOrExiting
+--- PASS: TestTUIStopCancelsFocusedApprovalWithoutApplyingOrExiting (0.15s)
+=== RUN   TestTUIStopDrainProcess
+--- PASS: TestTUIStopDrainProcess (0.00s)
+=== RUN   TestTUIStopCancelsActiveCheckAndStaysInSession
+--- PASS: TestTUIStopCancelsActiveCheckAndStaysInSession (0.31s)
+=== RUN   TestTUIExitWaitsForCanceledCheckDrain
+=== RUN   TestTUIExitWaitsForCanceledCheckDrain/Ctrl-D
+=== RUN   TestTUIExitWaitsForCanceledCheckDrain/Ctrl-C
+=== RUN   TestTUIExitWaitsForCanceledCheckDrain/SIGINT
+=== RUN   TestTUIExitWaitsForCanceledCheckDrain/SIGTERM
+--- PASS: TestTUIExitWaitsForCanceledCheckDrain (0.97s)
+    --- PASS: TestTUIExitWaitsForCanceledCheckDrain/Ctrl-D (0.25s)
+    --- PASS: TestTUIExitWaitsForCanceledCheckDrain/Ctrl-C (0.24s)
+    --- PASS: TestTUIExitWaitsForCanceledCheckDrain/SIGINT (0.25s)
+    --- PASS: TestTUIExitWaitsForCanceledCheckDrain/SIGTERM (0.23s)
+=== RUN   TestTUIStopCancelsFocusedApprovalWithoutApplyingOrExiting
+--- PASS: TestTUIStopCancelsFocusedApprovalWithoutApplyingOrExiting (0.16s)
+=== RUN   TestTUIStopDrainProcess
+--- PASS: TestTUIStopDrainProcess (0.00s)
+=== RUN   TestTUIStopCancelsActiveCheckAndStaysInSession
+--- PASS: TestTUIStopCancelsActiveCheckAndStaysInSession (0.27s)
+=== RUN   TestTUIExitWaitsForCanceledCheckDrain
+=== RUN   TestTUIExitWaitsForCanceledCheckDrain/Ctrl-D
+=== RUN   TestTUIExitWaitsForCanceledCheckDrain/Ctrl-C
+=== RUN   TestTUIExitWaitsForCanceledCheckDrain/SIGINT
+=== RUN   TestTUIExitWaitsForCanceledCheckDrain/SIGTERM
+--- PASS: TestTUIExitWaitsForCanceledCheckDrain (0.95s)
+    --- PASS: TestTUIExitWaitsForCanceledCheckDrain/Ctrl-D (0.24s)
+    --- PASS: TestTUIExitWaitsForCanceledCheckDrain/Ctrl-C (0.23s)
+    --- PASS: TestTUIExitWaitsForCanceledCheckDrain/SIGINT (0.23s)
+    --- PASS: TestTUIExitWaitsForCanceledCheckDrain/SIGTERM (0.25s)
+=== RUN   TestTUIStopCancelsFocusedApprovalWithoutApplyingOrExiting
+--- PASS: TestTUIStopCancelsFocusedApprovalWithoutApplyingOrExiting (0.18s)
+=== RUN   TestTUIStopDrainProcess
+--- PASS: TestTUIStopDrainProcess (0.00s)
+=== RUN   TestTUIStopCancelsActiveCheckAndStaysInSession
+--- PASS: TestTUIStopCancelsActiveCheckAndStaysInSession (0.28s)
+=== RUN   TestTUIExitWaitsForCanceledCheckDrain
+=== RUN   TestTUIExitWaitsForCanceledCheckDrain/Ctrl-D
+=== RUN   TestTUIExitWaitsForCanceledCheckDrain/Ctrl-C
+=== RUN   TestTUIExitWaitsForCanceledCheckDrain/SIGINT
+=== RUN   TestTUIExitWaitsForCanceledCheckDrain/SIGTERM
+--- PASS: TestTUIExitWaitsForCanceledCheckDrain (0.93s)
+    --- PASS: TestTUIExitWaitsForCanceledCheckDrain/Ctrl-D (0.24s)
+    --- PASS: TestTUIExitWaitsForCanceledCheckDrain/Ctrl-C (0.23s)
+    --- PASS: TestTUIExitWaitsForCanceledCheckDrain/SIGINT (0.23s)
+    --- PASS: TestTUIExitWaitsForCanceledCheckDrain/SIGTERM (0.23s)
+=== RUN   TestTUIStopCancelsFocusedApprovalWithoutApplyingOrExiting
+--- PASS: TestTUIStopCancelsFocusedApprovalWithoutApplyingOrExiting (0.18s)
+=== RUN   TestTUIStopDrainProcess
+--- PASS: TestTUIStopDrainProcess (0.00s)
+=== RUN   TestTUIStopCancelsActiveCheckAndStaysInSession
+--- PASS: TestTUIStopCancelsActiveCheckAndStaysInSession (0.26s)
+=== RUN   TestTUIExitWaitsForCanceledCheckDrain
+=== RUN   TestTUIExitWaitsForCanceledCheckDrain/Ctrl-D
+=== RUN   TestTUIExitWaitsForCanceledCheckDrain/Ctrl-C
+=== RUN   TestTUIExitWaitsForCanceledCheckDrain/SIGINT
+=== RUN   TestTUIExitWaitsForCanceledCheckDrain/SIGTERM
+--- PASS: TestTUIExitWaitsForCanceledCheckDrain (0.93s)
+    --- PASS: TestTUIExitWaitsForCanceledCheckDrain/Ctrl-D (0.23s)
+    --- PASS: TestTUIExitWaitsForCanceledCheckDrain/Ctrl-C (0.23s)
+    --- PASS: TestTUIExitWaitsForCanceledCheckDrain/SIGINT (0.23s)
+    --- PASS: TestTUIExitWaitsForCanceledCheckDrain/SIGTERM (0.23s)
+=== RUN   TestTUIStopCancelsFocusedApprovalWithoutApplyingOrExiting
+--- PASS: TestTUIStopCancelsFocusedApprovalWithoutApplyingOrExiting (0.18s)
+=== RUN   TestTUIStopDrainProcess
+--- PASS: TestTUIStopDrainProcess (0.00s)
+=== RUN   TestTUIStopCancelsActiveCheckAndStaysInSession
+--- PASS: TestTUIStopCancelsActiveCheckAndStaysInSession (0.28s)
+=== RUN   TestTUIExitWaitsForCanceledCheckDrain
+=== RUN   TestTUIExitWaitsForCanceledCheckDrain/Ctrl-D
+=== RUN   TestTUIExitWaitsForCanceledCheckDrain/Ctrl-C
+=== RUN   TestTUIExitWaitsForCanceledCheckDrain/SIGINT
+=== RUN   TestTUIExitWaitsForCanceledCheckDrain/SIGTERM
+--- PASS: TestTUIExitWaitsForCanceledCheckDrain (0.92s)
+    --- PASS: TestTUIExitWaitsForCanceledCheckDrain/Ctrl-D (0.23s)
+    --- PASS: TestTUIExitWaitsForCanceledCheckDrain/Ctrl-C (0.23s)
+    --- PASS: TestTUIExitWaitsForCanceledCheckDrain/SIGINT (0.23s)
+    --- PASS: TestTUIExitWaitsForCanceledCheckDrain/SIGTERM (0.23s)
+=== RUN   TestTUIStopCancelsFocusedApprovalWithoutApplyingOrExiting
+--- PASS: TestTUIStopCancelsFocusedApprovalWithoutApplyingOrExiting (0.16s)
+=== RUN   TestTUIStopDrainProcess
+--- PASS: TestTUIStopDrainProcess (0.00s)
+=== RUN   TestTUIStopCancelsActiveCheckAndStaysInSession
+--- PASS: TestTUIStopCancelsActiveCheckAndStaysInSession (0.26s)
+=== RUN   TestTUIExitWaitsForCanceledCheckDrain
+=== RUN   TestTUIExitWaitsForCanceledCheckDrain/Ctrl-D
+=== RUN   TestTUIExitWaitsForCanceledCheckDrain/Ctrl-C
+=== RUN   TestTUIExitWaitsForCanceledCheckDrain/SIGINT
+=== RUN   TestTUIExitWaitsForCanceledCheckDrain/SIGTERM
+--- PASS: TestTUIExitWaitsForCanceledCheckDrain (0.94s)
+    --- PASS: TestTUIExitWaitsForCanceledCheckDrain/Ctrl-D (0.24s)
+    --- PASS: TestTUIExitWaitsForCanceledCheckDrain/Ctrl-C (0.23s)
+    --- PASS: TestTUIExitWaitsForCanceledCheckDrain/SIGINT (0.23s)
+    --- PASS: TestTUIExitWaitsForCanceledCheckDrain/SIGTERM (0.23s)
+=== RUN   TestTUIStopCancelsFocusedApprovalWithoutApplyingOrExiting
+--- PASS: TestTUIStopCancelsFocusedApprovalWithoutApplyingOrExiting (0.18s)
+=== RUN   TestTUIStopDrainProcess
+--- PASS: TestTUIStopDrainProcess (0.00s)
+=== RUN   TestTUIStopCancelsActiveCheckAndStaysInSession
+--- PASS: TestTUIStopCancelsActiveCheckAndStaysInSession (0.27s)
+=== RUN   TestTUIExitWaitsForCanceledCheckDrain
+=== RUN   TestTUIExitWaitsForCanceledCheckDrain/Ctrl-D
+=== RUN   TestTUIExitWaitsForCanceledCheckDrain/Ctrl-C
+=== RUN   TestTUIExitWaitsForCanceledCheckDrain/SIGINT
+=== RUN   TestTUIExitWaitsForCanceledCheckDrain/SIGTERM
+--- PASS: TestTUIExitWaitsForCanceledCheckDrain (0.96s)
+    --- PASS: TestTUIExitWaitsForCanceledCheckDrain/Ctrl-D (0.23s)
+    --- PASS: TestTUIExitWaitsForCanceledCheckDrain/Ctrl-C (0.24s)
+    --- PASS: TestTUIExitWaitsForCanceledCheckDrain/SIGINT (0.25s)
+    --- PASS: TestTUIExitWaitsForCanceledCheckDrain/SIGTERM (0.24s)
+=== RUN   TestTUIStopCancelsFocusedApprovalWithoutApplyingOrExiting
+--- PASS: TestTUIStopCancelsFocusedApprovalWithoutApplyingOrExiting (0.16s)
+=== RUN   TestTUIStopDrainProcess
+--- PASS: TestTUIStopDrainProcess (0.00s)
+=== RUN   TestTUIStopCancelsActiveCheckAndStaysInSession
+--- PASS: TestTUIStopCancelsActiveCheckAndStaysInSession (0.26s)
+=== RUN   TestTUIExitWaitsForCanceledCheckDrain
+=== RUN   TestTUIExitWaitsForCanceledCheckDrain/Ctrl-D
+=== RUN   TestTUIExitWaitsForCanceledCheckDrain/Ctrl-C
+=== RUN   TestTUIExitWaitsForCanceledCheckDrain/SIGINT
+=== RUN   TestTUIExitWaitsForCanceledCheckDrain/SIGTERM
+--- PASS: TestTUIExitWaitsForCanceledCheckDrain (0.93s)
+    --- PASS: TestTUIExitWaitsForCanceledCheckDrain/Ctrl-D (0.23s)
+    --- PASS: TestTUIExitWaitsForCanceledCheckDrain/Ctrl-C (0.23s)
+    --- PASS: TestTUIExitWaitsForCanceledCheckDrain/SIGINT (0.24s)
+    --- PASS: TestTUIExitWaitsForCanceledCheckDrain/SIGTERM (0.23s)
+=== RUN   TestTUIStopCancelsFocusedApprovalWithoutApplyingOrExiting
+--- PASS: TestTUIStopCancelsFocusedApprovalWithoutApplyingOrExiting (0.18s)
+=== RUN   TestTUIStopDrainProcess
+--- PASS: TestTUIStopDrainProcess (0.00s)
+=== RUN   TestTUIStopCancelsActiveCheckAndStaysInSession
+--- PASS: TestTUIStopCancelsActiveCheckAndStaysInSession (0.26s)
+=== RUN   TestTUIExitWaitsForCanceledCheckDrain
+=== RUN   TestTUIExitWaitsForCanceledCheckDrain/Ctrl-D
+=== RUN   TestTUIExitWaitsForCanceledCheckDrain/Ctrl-C
+=== RUN   TestTUIExitWaitsForCanceledCheckDrain/SIGINT
+=== RUN   TestTUIExitWaitsForCanceledCheckDrain/SIGTERM
+--- PASS: TestTUIExitWaitsForCanceledCheckDrain (0.92s)
+    --- PASS: TestTUIExitWaitsForCanceledCheckDrain/Ctrl-D (0.23s)
+    --- PASS: TestTUIExitWaitsForCanceledCheckDrain/Ctrl-C (0.24s)
+    --- PASS: TestTUIExitWaitsForCanceledCheckDrain/SIGINT (0.23s)
+    --- PASS: TestTUIExitWaitsForCanceledCheckDrain/SIGTERM (0.23s)
+=== RUN   TestTUIStopCancelsFocusedApprovalWithoutApplyingOrExiting
+--- PASS: TestTUIStopCancelsFocusedApprovalWithoutApplyingOrExiting (0.18s)
+=== RUN   TestTUIStopDrainProcess
+--- PASS: TestTUIStopDrainProcess (0.00s)
+PASS
+ok  	thrasymedes/cmd/thras	14.553s
