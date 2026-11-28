@@ -1,0 +1,84 @@
+=== RUN   TestPackageBoundaryGuardSensitivity
+=== RUN   TestPackageBoundaryGuardSensitivity/app_infrastructure
+=== RUN   TestPackageBoundaryGuardSensitivity/facade_public_alias
+=== RUN   TestPackageBoundaryGuardSensitivity/facade_public_constant
+=== RUN   TestPackageBoundaryGuardSensitivity/app_presentation
+=== RUN   TestPackageBoundaryGuardSensitivity/unknown_internal_root
+=== RUN   TestPackageBoundaryGuardSensitivity/unknown_internal_root_without_imports
+=== RUN   TestPackageBoundaryGuardSensitivity/unknown_imported_root
+=== RUN   TestPackageBoundaryGuardSensitivity/new_cmd_is_not_automatically_wiring
+=== RUN   TestPackageBoundaryGuardSensitivity/root_must_be_executable
+=== RUN   TestPackageBoundaryGuardSensitivity/domain_external
+=== RUN   TestPackageBoundaryGuardSensitivity/dotless_is_not_necessarily_stdlib
+=== RUN   TestPackageBoundaryGuardSensitivity/domain_application
+=== RUN   TestPackageBoundaryGuardSensitivity/usecase_infrastructure
+=== RUN   TestPackageBoundaryGuardSensitivity/usecase_presentation
+=== RUN   TestPackageBoundaryGuardSensitivity/usecase_facade_bypass
+=== RUN   TestPackageBoundaryGuardSensitivity/infra_facade_bypass
+=== RUN   TestPackageBoundaryGuardSensitivity/infra_presentation
+=== RUN   TestPackageBoundaryGuardSensitivity/relative_import_cannot_evade_classification
+=== RUN   TestPackageBoundaryGuardSensitivity/presentation_concrete_constructor
+=== RUN   TestPackageBoundaryGuardSensitivity/unix_exception_is_not_package_wide
+=== RUN   TestPackageBoundaryGuardSensitivity/unix_exception_is_not_presentation_wide
+=== RUN   TestPackageBoundaryGuardSensitivity/toolkit_stays_out_of_usecases
+=== RUN   TestPackageBoundaryGuardSensitivity/toolkit_stays_out_of_app
+=== RUN   TestPackageBoundaryGuardSensitivity/toolkit_exception_is_not_presentation_wide
+=== RUN   TestPackageBoundaryGuardSensitivity/toolkit_exception_is_not_vendor_wide
+=== RUN   TestPackageBoundaryGuardSensitivity/new_usecase_subprocess
+=== RUN   TestPackageBoundaryGuardSensitivity/app_filesystem
+=== RUN   TestPackageBoundaryGuardSensitivity/app_process_signal_handling
+=== RUN   TestPackageBoundaryGuardSensitivity/app_legacy_filesystem
+=== RUN   TestPackageBoundaryGuardSensitivity/domain_OS_state
+=== RUN   TestPackageBoundaryGuardSensitivity/domain_syscall
+=== RUN   TestPackageBoundaryGuardSensitivity/tagged_platform_violation
+=== RUN   TestPackageBoundaryGuardSensitivity/tagged_app_OS_violation
+=== RUN   TestPackageBoundaryGuardSensitivity/filesystem_hidden_behind_stdlib_path
+=== RUN   TestPackageBoundaryGuardSensitivity/HTTP_concrete_default
+=== RUN   TestPackageBoundaryGuardSensitivity/network_concrete_dialer
+=== RUN   TestPackageBoundaryGuardSensitivity/dot_imported_IO_cannot_hide_calls
+--- PASS: TestPackageBoundaryGuardSensitivity (0.05s)
+    --- PASS: TestPackageBoundaryGuardSensitivity/app_infrastructure (0.00s)
+    --- PASS: TestPackageBoundaryGuardSensitivity/facade_public_alias (0.00s)
+    --- PASS: TestPackageBoundaryGuardSensitivity/facade_public_constant (0.00s)
+    --- PASS: TestPackageBoundaryGuardSensitivity/app_presentation (0.00s)
+    --- PASS: TestPackageBoundaryGuardSensitivity/unknown_internal_root (0.00s)
+    --- PASS: TestPackageBoundaryGuardSensitivity/unknown_internal_root_without_imports (0.00s)
+    --- PASS: TestPackageBoundaryGuardSensitivity/unknown_imported_root (0.00s)
+    --- PASS: TestPackageBoundaryGuardSensitivity/new_cmd_is_not_automatically_wiring (0.00s)
+    --- PASS: TestPackageBoundaryGuardSensitivity/root_must_be_executable (0.00s)
+    --- PASS: TestPackageBoundaryGuardSensitivity/domain_external (0.00s)
+    --- PASS: TestPackageBoundaryGuardSensitivity/dotless_is_not_necessarily_stdlib (0.00s)
+    --- PASS: TestPackageBoundaryGuardSensitivity/domain_application (0.00s)
+    --- PASS: TestPackageBoundaryGuardSensitivity/usecase_infrastructure (0.00s)
+    --- PASS: TestPackageBoundaryGuardSensitivity/usecase_presentation (0.00s)
+    --- PASS: TestPackageBoundaryGuardSensitivity/usecase_facade_bypass (0.00s)
+    --- PASS: TestPackageBoundaryGuardSensitivity/infra_facade_bypass (0.00s)
+    --- PASS: TestPackageBoundaryGuardSensitivity/infra_presentation (0.00s)
+    --- PASS: TestPackageBoundaryGuardSensitivity/relative_import_cannot_evade_classification (0.00s)
+    --- PASS: TestPackageBoundaryGuardSensitivity/presentation_concrete_constructor (0.00s)
+    --- PASS: TestPackageBoundaryGuardSensitivity/unix_exception_is_not_package_wide (0.00s)
+    --- PASS: TestPackageBoundaryGuardSensitivity/unix_exception_is_not_presentation_wide (0.00s)
+    --- PASS: TestPackageBoundaryGuardSensitivity/toolkit_stays_out_of_usecases (0.00s)
+    --- PASS: TestPackageBoundaryGuardSensitivity/toolkit_stays_out_of_app (0.00s)
+    --- PASS: TestPackageBoundaryGuardSensitivity/toolkit_exception_is_not_presentation_wide (0.00s)
+    --- PASS: TestPackageBoundaryGuardSensitivity/toolkit_exception_is_not_vendor_wide (0.00s)
+    --- PASS: TestPackageBoundaryGuardSensitivity/new_usecase_subprocess (0.00s)
+    --- PASS: TestPackageBoundaryGuardSensitivity/app_filesystem (0.00s)
+    --- PASS: TestPackageBoundaryGuardSensitivity/app_process_signal_handling (0.00s)
+    --- PASS: TestPackageBoundaryGuardSensitivity/app_legacy_filesystem (0.00s)
+    --- PASS: TestPackageBoundaryGuardSensitivity/domain_OS_state (0.00s)
+    --- PASS: TestPackageBoundaryGuardSensitivity/domain_syscall (0.00s)
+    --- PASS: TestPackageBoundaryGuardSensitivity/tagged_platform_violation (0.00s)
+    --- PASS: TestPackageBoundaryGuardSensitivity/tagged_app_OS_violation (0.00s)
+    --- PASS: TestPackageBoundaryGuardSensitivity/filesystem_hidden_behind_stdlib_path (0.00s)
+    --- PASS: TestPackageBoundaryGuardSensitivity/HTTP_concrete_default (0.00s)
+    --- PASS: TestPackageBoundaryGuardSensitivity/network_concrete_dialer (0.00s)
+    --- PASS: TestPackageBoundaryGuardSensitivity/dot_imported_IO_cannot_hide_calls (0.00s)
+=== RUN   TestPackageBoundaryGuardAcceptsInwardDependencies
+--- PASS: TestPackageBoundaryGuardAcceptsInwardDependencies (0.01s)
+=== RUN   TestPackageBoundaryGuardDeterministicAndFailClosed
+--- PASS: TestPackageBoundaryGuardDeterministicAndFailClosed (0.00s)
+=== RUN   TestPackageBoundaries
+--- PASS: TestPackageBoundaries (0.08s)
+PASS
+ok  	thrasymedes/internal	0.688s

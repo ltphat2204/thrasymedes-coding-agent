@@ -1,0 +1,51 @@
+spike binary race instrumentation: enabled
+=== RUN   TestResizeRetainsTranscriptAndDraftDuringStream
+--- PASS: TestResizeRetainsTranscriptAndDraftDuringStream (4.97s)
+=== RUN   TestScrollbackStaysPutWhileStreaming
+--- PASS: TestScrollbackStaysPutWhileStreaming (4.45s)
+=== RUN   TestStreamingKeepsComposerUsable
+--- PASS: TestStreamingKeepsComposerUsable (1.49s)
+=== RUN   TestInterruptRestoresTerminalDuringStream
+=== RUN   TestInterruptRestoresTerminalDuringStream/Ctrl-C
+=== RUN   TestInterruptRestoresTerminalDuringStream/SIGINT
+=== RUN   TestInterruptRestoresTerminalDuringStream/SIGTERM
+--- PASS: TestInterruptRestoresTerminalDuringStream (2.60s)
+    --- PASS: TestInterruptRestoresTerminalDuringStream/Ctrl-C (1.22s)
+    --- PASS: TestInterruptRestoresTerminalDuringStream/SIGINT (0.19s)
+    --- PASS: TestInterruptRestoresTerminalDuringStream/SIGTERM (1.19s)
+=== RUN   TestComposerAndNormalExitRestoreTerminal
+--- PASS: TestComposerAndNormalExitRestoreTerminal (1.10s)
+=== RUN   TestResizeRetainsTranscriptAndDraftDuringStream
+--- PASS: TestResizeRetainsTranscriptAndDraftDuringStream (4.51s)
+=== RUN   TestScrollbackStaysPutWhileStreaming
+--- PASS: TestScrollbackStaysPutWhileStreaming (4.49s)
+=== RUN   TestStreamingKeepsComposerUsable
+--- PASS: TestStreamingKeepsComposerUsable (1.50s)
+=== RUN   TestInterruptRestoresTerminalDuringStream
+=== RUN   TestInterruptRestoresTerminalDuringStream/Ctrl-C
+=== RUN   TestInterruptRestoresTerminalDuringStream/SIGINT
+=== RUN   TestInterruptRestoresTerminalDuringStream/SIGTERM
+--- PASS: TestInterruptRestoresTerminalDuringStream (2.63s)
+    --- PASS: TestInterruptRestoresTerminalDuringStream/Ctrl-C (1.21s)
+    --- PASS: TestInterruptRestoresTerminalDuringStream/SIGINT (0.21s)
+    --- PASS: TestInterruptRestoresTerminalDuringStream/SIGTERM (1.21s)
+=== RUN   TestComposerAndNormalExitRestoreTerminal
+--- PASS: TestComposerAndNormalExitRestoreTerminal (1.12s)
+=== RUN   TestResizeRetainsTranscriptAndDraftDuringStream
+--- PASS: TestResizeRetainsTranscriptAndDraftDuringStream (4.56s)
+=== RUN   TestScrollbackStaysPutWhileStreaming
+--- PASS: TestScrollbackStaysPutWhileStreaming (4.44s)
+=== RUN   TestStreamingKeepsComposerUsable
+--- PASS: TestStreamingKeepsComposerUsable (1.50s)
+=== RUN   TestInterruptRestoresTerminalDuringStream
+=== RUN   TestInterruptRestoresTerminalDuringStream/Ctrl-C
+=== RUN   TestInterruptRestoresTerminalDuringStream/SIGINT
+=== RUN   TestInterruptRestoresTerminalDuringStream/SIGTERM
+--- PASS: TestInterruptRestoresTerminalDuringStream (2.61s)
+    --- PASS: TestInterruptRestoresTerminalDuringStream/Ctrl-C (1.21s)
+    --- PASS: TestInterruptRestoresTerminalDuringStream/SIGINT (0.20s)
+    --- PASS: TestInterruptRestoresTerminalDuringStream/SIGTERM (1.20s)
+=== RUN   TestComposerAndNormalExitRestoreTerminal
+--- PASS: TestComposerAndNormalExitRestoreTerminal (1.11s)
+PASS
+ok  	thrasymedes/evals/tui-spike	44.842s

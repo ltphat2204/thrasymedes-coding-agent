@@ -190,7 +190,15 @@ func architectureImportRule(module, filename, layer, dep string, standard func(s
 	if standard(dep) || layer == "infrastructure" || layer == "composition" {
 		return ""
 	}
-	// The only non-stdlib presentation dependency is concrete terminal I/O.
+	// Terminal toolkit imports stay in the TUI presentation package, not in
+	// domain/application or every presentation package. Keep the list explicit.
+	if layer == "presentation" && path.Dir(filename) == "internal/presentation/tui" {
+		switch dep {
+		case "github.com/charmbracelet/bubbletea", "github.com/charmbracelet/bubbles/textinput",
+			"github.com/charmbracelet/bubbles/viewport", "github.com/charmbracelet/x/ansi":
+			return ""
+		}
+	}
 	// Do not grant every presentation package arbitrary unix access.
 	if dep == "golang.org/x/sys/unix" && terminalSource(filename) {
 		return ""
