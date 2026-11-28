@@ -7,9 +7,9 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode"
 
 	"thrasymedes/internal/app"
+	"thrasymedes/internal/domain/textsafe"
 	"thrasymedes/internal/usecase/agent"
 )
 
@@ -126,18 +126,7 @@ func reportPlanUsage(w io.Writer, response *agent.ModelResponse) error {
 
 // Render untrusted model text without letting it reposition the cursor or
 // change terminal state, even when an escape sequence spans multiple deltas.
-func terminalText(text string) string {
-	var safe strings.Builder
-	for _, r := range text {
-		if r != '\n' && (unicode.IsControl(r) || unicode.Is(unicode.Bidi_Control, r)) {
-			quoted := strconv.QuoteRuneToASCII(r)
-			safe.WriteString(quoted[1 : len(quoted)-1])
-		} else {
-			safe.WriteRune(r)
-		}
-	}
-	return safe.String()
-}
+func terminalText(text string) string { return textsafe.TerminalText(text) }
 
 func (p presentation) projectCheck(result agent.ToolResult) error {
 	check := result.Check

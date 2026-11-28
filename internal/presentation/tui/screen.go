@@ -21,6 +21,7 @@ type Screen struct {
 	viewport   viewport.Model
 	composer   textinput.Model
 	status     string
+	streaming  bool
 }
 
 func NewScreen(status string) Screen {
@@ -31,8 +32,24 @@ func NewScreen(status string) Screen {
 }
 
 func (s *Screen) Append(text string) {
+	s.streaming = false
 	follow := s.viewport.AtBottom()
 	s.transcript = append(s.transcript, text)
+	s.reflow()
+	if follow {
+		s.viewport.GotoBottom()
+	}
+}
+
+// AppendDelta joins arbitrary provider fragments without inserting invented
+// newlines. Appends preserve scrollback unless the user is following the tail.
+func (s *Screen) AppendDelta(text string) {
+	follow := s.viewport.AtBottom()
+	if !s.streaming {
+		s.transcript = append(s.transcript, "")
+		s.streaming = true
+	}
+	s.transcript[len(s.transcript)-1] += text
 	s.reflow()
 	if follow {
 		s.viewport.GotoBottom()

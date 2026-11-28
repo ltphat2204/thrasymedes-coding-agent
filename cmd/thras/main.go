@@ -17,6 +17,7 @@ import (
 	"thrasymedes/internal/infrastructure/resourceadapter"
 	"thrasymedes/internal/infrastructure/sessionruntime"
 	"thrasymedes/internal/presentation/cli"
+	"thrasymedes/internal/presentation/tui"
 	core "thrasymedes/internal/usecase/session"
 )
 
@@ -46,6 +47,9 @@ func entrypointWithBrowser(args []string, stdout, stderr io.Writer, transport ht
 	dependencies := applicationDependencies()
 	resources := resourceadapter.Dependencies()
 	dependencies.Guidance, dependencies.Memory, dependencies.CheckTimeout = resources.Sources, resources.Memory, resources.CheckTimeout
+	if len(args) > 0 && args[0] == "tui" {
+		return tui.Run(ctx, args[1:], stdout, stderr, transport, dependencies)
+	}
 	return cli.Run(ctx, args, stdout, stderr, transport, browser, github.GHAdapter{}, cli.RunOptions{
 		Session: dependencies, Resources: resources,
 		Providers:  provider.Management(transport, browser, dependencies),

@@ -194,6 +194,7 @@ const chatGPTNotice = "Continue with ChatGPT: Thrasymedes stores your verified a
 
 const usage = `Usage: thras run [OPTIONS] [--delegate] 'question'
        thras chat [OPTIONS]
+       thras tui [--provider PROVIDER | --endpoint ENDPOINT] [--model MODEL] [--workflow auto|direct] [--workspace direct|worktree]
        thras resume [OPTIONS] [SESSION_ID]
        thras delegate status SESSION_ID
        thras resources explain | resources skill NAME [REFERENCE]

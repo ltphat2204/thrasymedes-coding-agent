@@ -1,0 +1,94 @@
+# thrasymedes/cmd/thras.test
+ld: warning: '/private/var/folders/m9/0zl66hyj73z_6282rhmg77m80000gn/T/go-link-1169970232/000013.o' has malformed LC_DYSYMTAB, expected 98 undefined symbols to start at index 1626, found 95 undefined symbols starting at index 1626
+=== RUN   TestTUIStreamsProductionTurnAndRestoresTerminal
+--- PASS: TestTUIStreamsProductionTurnAndRestoresTerminal (2.19s)
+=== RUN   TestTUIFailedStreamRetainsCappedTailAndAllowsFreshTurn
+--- PASS: TestTUIFailedStreamRetainsCappedTailAndAllowsFreshTurn (2.21s)
+=== RUN   TestTUICompletedResponseWithoutDeltasIsVisible
+--- PASS: TestTUICompletedResponseWithoutDeltasIsVisible (2.13s)
+=== RUN   TestTUIStreamScrollResizeAndSafeOutput
+--- PASS: TestTUIStreamScrollResizeAndSafeOutput (3.81s)
+=== RUN   TestTUIExactFocusedApprovalAndDenial
+--- PASS: TestTUIExactFocusedApprovalAndDenial (2.33s)
+=== RUN   TestTUIBackpressureRetainsDecisionsAndTerminalOutcome
+--- PASS: TestTUIBackpressureRetainsDecisionsAndTerminalOutcome (2.72s)
+=== RUN   TestTUILongReviewAndTooSmallRefusal
+--- PASS: TestTUILongReviewAndTooSmallRefusal (2.36s)
+=== RUN   TestTUIStaleAndCanceledRequestsNeverApply
+=== RUN   TestTUIStaleAndCanceledRequestsNeverApply/stale
+=== RUN   TestTUIStaleAndCanceledRequestsNeverApply/cancel
+=== RUN   TestTUIStaleAndCanceledRequestsNeverApply/SIGTERM
+--- PASS: TestTUIStaleAndCanceledRequestsNeverApply (12.91s)
+    --- PASS: TestTUIStaleAndCanceledRequestsNeverApply/stale (4.30s)
+    --- PASS: TestTUIStaleAndCanceledRequestsNeverApply/cancel (4.30s)
+    --- PASS: TestTUIStaleAndCanceledRequestsNeverApply/SIGTERM (4.31s)
+=== RUN   TestTUIReviewsAllowedCommandAndDenialCannotStartIt
+--- PASS: TestTUIReviewsAllowedCommandAndDenialCannotStartIt (3.36s)
+=== RUN   TestTUIExitJoinsActiveCommandBeforeRestoringTerminal
+--- PASS: TestTUIExitJoinsActiveCommandBeforeRestoringTerminal (2.30s)
+=== RUN   TestTUIUnreviewableEditNeverOffersApproval
+--- PASS: TestTUIUnreviewableEditNeverOffersApproval (2.23s)
+=== RUN   TestTUINoTTYDoesNotOpenSessionOrCallProvider
+--- PASS: TestTUINoTTYDoesNotOpenSessionOrCallProvider (0.04s)
+=== RUN   TestTUIStreamsProductionTurnAndRestoresTerminal
+--- PASS: TestTUIStreamsProductionTurnAndRestoresTerminal (2.19s)
+=== RUN   TestTUIFailedStreamRetainsCappedTailAndAllowsFreshTurn
+--- PASS: TestTUIFailedStreamRetainsCappedTailAndAllowsFreshTurn (2.23s)
+=== RUN   TestTUICompletedResponseWithoutDeltasIsVisible
+--- PASS: TestTUICompletedResponseWithoutDeltasIsVisible (2.16s)
+=== RUN   TestTUIStreamScrollResizeAndSafeOutput
+--- PASS: TestTUIStreamScrollResizeAndSafeOutput (3.89s)
+=== RUN   TestTUIExactFocusedApprovalAndDenial
+--- PASS: TestTUIExactFocusedApprovalAndDenial (2.36s)
+=== RUN   TestTUIBackpressureRetainsDecisionsAndTerminalOutcome
+--- PASS: TestTUIBackpressureRetainsDecisionsAndTerminalOutcome (2.77s)
+=== RUN   TestTUILongReviewAndTooSmallRefusal
+--- PASS: TestTUILongReviewAndTooSmallRefusal (2.40s)
+=== RUN   TestTUIStaleAndCanceledRequestsNeverApply
+=== RUN   TestTUIStaleAndCanceledRequestsNeverApply/stale
+=== RUN   TestTUIStaleAndCanceledRequestsNeverApply/cancel
+=== RUN   TestTUIStaleAndCanceledRequestsNeverApply/SIGTERM
+--- PASS: TestTUIStaleAndCanceledRequestsNeverApply (13.00s)
+    --- PASS: TestTUIStaleAndCanceledRequestsNeverApply/stale (4.38s)
+    --- PASS: TestTUIStaleAndCanceledRequestsNeverApply/cancel (4.29s)
+    --- PASS: TestTUIStaleAndCanceledRequestsNeverApply/SIGTERM (4.32s)
+=== RUN   TestTUIReviewsAllowedCommandAndDenialCannotStartIt
+--- PASS: TestTUIReviewsAllowedCommandAndDenialCannotStartIt (3.34s)
+=== RUN   TestTUIExitJoinsActiveCommandBeforeRestoringTerminal
+--- PASS: TestTUIExitJoinsActiveCommandBeforeRestoringTerminal (2.28s)
+=== RUN   TestTUIUnreviewableEditNeverOffersApproval
+--- PASS: TestTUIUnreviewableEditNeverOffersApproval (2.20s)
+=== RUN   TestTUINoTTYDoesNotOpenSessionOrCallProvider
+--- PASS: TestTUINoTTYDoesNotOpenSessionOrCallProvider (0.03s)
+=== RUN   TestTUIStreamsProductionTurnAndRestoresTerminal
+--- PASS: TestTUIStreamsProductionTurnAndRestoresTerminal (2.15s)
+=== RUN   TestTUIFailedStreamRetainsCappedTailAndAllowsFreshTurn
+--- PASS: TestTUIFailedStreamRetainsCappedTailAndAllowsFreshTurn (2.25s)
+=== RUN   TestTUICompletedResponseWithoutDeltasIsVisible
+--- PASS: TestTUICompletedResponseWithoutDeltasIsVisible (2.18s)
+=== RUN   TestTUIStreamScrollResizeAndSafeOutput
+--- PASS: TestTUIStreamScrollResizeAndSafeOutput (3.91s)
+=== RUN   TestTUIExactFocusedApprovalAndDenial
+--- PASS: TestTUIExactFocusedApprovalAndDenial (2.40s)
+=== RUN   TestTUIBackpressureRetainsDecisionsAndTerminalOutcome
+--- PASS: TestTUIBackpressureRetainsDecisionsAndTerminalOutcome (2.79s)
+=== RUN   TestTUILongReviewAndTooSmallRefusal
+--- PASS: TestTUILongReviewAndTooSmallRefusal (2.41s)
+=== RUN   TestTUIStaleAndCanceledRequestsNeverApply
+=== RUN   TestTUIStaleAndCanceledRequestsNeverApply/stale
+=== RUN   TestTUIStaleAndCanceledRequestsNeverApply/cancel
+=== RUN   TestTUIStaleAndCanceledRequestsNeverApply/SIGTERM
+--- PASS: TestTUIStaleAndCanceledRequestsNeverApply (12.90s)
+    --- PASS: TestTUIStaleAndCanceledRequestsNeverApply/stale (4.34s)
+    --- PASS: TestTUIStaleAndCanceledRequestsNeverApply/cancel (4.28s)
+    --- PASS: TestTUIStaleAndCanceledRequestsNeverApply/SIGTERM (4.28s)
+=== RUN   TestTUIReviewsAllowedCommandAndDenialCannotStartIt
+--- PASS: TestTUIReviewsAllowedCommandAndDenialCannotStartIt (3.34s)
+=== RUN   TestTUIExitJoinsActiveCommandBeforeRestoringTerminal
+--- PASS: TestTUIExitJoinsActiveCommandBeforeRestoringTerminal (2.31s)
+=== RUN   TestTUIUnreviewableEditNeverOffersApproval
+--- PASS: TestTUIUnreviewableEditNeverOffersApproval (2.22s)
+=== RUN   TestTUINoTTYDoesNotOpenSessionOrCallProvider
+--- PASS: TestTUINoTTYDoesNotOpenSessionOrCallProvider (0.04s)
+PASS
+ok  	thrasymedes/cmd/thras	119.634s
