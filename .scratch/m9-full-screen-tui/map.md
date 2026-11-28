@@ -10,6 +10,8 @@ The [working spec](spec.md) and individually numbered [issues](issues/) define d
 
 - [02 — production streaming and exact review](issues/02-stream-chat-and-review-actions.md): `thras tui` uses shared Open/Turn/Close off the UI loop and an ordered bounded/coalescing presentation bridge. Ctrl-R explicitly focuses a request-bound full review; y/n decide only there, Tab edits a local-only reason, and Enter never approves. Deterministic production-entrypoint PTYs prove actual edit/command effects, denial/staleness/cancellation, long review/resize refusal, terminal injection safety, backpressure, and joined exit cleanup. [Evidence, TDD/review fixes and next-ticket seams](02-stream-review-evidence.md). Stop-and-stay/resume/auto-write/views are not implemented; M9 acceptance remains pending.
 
+- [04 — ID-based resume and no replay](issues/04-resume-session-by-id.md): `thras tui --resume SESSION_ID` uses shared Open/UnknownOutcomes, preserving original workspace, route/account and exclusive controller ownership. Reopen alone starts no turn or gate continuation. Deterministic production PTYs prove CLI/TUI history parity, busy/drift refusal, pending/approved gate inactivity, durable-edit sentinel preservation with no second effect, and explicit missing-result unknown recovery. [Evidence and limits](04-resume-evidence.md); repeated tests, targeted race and full regression pass. No live M9 acceptance claimed.
+
 ## Fog
 
 - This toolkit result does not establish application integration, permissions, Stop/recovery, or real-task M9 acceptance; see the remaining tickets and [milestone](../../docs/milestones/0011-full-screen-tui.md).
