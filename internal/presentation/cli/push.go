@@ -7,9 +7,10 @@ import (
 	"io"
 
 	"thrasymedes/internal/app"
+	core "thrasymedes/internal/usecase/session"
 )
 
-func pushCommand(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+func pushCommand(ctx context.Context, args []string, stdout, stderr io.Writer, deps core.Dependencies) int {
 	var req app.PushRequest
 	req.Workspace = "."
 	switch {
@@ -25,7 +26,7 @@ func pushCommand(ctx context.Context, args []string, stdout, stderr io.Writer) i
 		fmt.Fprintln(stderr, "Push uses the exact origin HTTPS GitHub .git URL and THRAS_GITHUB_TOKEN for authentication.")
 		return 2
 	}
-	gate, err := app.PushProposal(ctx, req)
+	gate, err := app.PushProposal(ctx, req, deps)
 	if gate.ID != "" {
 		enc := json.NewEncoder(stdout)
 		enc.SetIndent("", "  ")

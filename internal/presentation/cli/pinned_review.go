@@ -10,9 +10,10 @@ import (
 	"os"
 
 	"thrasymedes/internal/app"
+	core "thrasymedes/internal/usecase/session"
 )
 
-func reviewCommand(ctx context.Context, args []string, stdout, stderr io.Writer, transport http.RoundTripper) int {
+func reviewCommand(ctx context.Context, args []string, stdout, stderr io.Writer, transport http.RoundTripper, dependencies core.Dependencies) int {
 	invalid := func() int { fmt.Fprintln(stderr, usage); return 2 }
 	if len(args) == 0 {
 		return invalid()
@@ -24,7 +25,7 @@ func reviewCommand(ctx context.Context, args []string, stdout, stderr io.Writer,
 	case "run":
 		flags := flag.NewFlagSet("review run", flag.ContinueOnError)
 		flags.SetOutput(io.Discard)
-		var req app.ReviewRequest
+		req := app.ReviewRequest{Dependencies: dependencies}
 		flags.StringVar(&req.Spec, "spec", "", "workspace-relative spec or ticket")
 		flags.Func("standards", "workspace-relative project standards (repeatable)", func(path string) error {
 			req.Standards = append(req.Standards, path)
@@ -47,7 +48,7 @@ func reviewCommand(ctx context.Context, args []string, stdout, stderr io.Writer,
 		if len(args) != 2 {
 			return invalid()
 		}
-		report, err = app.ShowReview(args[1])
+		report, err = app.ShowReview(args[1], dependencies)
 	default:
 		return invalid()
 	}

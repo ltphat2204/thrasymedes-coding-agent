@@ -8,6 +8,7 @@ import (
 
 	"golang.org/x/sys/unix"
 	"thrasymedes/internal/infrastructure/session"
+	workspacecase "thrasymedes/internal/usecase/workspace"
 )
 
 // Different sessions open the same directory inode independently. Using the
@@ -22,21 +23,19 @@ func (b *Workspace) lockMutations(ctx context.Context) (func(), error) {
 // RestrictDelegation applies the child's default-deny scope inside the broker,
 // including Code Mode. The parent is paused while its policy is consulted.
 func (b *Workspace) RestrictDelegation(parent *Workspace, paths []string, budget *int) error {
-	b.parentPolicy, b.childBudget = parent, budget
-	b.codeExecutable = parent.codeExecutable
-	b.writePaths = make(map[string]bool, len(paths))
 	for _, path := range paths {
 		if !validPath(path) {
 			return errors.New("invalid delegated edit path")
 		}
-		b.writePaths[path] = true
 	}
+	b.codeExecutable = parent.codeExecutable
+	b.scope.Delegate(&parent.scope, paths, budget)
 	return nil
 }
 
-func (b *Workspace) LeaseDelegated(ctx context.Context) (func(), error) {
+func (b *Workspace) LeaseDelegated(ctx context.Context, writer bool) (func(), error) {
 	mode := unix.LOCK_SH
-	if len(b.writePaths) > 0 {
+	if writer {
 		mode = unix.LOCK_EX
 	}
 	release, err := b.lockCheckout(ctx, mode)
@@ -91,37 +90,17 @@ func lockCheckout(ctx context.Context, root *os.Root, expected os.FileInfo, mode
 	return nil, errors.New("could not lock the selected workspace or operation cancelled")
 }
 
-func (b *Workspace) Undo(ctx context.Context, log *session.Log, id string) error {
-	if log.Header.WorkspaceMode == session.WorkspaceWorktree {
-		return errors.New("undo is only available in direct mode")
-	}
-	unlock, err := b.lockMutations(ctx)
-	if err != nil {
-		return err
-	}
-	defer unlock()
-	checkpoints, err := log.Checkpoints()
-	if err != nil {
-		return err
-	}
-	var path string
-	for _, cp := range checkpoints {
-		if cp.ID == id {
-			path = cp.Path
-			break
-		}
-	}
-	if path == "" {
-		return errors.New("checkpoint not found in the owning session")
-	}
-	change := session.WorkspaceChanges(checkpoints)[path]
-	if change.Problem != "" {
-		return errors.New("checkpoint path has " + change.Problem + "; inspect it manually")
-	}
-	latest := change.Latest
-	if latest.ID != id {
-		return errors.New("undo requires the newest unreverted completed checkpoint for this path")
-	}
+// LockMutations exposes the existing writer lease, not a second lock policy.
+func (b *Workspace) LockMutations(ctx context.Context) (func(), error) {
+	return b.lockMutations(ctx)
+}
+
+// RestoreCheckpoint performs only atomic freshness comparison and publication.
+// The use case holds the mutation lease and has selected an eligible checkpoint.
+// Intent/completion callbacks remain inside publication so interrupted effects
+// retain their unknown outcome. Eligibility is not inferred from filesystem state.
+func (b *Workspace) RestoreCheckpoint(ctx context.Context, latest session.Checkpoint, log workspacecase.UndoRecorder) error {
+	path, id := latest.Path, latest.ID
 	parent, name, err := b.checkedParent(path)
 	if err != nil {
 		return errors.New(staleEdit)

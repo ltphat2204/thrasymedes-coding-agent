@@ -15,7 +15,7 @@ import (
 
 const lspTrustNotice = "LSP opt-in trusts the TypeScript toolchain; it is not OS-sandboxed."
 
-func workspaceCommand(ctx context.Context, cmd string, args []string, stdout, stderr io.Writer) int {
+func workspaceCommand(ctx context.Context, cmd string, args []string, stdout, stderr io.Writer, deps app.WorkspaceDependencies, lsp app.LSPDependencies) int {
 	invalid := func() int { fmt.Fprintln(stderr, usage); return 2 }
 	fail := func(err error) int { fmt.Fprintln(stderr, err); return 1 }
 	flags := flag.NewFlagSet(cmd, flag.ContinueOnError)
@@ -70,32 +70,32 @@ func workspaceCommand(ctx context.Context, cmd string, args []string, stdout, st
 	switch cmd {
 	case "project":
 		var project app.Project
-		project, err = app.DiscoverProject(workspace)
+		project, err = app.DiscoverProject(workspace, deps)
 		if err == nil {
 			err = encoder.Encode(project)
 		}
 	case "git":
 		var status string
-		status, err = app.WorkspaceGitStatus(ctx, workspace)
+		status, err = app.WorkspaceGitStatus(ctx, workspace, deps)
 		if err == nil {
 			_, err = io.WriteString(stdout, status)
 		}
 	case "diff":
-		err = app.WriteWorkspaceDiff(ctx, workspace, stdout)
+		err = app.WriteWorkspaceDiff(ctx, workspace, stdout, deps)
 	case "checkpoint":
 		var checkpoints []app.WorkspaceCheckpoint
-		checkpoints, err = app.ListWorkspaceCheckpoints(workspace)
+		checkpoints, err = app.ListWorkspaceCheckpoints(workspace, deps)
 		if err == nil {
 			err = encoder.Encode(checkpoints)
 		}
 	case "undo":
-		err = app.UndoWorkspaceCheckpoint(ctx, app.UndoWorkspaceRequest{CheckpointID: checkpoint, OpenAIKey: workspace.OpenAIKey})
+		err = app.UndoWorkspaceCheckpoint(ctx, app.UndoWorkspaceRequest{CheckpointID: checkpoint, OpenAIKey: workspace.OpenAIKey}, deps)
 		if err == nil {
 			_, err = fmt.Fprintf(stdout, "Restored checkpoint %s\n", checkpoint)
 		}
 	case "lsp":
 		var result app.LSPResult
-		result, err = app.QueryWorkspaceLSP(ctx, workspace, request, enable, func() { fmt.Fprintln(stderr, lspTrustNotice) })
+		result, err = app.QueryWorkspaceLSP(ctx, workspace, request, enable, func() { fmt.Fprintln(stderr, lspTrustNotice) }, lsp)
 		if err == nil {
 			err = encoder.Encode(result)
 		}

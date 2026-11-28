@@ -11,7 +11,7 @@ import (
 	"thrasymedes/internal/app"
 )
 
-func runMCP(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+func runMCP(ctx context.Context, args []string, stdout, stderr io.Writer, deps app.MCPDependencies) int {
 	usage := func() int {
 		fmt.Fprintln(stderr, "usage: thras mcp list | mcp load NAME (--stdio /ABSOLUTE/COMMAND [ARGS...] | --http URL) | mcp revoke NAME")
 		return 2
@@ -52,17 +52,17 @@ func runMCP(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	switch args[0] {
 	case "list":
 		var rows []app.MCPInventory
-		rows, err = app.ListMCP("", key)
+		rows, err = app.ListMCP("", key, deps)
 		if err == nil {
 			err = json.NewEncoder(stdout).Encode(rows)
 		}
 	case "load":
-		err = app.LoadMCP(ctx, "", key, args[1], config, terminalApproval(os.Stdin, stderr))
+		err = app.LoadMCP(ctx, "", key, args[1], config, terminalApproval(os.Stdin, stderr), deps)
 		if err == nil {
 			_, err = fmt.Fprintln(stdout, "MCP inventory approved.")
 		}
 	case "revoke":
-		err = app.RevokeMCP("", key, args[1])
+		err = app.RevokeMCP("", key, args[1], deps)
 		if err == nil {
 			_, err = fmt.Fprintln(stdout, "MCP grant revoked.")
 		}

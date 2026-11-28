@@ -12,9 +12,10 @@ import (
 
 	"thrasymedes/internal/app"
 	"thrasymedes/internal/domain/textsafe"
+	core "thrasymedes/internal/usecase/session"
 )
 
-func ticketWorkflowCommand(ctx context.Context, args []string, stdout, stderr io.Writer, transport http.RoundTripper) int {
+func ticketWorkflowCommand(ctx context.Context, args []string, stdout, stderr io.Writer, transport http.RoundTripper, dependencies core.Dependencies) int {
 	flags := flag.NewFlagSet("workflow "+args[0], flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
 	var start app.StartTicketWorkflowRequest
@@ -38,7 +39,7 @@ func ticketWorkflowCommand(ctx context.Context, args []string, stdout, stderr io
 	flags.Visit(func(f *flag.Flag) { start.ExplicitModel = start.ExplicitModel || f.Name == "model" })
 	key := strings.TrimSpace(os.Getenv("OPENAI_API_KEY"))
 	output := presentation{format: "text", stdout: stdout, stderr: stderr}
-	opts := ticketWorkflowOptions(output, *nonInteractive, key, transport)
+	opts := ticketWorkflowOptions(output, *nonInteractive, key, transport, dependencies)
 	var result app.TicketWorkflowResult
 	var err error
 	if starting {
@@ -51,9 +52,9 @@ func ticketWorkflowCommand(ctx context.Context, args []string, stdout, stderr io
 	return renderTicketWorkflow(output, key, result, err)
 }
 
-func ticketWorkflowOptions(output presentation, nonInteractive bool, key string, transport http.RoundTripper) app.TicketWorkflowOptions {
+func ticketWorkflowOptions(output presentation, nonInteractive bool, key string, transport http.RoundTripper, dependencies core.Dependencies) app.TicketWorkflowOptions {
 	executable, _ := os.Executable()
-	opts := app.TicketWorkflowOptions{
+	opts := app.TicketWorkflowOptions{Dependencies: dependencies,
 		OpenAIKey: key, ProjectCheck: os.Getenv("THRAS_PROJECT_CHECK"), CodeExecutable: executable,
 		Transport: transport, ObserveTurn: output.emit,
 	}

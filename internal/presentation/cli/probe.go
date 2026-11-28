@@ -5,12 +5,11 @@ import (
 	"flag"
 	"fmt"
 	"io"
-	"net/http"
 
 	"thrasymedes/internal/app"
 )
 
-func probeModel(ctx context.Context, args []string, stdout, stderr io.Writer, transport http.RoundTripper) int {
+func probeModel(ctx context.Context, args []string, stdout, stderr io.Writer, providers app.ProviderManagement) int {
 	flags := flag.NewFlagSet("models probe", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
 	name := flags.String("provider", "", "provider")
@@ -24,11 +23,11 @@ func probeModel(ctx context.Context, args []string, stdout, stderr io.Writer, tr
 	target := "custom model"
 	if *endpoint != "" {
 		fmt.Fprintln(stderr, "The tool capability probe makes one inference request to the selected custom endpoint.")
-		err = app.ProbeCustomTools(ctx, *endpoint, *model, transport)
+		err = providers.ProbeCustomTools(ctx, *endpoint, *model)
 	} else {
 		target = "ChatGPT model"
 		fmt.Fprintln(stderr, "Using ChatGPT plan for a tool capability probe. Manage usage:", app.ChatGPTUsageURL)
-		err = app.ProbeChatGPTTools(ctx, *model, transport)
+		err = providers.ProbeChatGPTTools(ctx, *model)
 	}
 	if err != nil {
 		fmt.Fprintln(stderr, err)

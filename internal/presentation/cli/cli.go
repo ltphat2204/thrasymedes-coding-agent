@@ -13,10 +13,31 @@ import (
 
 	"thrasymedes/internal/app"
 	"thrasymedes/internal/usecase/agent"
+	"thrasymedes/internal/usecase/delegation"
+	"thrasymedes/internal/usecase/resources"
+	core "thrasymedes/internal/usecase/session"
 )
 
+// RunOptions carries independently composed application capabilities.
+type RunOptions struct {
+	Session    core.Dependencies
+	Providers  app.ProviderManagement
+	Delegation delegation.Dependencies
+	Resources  resources.Dependencies
+	Inspection core.InspectionDependencies
+	Workspace  app.WorkspaceDependencies
+	LSP        app.LSPDependencies
+	MCP        app.MCPDependencies
+}
+
 // Run parses commands and renders application results. Its caller owns signals and process exit.
-func Run(ctx context.Context, args []string, stdout, stderr io.Writer, transport http.RoundTripper, browser app.Browser, github app.PullRequestGitHub) int {
+func Run(ctx context.Context, args []string, stdout, stderr io.Writer, transport http.RoundTripper, _ app.Browser, github app.PullRequestGitHub, adapters ...RunOptions) int {
+	var options RunOptions
+	if len(adapters) > 0 {
+		options = adapters[0]
+	}
+	dependencies := options.Session
+	providers := options.Providers
 	if len(args) == 0 || args[0] == "--help" || args[0] == "-h" {
 		fmt.Fprintln(stdout, usage)
 		return 0
@@ -27,7 +48,7 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer, transport
 			fmt.Fprintln(stderr, "Usage: thras delegate status SESSION_ID")
 			return 2
 		}
-		report, err := app.DelegationStatus(args[2])
+		report, err := app.DelegationStatus(args[2], options.Delegation)
 		if err == nil {
 			err = json.NewEncoder(stdout).Encode(report)
 		}
@@ -37,29 +58,29 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer, transport
 		}
 		return 0
 	case "workflow":
-		return workflowCommand(ctx, args[1:], stdout, stderr, transport)
+		return workflowCommand(ctx, args[1:], stdout, stderr, transport, dependencies)
 	case "push":
-		return pushCommand(ctx, args[1:], stdout, stderr)
+		return pushCommand(ctx, args[1:], stdout, stderr, dependencies)
 	case "resources", "prefs":
-		return guidanceCommand(args[0], args[1:], stdout, stderr)
+		return guidanceCommand(args[0], args[1:], stdout, stderr, options.Resources)
 	case "memory":
-		return memoryCommand(args[1:], stdout, stderr)
+		return memoryCommand(args[1:], stdout, stderr, options.Resources)
 	case "mcp":
-		return runMCP(ctx, args[1:], stdout, stderr)
+		return runMCP(ctx, args[1:], stdout, stderr, options.MCP)
 	case "handoff":
-		return handoffCommand(args[1:], stdout, stderr)
+		return handoffCommand(args[1:], stdout, stderr, dependencies, options.Inspection)
 	case "compact":
-		return compactSession(ctx, args[1:], stdout, stderr, transport)
+		return compactSession(ctx, args[1:], stdout, stderr, transport, dependencies)
 	case "gate":
-		return gateCommand(args[1:], stdout, stderr)
+		return gateCommand(args[1:], stdout, stderr, dependencies)
 	case "pr":
-		return pullRequestCommand(ctx, args[1:], stdout, stderr, github)
+		return pullRequestCommand(ctx, args[1:], stdout, stderr, github, dependencies)
 	case "trace":
 		if len(args) != 3 || args[1] != "show" {
 			fmt.Fprintln(stderr, usage)
 			return 2
 		}
-		trace, err := app.InspectCodeTrace(args[2])
+		trace, err := app.InspectCodeTrace(options.Inspection, args[2])
 		if err == nil {
 			encoder := json.NewEncoder(stdout)
 			encoder.SetIndent("", "  ")
@@ -76,7 +97,7 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer, transport
 			return 2
 		}
 		if args[1] == "list" && len(args) == 3 {
-			ids, active, err := app.ListChatGPTRegistrations()
+			ids, active, err := providers.ListChatGPTRegistrations()
 			if err != nil {
 				fmt.Fprintln(stderr, err)
 				return 1
@@ -90,8 +111,8 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer, transport
 			}
 			return 0
 		}
-		if args[1] == "use" && len(args) == 5 && args[3] == "--account" && app.ValidChatGPTAccountID(args[4]) {
-			if err := app.SelectChatGPTRegistration(args[4]); err != nil {
+		if args[1] == "use" && len(args) == 5 && args[3] == "--account" && providers.ValidChatGPTAccountID(args[4]) {
+			if err := providers.SelectChatGPTRegistration(args[4]); err != nil {
 				fmt.Fprintln(stderr, err)
 				return 1
 			}
@@ -107,7 +128,7 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer, transport
 				fmt.Fprintln(stderr, usage)
 				return 2
 			}
-			result, err := app.LogoutChatGPT(ctx, transport)
+			result, err := providers.LogoutChatGPT(ctx)
 			if err != nil {
 				fmt.Fprintln(stderr, err)
 				return 1
@@ -127,14 +148,14 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer, transport
 		case len(args) == 3:
 		case len(args) == 4 && args[3] == "--new":
 			options.NewRegistration = true
-		case len(args) == 5 && args[3] == "--account" && app.ValidChatGPTAccountID(args[4]):
+		case len(args) == 5 && args[3] == "--account" && providers.ValidChatGPTAccountID(args[4]):
 			options.AccountID = args[4]
 		default:
 			fmt.Fprintln(stderr, usage)
 			return 2
 		}
 		fmt.Fprintln(stderr, chatGPTNotice)
-		account, err := app.LoginChatGPT(ctx, transport, browser, options)
+		account, err := providers.LoginChatGPT(ctx, options)
 		if account != "" {
 			fmt.Fprintln(stdout, "ChatGPT account ID:", account)
 		}
@@ -150,19 +171,19 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer, transport
 		return 0
 	case "models":
 		if len(args) > 1 && args[1] == "probe" {
-			return probeModel(ctx, args[2:], stdout, stderr, transport)
+			return probeModel(ctx, args[2:], stdout, stderr, providers)
 		}
-		return listModels(ctx, args[1:], stdout, stderr, transport)
+		return listModels(ctx, args[1:], stdout, stderr, providers)
 	case "context":
-		return explainContext(args[1:], stdout, stderr)
+		return explainContext(args[1:], stdout, stderr, dependencies, options.Inspection)
 	case "project", "git", "diff", "checkpoint", "undo", "lsp":
-		return workspaceCommand(ctx, args[0], args[1:], stdout, stderr)
+		return workspaceCommand(ctx, args[0], args[1:], stdout, stderr, options.Workspace, options.LSP)
 	case "commit":
-		return commitCommand(ctx, args[1:], stdout, stderr)
+		return commitCommand(ctx, args[1:], stdout, stderr, dependencies)
 	case "review":
-		return reviewCommand(ctx, args[1:], stdout, stderr, transport)
+		return reviewCommand(ctx, args[1:], stdout, stderr, transport, dependencies)
 	case "run", "chat", "resume":
-		return run(ctx, args[0], args[1:], stdout, stderr, transport)
+		return run(ctx, args[0], args[1:], stdout, stderr, transport, dependencies)
 	default:
 		fmt.Fprintln(stderr, usage)
 		return 2
@@ -213,7 +234,7 @@ Options: --provider openai|chatgpt, --endpoint ENDPOINT, --model MODEL_OR_ROUTE,
 
 const maxPrompt = 32768
 
-func run(ctx context.Context, command string, args []string, stdout, stderr io.Writer, transport http.RoundTripper) (exit int) {
+func run(ctx context.Context, command string, args []string, stdout, stderr io.Writer, transport http.RoundTripper, dependencies core.Dependencies) (exit int) {
 	flags := flag.NewFlagSet(command, flag.ContinueOnError)
 	// flag errors may contain supplied values. Print only the fixed usage.
 	flags.SetOutput(io.Discard)
@@ -327,7 +348,7 @@ func run(ctx context.Context, command string, args []string, stdout, stderr io.W
 	if *providerName == "" || *providerName == "openai" {
 		apiKey = os.Getenv("OPENAI_API_KEY")
 	}
-	s, err := app.Open(ctx, app.Config{
+	s, err := app.Open(ctx, app.Config{Dependencies: dependencies,
 		Delegate: delegate, HandoffID: handoffID, WorkspaceMode: workspaceMode, WorkflowMode: *workflowMode, ModelResponseLimit: modelResponseLimit, DocsHosts: docsHosts, Skill: *skill,
 		PreferenceTask: *prefTask, PreferenceLanguage: *prefLanguage, PreferencePath: *prefPath, TaskPreferenceFile: *prefTaskFile,
 		Provider: *providerName, Endpoint: *endpoint, Model: *model, ExplicitModel: explicitModel, OpenAIKey: apiKey,
@@ -389,7 +410,7 @@ func run(ctx context.Context, command string, args []string, stdout, stderr io.W
 		}
 		switch route.Action {
 		case app.ResumePlannedWorkflow:
-			return resumePlannedTickets(ctx, s, route.Gate, output, *nonInteractive, apiKey, transport)
+			return resumePlannedTickets(ctx, s, route.Gate, output, *nonInteractive, apiKey, transport, dependencies)
 		case app.ResumeAlignedTurn:
 			finished, outcome, err := s.ResumeAlignment(ctx, route.Gate, approve, output.emit)
 			return finishTurn(s, output, finished, outcome, err)

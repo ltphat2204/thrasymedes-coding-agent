@@ -119,7 +119,7 @@ func (b *Workspace) prepareLSP(call agent.Call) (agent.PreparedAction, agent.Too
 	if b.lsp == nil {
 		return agent.PreparedAction{}, agent.ToolResult{Error: errLSPDisabled.Error()}
 	}
-	if b.privateArguments(call.Arguments) {
+	if b.policy().PrivateArguments(call.Arguments) {
 		return agent.PreparedAction{}, agent.ToolResult{Error: "TypeScript LSP arguments contain private credential data or invalid JSON"}
 	}
 	var op codeintel.Operation

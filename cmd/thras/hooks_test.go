@@ -8,6 +8,8 @@ import (
 	"testing"
 
 	"thrasymedes/internal/app"
+	"thrasymedes/internal/infrastructure/resourceadapter"
+	"thrasymedes/internal/infrastructure/sessionruntime"
 	"thrasymedes/internal/usecase/agent"
 )
 
@@ -21,7 +23,10 @@ func TestM5SessionHooksObserveModelAndCompaction(t *testing.T) {
 		answer(w, "complete", nil)
 	}))
 	defer server.Close()
-	s, err := app.Open(t.Context(), app.Config{Workspace: t.TempDir(), Model: "gpt-4.1-mini", OpenAIKey: testKey, Transport: scriptedTransport(server.URL), Hooks: agent.Hooks{
+	dependencies := sessionruntime.Dependencies()
+	resources := resourceadapter.Dependencies()
+	dependencies.Guidance, dependencies.Memory, dependencies.CheckTimeout = resources.Sources, resources.Memory, resources.CheckTimeout
+	s, err := app.Open(t.Context(), app.Config{Dependencies: dependencies, Workspace: t.TempDir(), Model: "gpt-4.1-mini", OpenAIKey: testKey, Transport: scriptedTransport(server.URL), Hooks: agent.Hooks{
 		OnSessionStart: func(event agent.SessionObservation) {
 			order = append(order, "start")
 			if event.ID == "" {

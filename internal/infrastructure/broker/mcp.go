@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"sort"
 	"strconv"
@@ -14,8 +13,10 @@ import (
 
 	"github.com/google/jsonschema-go/jsonschema"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
+	values "thrasymedes/internal/domain/mcp"
 	"thrasymedes/internal/domain/textsafe"
 	"thrasymedes/internal/usecase/agent"
+	mcpcase "thrasymedes/internal/usecase/mcp"
 )
 
 const (
@@ -35,16 +36,8 @@ type MCP struct {
 	lockWorkspace func(context.Context) (func(), error)
 }
 
-type MCPConfig struct {
-	Command []string `json:"command,omitempty"`
-	URL     string   `json:"url,omitempty"`
-}
-
-type MCPGrant struct {
-	Server string                     `json:"server"`
-	Config MCPConfig                  `json:"config"`
-	Tools  map[string]json.RawMessage `json:"tools"`
-}
+type MCPConfig = values.Config
+type MCPGrant = values.Grant
 
 // EnableMCP scopes MCP grants to the original, user-selected workspace.
 func (b *Workspace) EnableMCP(scope string) error {
@@ -76,21 +69,18 @@ func (b *MCP) Tools() []agent.Tool {
 	}
 }
 
-// Load is an explicit user command, never a model tool. This authorizes only
-// discovery until the exact resolved configuration and inventory are approved.
-func (b *MCP) Load(ctx context.Context, name string, cfg MCPConfig, approve agent.Approve) error {
+// Discover resolves the exact connection, bounds transport discovery and
+// prepares safely displayable inventory. It cannot approve or persist a grant.
+func (b *MCP) Discover(ctx context.Context, name string, cfg MCPConfig) (mcpcase.Review, error) {
 	if !validMCPServer(name) {
-		return errors.New("invalid MCP server name")
-	}
-	if approve == nil {
-		return errors.New(agent.ApprovalUnavailable)
+		return mcpcase.Review{}, errors.New("invalid MCP server name")
 	}
 	cfg, err := resolveMCPConfig(cfg)
 	if err != nil {
-		return err
+		return mcpcase.Review{}, err
 	}
 	if ctx.Err() != nil {
-		return ctx.Err()
+		return mcpcase.Review{}, ctx.Err()
 	}
 	discovery, cancel := context.WithTimeout(ctx, mcpTimeout)
 	tools, err := func() (map[string]json.RawMessage, error) {
@@ -103,30 +93,23 @@ func (b *MCP) Load(ctx context.Context, name string, cfg MCPConfig, approve agen
 	}()
 	cancel()
 	if err != nil {
-		return err
+		return mcpcase.Review{}, err
 	}
 	grant := MCPGrant{Server: name, Config: cfg, Tools: tools}
 	// MarshalIndent escapes untrusted control characters before terminal display.
 	review, err := json.MarshalIndent(grant, "", "  ")
 	if err != nil || len(review) > mcpMaxStore {
-		return errors.New("MCP inventory is too large to review")
+		return mcpcase.Review{}, errors.New("MCP inventory is too large to review")
 	}
 	// Do not create a grant whose actual connection identity cannot be displayed.
 	if b.containsSecret(string(review)) {
-		return errors.New("MCP review contains a protected credential")
+		return mcpcase.Review{}, errors.New("MCP review contains a protected credential")
 	}
 	shown := escapeMCPReview(review)
 	if len(shown) > mcpMaxStore {
-		return errors.New("MCP inventory is too large to review")
+		return mcpcase.Review{}, errors.New("MCP inventory is too large to review")
 	}
-	prompt := fmt.Sprintf("Approve this external MCP server and tool inventory for workspace %q?\nReviewed tools may receive model-supplied data without further prompts. Stdio servers run as your user, outside the workspace broker sandbox.\n%s", b.workspace, shown)
-	if ctx.Err() != nil {
-		return ctx.Err()
-	}
-	if approve(ctx, prompt) != agent.Approved || ctx.Err() != nil {
-		return errors.New("MCP inventory approval not granted")
-	}
-	return b.save(grant)
+	return mcpcase.Review{Workspace: b.workspace, Inventory: shown, Grant: grant}, nil
 }
 
 func escapeMCPReview(raw []byte) string {

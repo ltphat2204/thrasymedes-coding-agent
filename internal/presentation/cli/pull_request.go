@@ -9,13 +9,14 @@ import (
 	"io"
 
 	"thrasymedes/internal/app"
+	core "thrasymedes/internal/usecase/session"
 )
 
 const prUsage = `Usage: thras pr prepare --session ID --repo github.com/OWNER/REPO --base BRANCH --head PUBLISHED_BRANCH --title TITLE [--body BODY]
 
 Verify the observed head in GitHub before opening the PR manually. Thrasymedes never opens a PR.`
 
-func pullRequestCommand(ctx context.Context, args []string, stdout, stderr io.Writer, gh app.PullRequestGitHub) int {
+func pullRequestCommand(ctx context.Context, args []string, stdout, stderr io.Writer, gh app.PullRequestGitHub, deps core.Dependencies) int {
 	invalid := func() int { fmt.Fprintln(stderr, prUsage); return 2 }
 	if len(args) == 0 {
 		return invalid()
@@ -44,13 +45,13 @@ func pullRequestCommand(ctx context.Context, args []string, stdout, stderr io.Wr
 		} else if parseErr != nil || flags.NArg() != 0 || id == "" {
 			return invalid()
 		}
-		draft, err = app.PreparePullRequest(ctx, ".", id, pr, gh)
+		draft, err = app.PreparePullRequest(ctx, ".", id, pr, gh, deps)
 	case "create":
 		fmt.Fprintln(stderr, "PR creation is manual; legacy approvals cannot authorize a GitHub write.")
 		if len(args) != 3 {
 			return invalid()
 		}
-		draft, err = app.LegacyPullRequest(".", args[1], args[2])
+		draft, err = app.LegacyPullRequest(".", args[1], args[2], deps)
 	default:
 		return invalid()
 	}

@@ -2,44 +2,27 @@ package app
 
 import (
 	"context"
-	"errors"
 
-	"thrasymedes/internal/infrastructure/codeintel"
+	values "thrasymedes/internal/domain/codeintel"
+	"thrasymedes/internal/usecase/lsp"
 )
 
-type LSPRequest = codeintel.Request
-type LSPResult = codeintel.Result
-type LSPOperation = codeintel.Operation
+type LSPRequest = values.Request
+type LSPResult = values.Result
+type LSPOperation = values.Operation
+type LSPDependencies = lsp.Dependencies
 
 const (
-	LSPDefinition       = codeintel.Definition
-	LSPReferences       = codeintel.References
-	LSPHover            = codeintel.Hover
-	LSPDiagnostics      = codeintel.Diagnostics
-	LSPDocumentSymbols  = codeintel.DocumentSymbols
-	LSPWorkspaceSymbols = codeintel.WorkspaceSymbols
+	LSPDefinition       = values.Definition
+	LSPReferences       = values.References
+	LSPHover            = values.Hover
+	LSPDiagnostics      = values.Diagnostics
+	LSPDocumentSymbols  = values.DocumentSymbols
+	LSPWorkspaceSymbols = values.WorkspaceSymbols
 )
 
-// QueryWorkspaceLSP requires invocation-local developer opt-in. beforeEnable,
-// when provided, announces the trust boundary after workspace validation and
-// before enabling the toolchain.
-func QueryWorkspaceLSP(ctx context.Context, req WorkspaceRequest, query LSPRequest, enable bool, beforeEnable func()) (LSPResult, error) {
-	if !enable {
-		return LSPResult{}, errors.New("LSP is disabled; pass --enable-lsp for this invocation")
-	}
-	_, tools, _, err := inspectWorkspace(req, false)
-	if err != nil {
-		return LSPResult{}, err
-	}
-	defer tools.Close()
-	if beforeEnable != nil {
-		beforeEnable()
-	}
-	if err := tools.EnableLSP(); err != nil {
-		return LSPResult{}, err
-	}
-	return tools.LSP(ctx, query)
+// QueryWorkspaceLSP requires invocation-local opt-in and announces trust after
+// validating the workspace, before enabling the external toolchain.
+func QueryWorkspaceLSP(ctx context.Context, req WorkspaceRequest, query LSPRequest, enable bool, beforeEnable func(), d LSPDependencies) (LSPResult, error) {
+	return lsp.Query(ctx, req, query, enable, beforeEnable, d)
 }
-
-// EnableLSP is invocation-local; it does not write an authorization to the session.
-func (s *Session) EnableLSP() error { return s.tools.EnableTaskLSP() }

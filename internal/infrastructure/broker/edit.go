@@ -51,7 +51,7 @@ func (b *Workspace) prepareEdit(args string) (agent.PreparedAction, agent.ToolRe
 		return fail("invalid edit_file arguments: expected a string path and complete replacement content")
 	}
 	path, after := fields["path"], fields["content"]
-	if b.parentPolicy != nil && (!b.writerLease || !b.writePaths[path]) {
+	if !b.scope.AllowsEdit(path, b.writerLease) {
 		return fail("edit denied: file is outside delegated write scope")
 	}
 	if !reviewableText(after) {
@@ -80,15 +80,12 @@ func (b *Workspace) prepareEdit(args string) (agent.PreparedAction, agent.ToolRe
 	}
 	if b.editBoundary != nil {
 		digest := fmt.Sprintf("%x", sha256.Sum256([]byte(review)))
-		if b.editBoundary(path, digest) {
-			if b.parentPolicy != nil {
-				return fail("sensitive edit denied: use the parent's workflow safety gate")
-			}
-			return agent.PreparedAction{Paused: true}, agent.ToolResult{Error: "edit paused by the workflow safety boundary; no file was changed"}
+		if blocked, action, result := b.scope.ReviewBoundary(path, digest, b.editBoundary); blocked {
+			return action, result
 		}
 	}
 	title := "Edit file"
-	if b.parentPolicy != nil {
+	if b.scope.Delegated() {
 		title = "Delegated edit by " + b.log.ID
 		review = "\n" + title + review
 	}

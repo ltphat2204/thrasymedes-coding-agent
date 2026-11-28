@@ -12,7 +12,12 @@ import (
 	"thrasymedes/internal/infrastructure/codemode"
 	"thrasymedes/internal/infrastructure/desktop"
 	"thrasymedes/internal/infrastructure/github"
+	"thrasymedes/internal/infrastructure/mcpadapter"
+	"thrasymedes/internal/infrastructure/provider"
+	"thrasymedes/internal/infrastructure/resourceadapter"
+	"thrasymedes/internal/infrastructure/sessionruntime"
 	"thrasymedes/internal/presentation/cli"
+	core "thrasymedes/internal/usecase/session"
 )
 
 func main() {
@@ -29,8 +34,25 @@ func entrypoint(args []string, stdout, stderr io.Writer, transport http.RoundTri
 	return entrypointWithBrowser(args, stdout, stderr, transport, desktop.OpenBrowser)
 }
 
+// applicationDependencies is manual composition. Git adapters supply I/O;
+// proposal execution and workflow gate policy are owned by the use cases.
+func applicationDependencies() core.Dependencies {
+	return sessionruntime.Dependencies()
+}
+
 func entrypointWithBrowser(args []string, stdout, stderr io.Writer, transport http.RoundTripper, browser app.Browser) int {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	return cli.Run(ctx, args, stdout, stderr, transport, browser, github.GHAdapter{})
+	dependencies := applicationDependencies()
+	resources := resourceadapter.Dependencies()
+	dependencies.Guidance, dependencies.Memory, dependencies.CheckTimeout = resources.Sources, resources.Memory, resources.CheckTimeout
+	return cli.Run(ctx, args, stdout, stderr, transport, browser, github.GHAdapter{}, cli.RunOptions{
+		Session: dependencies, Resources: resources,
+		Providers:  provider.Management(transport, browser, dependencies),
+		Delegation: sessionruntime.DelegationDependencies(),
+		Inspection: sessionruntime.InspectionDependencies(),
+		Workspace:  sessionruntime.WorkspaceDependencies(),
+		LSP:        sessionruntime.LSPDependencies(),
+		MCP:        mcpadapter.Dependencies(),
+	})
 }

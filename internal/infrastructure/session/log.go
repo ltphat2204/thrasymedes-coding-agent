@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"golang.org/x/sys/unix"
+	values "thrasymedes/internal/domain/session"
 )
 
 const (
@@ -30,6 +31,7 @@ var (
 	invalidLog = errors.New("invalid or unsupported session history; refusing to resume")
 )
 
+// Event is the persisted journal envelope; it is not a presentation event.
 type Event struct {
 	Version   int             `json:"schema_version"`
 	ID        string          `json:"id"`
@@ -41,28 +43,10 @@ type Event struct {
 	Parent    string          `json:"parent,omitempty"`
 	Data      json.RawMessage `json:"data"`
 }
+type Header = values.Header
 
-type Header struct {
-	DelegationEnabled      bool             `json:"delegation_enabled,omitempty"`
-	Delegated              *DelegationScope `json:"delegated,omitempty"`
-	AdaptiveTicketWorkflow bool             `json:"adaptive_ticket_workflow,omitempty"`
-	TicketWorkflowOwner    string           `json:"ticket_workflow_owner,omitempty"`
-	TicketWorkflow         bool             `json:"ticket_workflow,omitempty"`
-	PinnedReview           bool             `json:"pinned_review,omitempty"`
-	Workspace              string           `json:"workspace"`
-	WorkspaceMode          string           `json:"workspace_mode,omitempty"`
-	GitBacked              bool             `json:"git_backed,omitempty"`
-	ManagedWorktree        *ManagedWorktree `json:"managed_worktree,omitempty"`
-	Device                 uint64           `json:"device"`
-	Inode                  uint64           `json:"inode"`
-	Provider               string           `json:"provider"`
-	Endpoint               string           `json:"endpoint,omitempty"`
-	Account                string           `json:"account,omitempty"`
-	Model                  string           `json:"model"`
-	CheckDigest            string           `json:"project_check_digest,omitempty"`
-	NPMChecks              []NPMCheck       `json:"npm_checks,omitempty"`
-	CredentialFingerprint  string           `json:"credential_fingerprint,omitempty"`
-}
+func (l *Log) SessionID() string { return l.ID }
+func (l *Log) Metadata() Header  { return l.Header }
 
 type Log struct {
 	ID       string
