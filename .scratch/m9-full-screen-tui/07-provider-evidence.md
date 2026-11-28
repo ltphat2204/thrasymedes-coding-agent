@@ -49,4 +49,16 @@ Additional focused verification:
 ```text
 go test ./cmd/thras -run '^TestTUI' -count=1 -timeout=120s
 PASS (10.716s; complete production TUI test group before final small review follow-up)
+
+# Final review follow-up verification
+go test ./cmd/thras -run '^TestTUI' -count=1 -timeout=120s
+PASS (11.158s)
+go test -race ./cmd/thras -run '^TestTUIProvider' -count=1 -timeout=90s
+PASS (27.410s; same harmless macOS linker warning)
+git merge --no-edit integration/m9-full-screen-tui
+Already up to date (integration tip cc96237)
+git merge-base --is-ancestor integration/m9-full-screen-tui HEAD
+PASS
 ```
+
+Implementation commits: `4eb1c3c` (feature/TDD) and `ebeb02d` (final review, tracker resolution). Final integration reconciliation was performed against the latest available integration tip; no conflicts or uncommitted source remained. Future ticket 08 merge guard addition remains the explicit integration handoff above.
