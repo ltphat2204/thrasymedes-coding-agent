@@ -1,5 +1,5 @@
-// Package app is the transitional application facade. Session lifecycle and
-// turn orchestration live in usecase/session and are import-enforced there.
+// Package app retains compatibility names for inward application capabilities.
+// All lifecycle and orchestration belongs to usecase/session.
 package app
 
 import (
@@ -8,16 +8,6 @@ import (
 )
 
 type Config = core.Config
+type Session = core.Session
 
-// Open adds explicit bridges for capabilities migrating in subsequent tickets.
-// Dependencies are supplied by the caller, never constructed by this facade.
-func Open(ctx context.Context, cfg Config) (*Session, error) {
-	s := &Session{}
-	cfg.Extensions = s.legacyExtensions()
-	opened, err := core.Open(ctx, cfg)
-	if err != nil {
-		return nil, err
-	}
-	s.attach(opened)
-	return s, nil
-}
+func Open(ctx context.Context, cfg Config) (*Session, error) { return core.Open(ctx, cfg) }

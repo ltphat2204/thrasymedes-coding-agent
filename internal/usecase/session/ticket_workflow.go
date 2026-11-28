@@ -480,7 +480,7 @@ func runTicketWorkflow(ctx context.Context, log Journal, tools PlanningWorkspace
 	if aligning != nil && aligning.SpecDigest != specDigest {
 		return fail(errors.New("ticket spec changed since the pending safety decision"))
 	}
-	s, err := opts.Dependencies.Workflow.OpenSession(ctx, cfg)
+	s, err := Open(ctx, cfg)
 	if err != nil {
 		return fail(err)
 	}

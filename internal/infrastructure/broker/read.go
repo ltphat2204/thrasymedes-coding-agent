@@ -2,13 +2,11 @@
 package broker
 
 import (
-	"encoding/json"
 	"errors"
 	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -17,6 +15,7 @@ import (
 	"thrasymedes/internal/infrastructure/codeintel"
 	"thrasymedes/internal/infrastructure/session"
 	"thrasymedes/internal/usecase/agent"
+	"thrasymedes/internal/usecase/toolbroker"
 )
 
 const readLimit = 8192
@@ -24,10 +23,8 @@ const readLimit = 8192
 const readTool = "read_file"
 
 type Workspace struct {
-	parentPolicy   *Workspace
-	writePaths     map[string]bool
+	scope          toolbroker.Scope
 	writerLease    bool
-	childBudget    *int
 	workspace      *os.Root
 	secrets        []string
 	check          projectCheck
@@ -37,7 +34,6 @@ type Workspace struct {
 	managed        *session.Header
 	gitBacked      bool
 	editBoundary   func(path, digest string) bool
-	pinnedReview   bool
 	hooks          agent.Hooks
 	docs           *docsFetcher
 	mcp            *MCP
@@ -99,7 +95,9 @@ func (b *Workspace) SetEditBoundary(boundary func(path, digest string) bool) {
 
 func (b *Workspace) Identity() (os.FileInfo, error) { return b.workspace.Stat(".") }
 
-func (b *Workspace) Tools() []agent.Tool {
+func (b *Workspace) Tools() []agent.Tool { return b.policy().Tools() }
+
+func (b *Workspace) AvailableTools() []agent.Tool {
 	tools := []agent.Tool{{
 		Name: readTool, Description: "Read up to 8192 bytes from a regular UTF-8 file at a workspace-relative path. Git metadata and links are excluded.",
 		Schema: map[string]any{
@@ -113,7 +111,7 @@ func (b *Workspace) Tools() []agent.Tool {
 	if b.HasProjectChecks() {
 		tools = append(tools, b.CheckDefinition())
 	}
-	if b.codeExecutable != "" {
+	if b.scope.CodeEnabled {
 		tools = append(tools, codeDefinition())
 	}
 	if b.lsp != nil {
@@ -125,7 +123,7 @@ func (b *Workspace) Tools() []agent.Tool {
 	if b.mcp != nil {
 		tools = append(tools, b.mcp.Tools()...)
 	}
-	return slices.DeleteFunc(tools, func(tool agent.Tool) bool { return b.toolRefusal(tool.Name, false) != "" })
+	return tools
 }
 
 func (b *Workspace) read(args string, suggestDiscovery bool) agent.ToolResult {
@@ -143,7 +141,7 @@ func (b *Workspace) PinReviewArtifact(path string) agent.ToolResult {
 	return b.readText(path, true, false)
 }
 
-func (b *Workspace) RestrictToPinnedReview() { b.pinnedReview = true }
+func (b *Workspace) RestrictToPinnedReview() { b.scope.PinnedReview = true }
 
 func (b *Workspace) readText(path string, pin, suggestDiscovery bool) agent.ToolResult {
 	fail := func(err string) agent.ToolResult { return agent.ToolResult{Error: err} }
@@ -196,38 +194,7 @@ func (b *Workspace) readText(path string, pin, suggestDiscovery bool) agent.Tool
 // Decode only the declared string fields, without accepting duplicates, null,
 // trailing data, or encoding/json's substitutions for malformed Unicode.
 func stringArgs(args string, names ...string) (map[string]string, error) {
-	invalid := errors.New("invalid tool arguments")
-	if !utf8.ValidString(args) {
-		return nil, invalid
-	}
-	d := json.NewDecoder(strings.NewReader(args))
-	if token, err := d.Token(); err != nil || token != json.Delim('{') {
-		return nil, invalid
-	}
-	fields := make(map[string]string, len(names))
-	for range names {
-		key, err := d.Token()
-		name, ok := key.(string)
-		if err != nil || !ok || !slices.Contains(names, name) {
-			return nil, invalid
-		}
-		if _, exists := fields[name]; exists {
-			return nil, invalid
-		}
-		token, err := d.Token()
-		value, ok := token.(string)
-		if err != nil || !ok || strings.ContainsRune(value, utf8.RuneError) {
-			return nil, invalid
-		}
-		fields[name] = value
-	}
-	if token, err := d.Token(); err != nil || token != json.Delim('}') {
-		return nil, invalid
-	}
-	if _, err := d.Token(); err != io.EOF {
-		return nil, invalid
-	}
-	return fields, nil
+	return toolbroker.StringArgs(args, names...)
 }
 
 func validPath(path string) bool {

@@ -11,9 +11,9 @@ import (
 )
 
 const (
-	ExplorerChild = "explorer"
-	WriterChild   = "writer"
-	ReviewerChild = "reviewer"
+	ExplorerChild = values.ExplorerChild
+	WriterChild   = values.WriterChild
+	ReviewerChild = values.ReviewerChild
 )
 
 type DelegationScope = values.DelegationScope

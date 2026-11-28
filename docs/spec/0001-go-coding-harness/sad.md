@@ -1,6 +1,6 @@
 # SAD-0001 - Thrasymedes software architecture description
 
-**Status:** Draft · **Revision:** 0.18
+**Status:** Draft · **Revision:** 0.19
 
 This document describes the system structure, component boundaries, and shared interfaces that support the [SRS](srs.md). The [FSD](fsd.md) describes functional behavior, and the [ATS](ats.md) defines acceptance evidence. See the [RFC decision index](rfc.md#accepted-decisions) for the underlying ADRs.
 
@@ -79,26 +79,36 @@ flowchart TB
 ```text
 cmd/thras/                       # composition root, signals, exit, Code Mode worker entry
 internal/
-  domain/                        # gate state, execution outcomes, Git proposal values
-    workflow/                    # deterministic phase selection
+  domain/                        # gates and execution outcomes
+    session/                     # session/workspace/review/Git receipt values
+    workflow/, modelroute/       # pure phase and model-route selection
+    guidance/, memory/           # advisory precedence and bounded recall rules
+    codeintel/, mcp/, project/   # pure capability values
     textsafe/                    # pure redaction and bounded text operations
   usecase/
     agent/                       # agent loop, model/broker ports, prepared action policy
+    session/                     # lifecycle, routes, workflow, Git/review, compaction, child execution
+    toolbroker/                  # direct/nested scope, dispatch, Code Mode, hooks, planning reader
+    delegation/                  # read-only child status (not child execution)
+    provider/, resources/        # management/probe, guidance/preferences/memory operations
+    workspace/, lsp/, mcp/       # workspace/undo, opt-in query, inventory consent
   infrastructure/
-    session/                     # journal, recovery, compaction and workspace records
+    session/                     # validated journal/envelopes, locked append and private snapshots
+    sessionruntime/              # identity/journal/workspace/model/Git I/O port bindings
     provider/                    # account stores and model protocol adapters
-    broker/                      # tool schemas, preparation, validation and dispatch
-    codemode/                    # isolation, worker and bounded IPC
+    broker/                      # tool schemas, concrete preparation, secure effects and OS leases
+    codemode/                    # verified isolation, worker and bounded IPC
     codeintel/                   # TypeScript LSP adapter
+    resourceadapter/, mcpadapter/ # resource and inventory port bindings
     desktop/                     # system browser launcher
     github/                      # read-only published ref lookup
     guidance/, projectintel/, projectmemory/
-  app/                           # shared API and remaining adapter-bound orchestration
+  app/                           # enforced inward aliases and single-call compatibility forwarders
   presentation/
     cli/                         # commands, terminal prompts and wire formatting
 ```
 
-The [shared API decision](../../adr/0023-share-the-application-and-tool-broker-between-presentations.md) does not introduce a second engine or an event bus. The import test keeps domain packages standard-library only, use cases independent of infrastructure, and presentation on the application API. `internal/app` is still the integration boundary: it constructs several concrete adapters, and the application's remaining storage, route and workflow orchestration is not yet fully inverted behind consumer-owned ports. The TUI package does not exist yet.
+The [shared API decision](../../adr/0023-share-the-application-and-tool-broker-between-presentations.md) does not introduce a second engine or an event bus. Orchestration lives in use cases with consumer-owned I/O ports; manual concrete selection lives at the executable. `internal/app` retains compatibility names only, with no adapter construction, lifecycle, concrete Session attachment or extension callbacks. The [all-source architecture guard](../../../internal/package_boundaries_test.go) walks every production Go file under internal and cmd, including build-tagged/platform-only source, rejects unclassified roots, applies full inward/I/O rules to app and use cases, and scopes the terminal unix exception narrowly. [Negative/positive sensitivity fixtures](../../../internal/package_boundaries_guard_test.go) and [whole-app forwarding/coordinator ownership checks](../../../internal/final_orchestration_test.go) supplement imports; imports alone cannot prove policy ownership. Only exact cmd/thras is the executable composition root. The TUI package does not exist yet. [Pinned deterministic evidence](../../../.scratch/clean-architecture/verification.md) is preparation, not M9 acceptance.
 
 No mandatory `AgentEngine` interface: **Thrasymedes IS the agent engine**. Put interfaces around external services (model clients, storage, filesystem runner) only when they improve testability or reflect a real swap requirement.
 
@@ -127,7 +137,7 @@ type Compactor interface {
 
 Important: `ToolBroker.Invoke` must perform schema validation, policy evaluation, approval, execution, output limiting, and trace persistence. A script interpreter or hook is never allowed to bypass it.
 
-`internal/app` opens or resumes sessions and maps journal records to typed turn events. The CLI preserves its own text, JSON and JSONL contracts. The agent builds a provider-neutral request and the provider adapter translates it to the wire protocol. The Tool Broker dispatches both direct and nested calls; the use case execution policy orders approval, durable recording and effects for prepared actions. The broker never returns an executable prepared action to a presentation or provider.
+`usecase/session` opens/resumes sessions and maps application receipts to typed turn events. Infrastructure explicitly maps persisted envelopes to those receipts; presentation separately maps typed events to the unchanged CLI text, JSON and JSONL contracts. The agent builds provider-neutral requests and provider adapters translate wire protocols. `usecase/toolbroker` owns advertised and unadvertised scope, direct/nested dispatch, Code Mode saved-script/run/call/finish sequencing, nested budgets, approval-required propagation, completed/unknown classification, observation hooks and planning-only read consistency. Infrastructure supplies bounded artifact/script/trace reads, concrete prepared actions and the verified isolated worker; it does not run an alternative coordinator. The shared `agent.ExecutePreparedAction` records request before prompt, decision/start before effect, and result afterward. Started effects without results remain unknown. Concrete path/schema/freshness validation, mutation leases and atomic publication remain at I/O. Prepared actions never reach a presentation or provider.
 
 ### Required delegation + workspace interfaces (illustrative)
 
@@ -159,7 +169,7 @@ type WorkspaceLease interface {
 }
 ```
 
-These contracts are scoped **per opted-in coding task**. A foreground delegation coordinator starts the existing Go loop in fresh child sessions on the parent's pinned route. The broker intersects parent permissions with task and child restrictions, including nested dispatch. The coordinator bounds fan-out, results and budgets; no child may delegate in M7. Reuse the M6 pinned-review path rather than making it a second review engine.
+These contracts are scoped **per opted-in coding task**. The foreground coordinator in `usecase/session/delegate.go` starts the existing Go loop in fresh child journals on the parent's pinned route. It selects admission, role, paths, read/write lease intent and full child lease lifetime through the `DelegatedWorkspace` port; the coherent concrete adapter pair validates paths and binds OS enforcement. The inward broker scope intersects parent/task/child permissions for direct and nested dispatch. The coordinator retains the two-reader-or-one-writer batch, four-child admission cap, 45-second deadline, three model responses, six shared tool calls, 512 output-token reserve and bounded evidence-linked results; no child may delegate. Same-parent/task completed-writer review reuses the M6 pinned-review policy, not a second review engine. Workflow uses the same inward Open directly, with no whole-session construction callback.
 
 `WorkspaceLease` coordinates checkout identity across processes. Live readers share the lease; an exclusive writer holds it across the child run and all in-harness workspace mutations respect it. The lease is not isolation or authorization. The child session owns its approvals, checkpoints and tool events; parent links and per-session usage support inspection without copying attribution or sharing mutable conversation state. See [ADR-0006](../../adr/0006-stage-coding-delegation.md) and [FSD §14.4](fsd.md#144-lightweight-coding-subagents--core-b-adr-0006).
 

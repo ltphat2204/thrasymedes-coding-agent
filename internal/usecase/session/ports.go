@@ -116,9 +116,9 @@ type Dependencies struct {
 	ValidPlanAccount        func(string) bool
 }
 
-// Extensions is an explicit, temporary seam for capabilities owned by later
-// tickets (delegation). Session lifecycle, route
-// selection and the turn loop stay here, not in those bridges.
-type Extensions struct {
-	Delegate func(*Session, agent.Provider, string) agent.Broker
+// DelegatedWorkspace binds the already-decided child scope to concrete I/O.
+// Lease mode is selected by the use case, not inferred by the adapter.
+type DelegatedWorkspace interface {
+	BindDelegation(parent Workspace, paths []string, budget *int) error
+	LeaseDelegated(context.Context, bool) (func(), error)
 }

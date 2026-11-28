@@ -20,15 +20,7 @@ import (
 // The terminal-free caller selects the same real adapters and explicit
 // transitions as the executable; only the external model transport is scripted.
 func workflowTestDependencies() core.Dependencies {
-	deps := sessionDependencies()
-	deps.Workflow.OpenSession = func(ctx context.Context, cfg core.Config) (*core.Session, error) {
-		s, err := app.Open(ctx, cfg)
-		if err != nil {
-			return nil, err
-		}
-		return s.Session, nil
-	}
-	return deps
+	return sessionDependencies()
 }
 
 type ticketModelTransport func(*http.Request) (*http.Response, error)

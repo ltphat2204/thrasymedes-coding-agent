@@ -23,21 +23,19 @@ func (b *Workspace) lockMutations(ctx context.Context) (func(), error) {
 // RestrictDelegation applies the child's default-deny scope inside the broker,
 // including Code Mode. The parent is paused while its policy is consulted.
 func (b *Workspace) RestrictDelegation(parent *Workspace, paths []string, budget *int) error {
-	b.parentPolicy, b.childBudget = parent, budget
-	b.codeExecutable = parent.codeExecutable
-	b.writePaths = make(map[string]bool, len(paths))
 	for _, path := range paths {
 		if !validPath(path) {
 			return errors.New("invalid delegated edit path")
 		}
-		b.writePaths[path] = true
 	}
+	b.codeExecutable = parent.codeExecutable
+	b.scope.Delegate(&parent.scope, paths, budget)
 	return nil
 }
 
-func (b *Workspace) LeaseDelegated(ctx context.Context) (func(), error) {
+func (b *Workspace) LeaseDelegated(ctx context.Context, writer bool) (func(), error) {
 	mode := unix.LOCK_SH
-	if len(b.writePaths) > 0 {
+	if writer {
 		mode = unix.LOCK_EX
 	}
 	release, err := b.lockCheckout(ctx, mode)
