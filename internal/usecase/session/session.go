@@ -345,6 +345,15 @@ func (s *Session) Route() (provider, endpoint, model string) {
 	return h.Provider, h.Endpoint, h.Model
 }
 
+// PinnedModelRoute is non-secret session identity, not a credential or a live
+// catalog. In particular Account is distinct from the currently active account.
+type PinnedModelRoute struct{ Provider, Endpoint, Account, Model string }
+
+func (s *Session) PinnedRoute() PinnedModelRoute {
+	h := s.Log.Metadata()
+	return PinnedModelRoute{Provider: h.Provider, Endpoint: h.Endpoint, Account: h.Account, Model: h.Model}
+}
+
 func (s *Session) UnknownOutcomes() ([]session.Unknown, error) {
 	_, unknown, err := s.Log.History()
 	return unknown, err
