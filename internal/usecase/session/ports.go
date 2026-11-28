@@ -100,6 +100,7 @@ type Dependencies struct {
 	VerifyWorkspace         func(values.Header, string, WorkspaceIdentity) error
 	CreateWorktree          func(context.Context, string) (values.Header, func(), error)
 	ListSavedSessions       func(context.Context, int) (SavedSessionPage, error)
+	ReadChildren            func(id, workspace, before string, limit int) (ChildInspections, error)
 	OpenJournal             func(string, WorkspaceIdentity) (Journal, error)
 	CreateJournal           func(values.Header, WorkspaceIdentity) (Journal, error)
 	OpenWorkspace           func(string, string, *values.Header, ...string) (Workspace, error)

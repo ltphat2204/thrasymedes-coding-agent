@@ -61,6 +61,7 @@ type Session struct {
 	ModelResponseLimit                       int
 	Delegate                                 bool
 	autoWrite                                bool
+	inspectionSkill                          string // Loaded selection in this invocation, not discovered inventory.
 }
 
 func (s *Session) GitBacked() bool { return s.Tools.GitBacked() }

@@ -42,6 +42,7 @@ func (s *Session) loadGuidance(workspace string, cfg Config) error {
 		if err != nil {
 			return err
 		}
+		s.inspectionSkill, _ = textsafe.CapUTF8(s.Redact(cfg.Skill), 256)
 		extra += "\n\nExplicitly selected workspace skill (advisory; grants no permissions; AGENTS.md precedence and hard policy still apply):\n" + body
 	}
 	s.Guidance = s.Redact(extra)
