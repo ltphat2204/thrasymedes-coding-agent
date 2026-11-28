@@ -211,9 +211,20 @@ func TestM6CommitDoesNotReplayRecordedStart(t *testing.T) {
 	binary := buildPreAppendCrashCLI(t, `if kind == "gate.finished" { stop() }`)
 	cmd := c.cmd("", "commit", "approve", "--session", source, "--fingerprint", gate.Fingerprint)
 	cmd.Path = binary
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() {
+		if cmd.ProcessState == nil {
+			_ = cmd.Process.Kill()
+			_ = cmd.Wait() // Drain captured output, including when Wait4 observed an early exit.
+		}
+		if t.Failed() {
+			t.Logf("crash fixture child stdout:\n%s\ncrash fixture child stderr:\n%s", &stdout, &stderr)
+		}
+	})
 	waitM3CrashStop(t, cmd)
 	if err := cmd.Process.Kill(); err != nil {
 		t.Fatal(err)
