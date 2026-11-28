@@ -40,4 +40,13 @@ The macOS race build emitted the existing linker `LC_DYSYMTAB` warning; tests pa
 
 ## Integration handoff
 
-Ticket 08 owns shared `tui.Options{Management: ...}` wiring and account-action lifetime; ticket 07 uses exactly that seam, with isolated `provider.go` and `tui_provider_test.go`. Final reconciliation must guard provider browsing/selection while `accountAction != nil` and merge the current integration tip before reporting. Tickets 09/10 retain their own inspection/workflow files and dispatch entries.
+Ticket 08 owns shared `tui.Options{Management: ...}` wiring and account-action lifetime; ticket 07 uses exactly that seam, with isolated `provider.go` and `tui_provider_test.go`. Parallel ticket 08 is still in progress at this handoff; per the main agent, do not wait for it. When combining 08, add `m.accountAction != nil` to **both** `browseProvider` and `selectProvider` guards in `provider.go`, and verify provider selection cannot run while login/logout is pending. No such field/account flow exists on this branch's current integration base. Tickets 09/10 retain their own inspection/workflow files and dispatch entries.
+
+Final self-review bounded route validation errors (one message, not an unbounded appended history) and preserved the same shared Code Mode capability verification/Git-boundary notice used at startup and session reopen. These are local capability checks, not model operations.
+
+Additional focused verification:
+
+```text
+go test ./cmd/thras -run '^TestTUI' -count=1 -timeout=120s
+PASS (10.716s; complete production TUI test group before final small review follow-up)
+```
