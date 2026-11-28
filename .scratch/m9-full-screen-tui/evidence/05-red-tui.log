@@ -1,0 +1,32 @@
+--- FAIL: TestAutoWriteTUIShowsModeAndCompletedDiffWithoutPrompt (5.01s)
+    auto_write_test.go:63: timed out: initial layout
+        screen:
+        Usage: thras tui [--resume SESSION_ID] [--provider openai|chatgpt | --endpoint E
+        NDPOINT] [--model MODEL] [--workflow auto|direct] [--workspace direct|worktree] 
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+        
+        raw tail: "\x1b]11;?\x1b\\\x1b[6nUsage: thras tui [--resume SESSION_ID] [--provider openai|chatgpt | --endpoint ENDPOINT] [--model MODEL] [--workflow auto|direct] [--workspace direct|worktree]\r\n"
+FAIL
+FAIL	thrasymedes/cmd/thras	5.757s
+FAIL

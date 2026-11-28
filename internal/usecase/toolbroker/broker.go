@@ -26,6 +26,7 @@ type Scope struct {
 	Budget       *int
 	PinnedReview bool
 	CodeEnabled  bool
+	AutoWrite    bool // Invocation-only; never inherited by Delegate.
 }
 
 func (s *Scope) Delegate(parent *Scope, paths []string, budget *int) {
@@ -152,5 +153,10 @@ func (b *Broker) Invoke(ctx context.Context, call agent.Call, parent string, app
 		return b.invokeCode(ctx, call, parent, approve, emit)
 	}
 	action, result := b.Effects.Prepare(ctx, call, false, parent, emit)
+	// Only the direct main-agent dispatch may consume this fresh invocation's
+	// grant, after all concrete validation and workflow boundaries have passed.
+	if b.Scope.AutoWrite && !b.Scope.Delegated() && !b.Scope.PinnedReview && call.Name == editTool && action.Edit != nil && action.Run != nil && !action.Paused && result.Error == "" {
+		action.Authorization = agent.SessionAutoWrite
+	}
 	return agent.ExecutePreparedAction(ctx, call, parent, approve, emit, action, result)
 }

@@ -62,6 +62,7 @@ type Workspace interface {
 	EnableMCP(string) error
 	EnableTaskLSP() error
 	SetHooks(agent.Hooks)
+	SetAutoWrite(bool)
 	SetEditBoundary(func(path, digest string) bool)
 	VerifyCodeMode(context.Context, string) error
 	ProtectSecrets(...string) error

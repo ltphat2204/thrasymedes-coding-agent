@@ -30,12 +30,13 @@ type Tool struct {
 }
 
 type ToolResult struct {
-	Content   string        `json:"content,omitempty"`
-	Truncated bool          `json:"truncated,omitempty"`
-	Error     string        `json:"error,omitempty"`
-	Check     *CheckResult  `json:"check,omitempty"`
-	Code      *CodeResult   `json:"code,omitempty"`
-	Evidence  *EvidencePage `json:"evidence,omitempty"`
+	Content   string         `json:"content,omitempty"`
+	Truncated bool           `json:"truncated,omitempty"`
+	Error     string         `json:"error,omitempty"`
+	Check     *CheckResult   `json:"check,omitempty"`
+	Code      *CodeResult    `json:"code,omitempty"`
+	Evidence  *EvidencePage  `json:"evidence,omitempty"`
+	Edit      *CompletedEdit `json:"edit,omitempty"`
 }
 
 // EvidencePage locates Content in a retained, model-safe evidence document.

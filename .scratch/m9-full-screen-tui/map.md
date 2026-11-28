@@ -14,6 +14,8 @@ The [working spec](spec.md) and individually numbered [issues](issues/) define d
 
 - [04 — ID-based resume and no replay](issues/04-resume-session-by-id.md): `thras tui --resume SESSION_ID` uses shared Open/UnknownOutcomes, preserving original workspace, route/account and exclusive controller ownership. Reopen alone starts no turn or gate continuation. Deterministic production PTYs prove CLI/TUI history parity, busy/drift refusal, pending/approved gate inactivity, durable-edit sentinel preservation with no second effect, and explicit missing-result unknown recovery. [Evidence and limits](04-resume-evidence.md); repeated tests, targeted race and full regression pass. No live M9 acceptance claimed.
 
+- [05 — shared fresh-invocation auto-write](issues/05-share-session-auto-write.md): CLI/TUI `--auto-write` grants only otherwise-valid direct main-agent edits in the shared broker. Distinct authorization receipts, durable start/result and checkpoints remain; completed exact changes and mode are visible. Real PTYs/broker regressions prove protected nested/child/command/Git policies, staleness/leases/unknown recovery and all four CLI/TUI resume combinations without inherited authority. [Evidence, passing suite/race gates, known baseline vet diagnostics and additive ticket-06 handoff](05-auto-write-evidence.md). No live M9 acceptance claimed.
+
 ## Fog
 
 - Tickets 03/04 were merged separately and their shared run/model lifetime reviewed; [focused integration verification](03-04-integration-evidence.md) passes. Offline toolkit, streaming/review, Stop and ID-based resume evidence do not establish release-binary preflight or real-task M9 acceptance; see the remaining tickets and [milestone](../../docs/milestones/0011-full-screen-tui.md).

@@ -28,6 +28,7 @@ type Config struct {
 	WorkflowMode                              string
 	ModelResponseLimit                        int
 	ExplicitModel, Resume, Delegate           bool
+	AutoWrite                                 bool // Explicit fresh-invocation grant; never saved in Header.
 	SessionID                                 string
 	TicketWorkflowOwner                       string
 	WorkflowSource                            *session.Header
@@ -59,13 +60,24 @@ type Session struct {
 	WorkflowMode, WorkflowTask, WorkflowPath string
 	ModelResponseLimit                       int
 	Delegate                                 bool
+	autoWrite                                bool
 }
 
 func (s *Session) GitBacked() bool { return s.Tools.GitBacked() }
 
+func (s *Session) EditMode() string {
+	if s.autoWrite {
+		return "session auto-write"
+	}
+	return "per-edit approval"
+}
+
 func Open(ctx context.Context, cfg Config) (*Session, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
+	}
+	if cfg.AutoWrite && (cfg.Resume || cfg.WorkflowSource != nil || cfg.TicketWorkflowOwner != "" || cfg.ReviewSource != nil) {
+		return nil, errors.New("--auto-write requires a fresh main-agent session; resume never inherits authorization")
 	}
 	if cfg.Delegate && (cfg.Resume || cfg.WorkflowSource != nil || cfg.TicketWorkflowOwner != "" || cfg.ReviewSource != nil) {
 		return nil, errors.New("delegation requires a fresh one-shot task")
@@ -175,6 +187,8 @@ func Open(ctx context.Context, cfg Config) (*Session, error) {
 	if err != nil {
 		return nil, err
 	}
+	s.autoWrite = cfg.AutoWrite
+	s.Tools.SetAutoWrite(cfg.AutoWrite)
 	opened = true
 	s.Hooks = cfg.Hooks
 	s.Tools.SetHooks(s.Hooks)

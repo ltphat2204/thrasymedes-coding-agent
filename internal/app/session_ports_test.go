@@ -66,6 +66,7 @@ func (*portableWorkspace) DiscoverNPMChecks() ([]values.NPMCheck, []string) { re
 func (*portableWorkspace) SetNPMChecks([]values.NPMCheck) error             { return nil }
 func (*portableWorkspace) CheckDigest() string                              { return "" }
 func (*portableWorkspace) SetHooks(agent.Hooks)                             {}
+func (*portableWorkspace) SetAutoWrite(bool)                                {}
 func (*portableWorkspace) SetEditBoundary(func(string, string) bool)        {}
 func (*portableWorkspace) Tools() []agent.Tool                              { return nil }
 

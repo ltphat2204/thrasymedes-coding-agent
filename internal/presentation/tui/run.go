@@ -14,7 +14,7 @@ import (
 	core "thrasymedes/internal/usecase/session"
 )
 
-const usage = "Usage: thras tui [--resume SESSION_ID] [--provider openai|chatgpt | --endpoint ENDPOINT] [--model MODEL] [--workflow auto|direct] [--workspace direct|worktree]"
+const usage = "Usage: thras tui [--resume SESSION_ID] [--provider openai|chatgpt | --endpoint ENDPOINT] [--model MODEL] [--workflow auto|direct] [--workspace direct|worktree] [--auto-write (fresh sessions only)]"
 
 // Run owns presentation lifetime; shared Open/Turn/Close remain the only agent
 // lifecycle. In particular Close must not race an active Turn.
@@ -28,6 +28,7 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer, transport
 	flags.StringVar(&cfg.WorkflowMode, "workflow", "auto", "workflow")
 	flags.StringVar(&cfg.WorkspaceMode, "workspace", "", "workspace mode")
 	flags.StringVar(&cfg.SessionID, "resume", "", "resume a saved session by ID from its original workspace")
+	flags.BoolVar(&cfg.AutoWrite, "auto-write", false, "authorize direct main-agent file edits for a fresh session only")
 	if err := flags.Parse(args); err != nil || flags.NArg() != 0 || (cfg.Provider != "" && cfg.Endpoint != "") {
 		fmt.Fprintln(stderr, usage)
 		if err == flag.ErrHelp {
@@ -68,6 +69,10 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer, transport
 	lifetime, closeUI := context.WithCancel(context.Background())
 	defer closeUI()
 	m := newModel(ctx, lifetime, s)
+	m.screen.SetMode(s.EditMode())
+	if cfg.AutoWrite {
+		m.screen.Append("Session auto-write: direct main-agent edits only. All other gates unchanged.")
+	}
 	provider, endpoint, model := s.Route()
 	m.screen.Append("Route: " + safeText(provider+" · "+endpoint+" · "+model))
 	m.screen.Append("Workspace: " + safeText(s.WorkspacePath()))

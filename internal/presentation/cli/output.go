@@ -39,6 +39,16 @@ func (p presentation) emit(event app.TurnEvent) error {
 			return err
 		}
 	}
+	if result := event.ToolResult; result != nil && result.Error == "" && result.Edit != nil && p.format != "jsonl" {
+		w := p.stdout
+		if p.format == "json" {
+			w = p.stderr
+		}
+		edit := result.Edit
+		if _, err := fmt.Fprintf(w, "Completed edit (%s): %s\n- %s\n+ %s\n", edit.Authorization, strconv.QuoteToASCII(edit.Path), strconv.QuoteToASCII(edit.Before), strconv.QuoteToASCII(edit.After)); err != nil {
+			return err
+		}
+	}
 	if response := event.Response; response != nil && p.chatGPTPlan && response.Quota != nil && p.format != "jsonl" {
 		if err := reportPlanUsage(p.stderr, response); err != nil {
 			return err
