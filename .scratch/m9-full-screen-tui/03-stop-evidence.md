@@ -1,6 +1,6 @@
 # Ticket 03 — Stop without leaving the session
 
-Status: demonstrated offline · Revision: 1.0 · Recorded: 2026-11-28 UTC
+Status: demonstrated offline · Revision: 1.1 · Recorded: 2026-11-28 UTC
 
 Scope: [ticket 03](issues/03-stop-active-turn.md), [working spec](spec.md), [shared lifecycle ADR](../../docs/adr/0023-share-the-application-and-tool-broker-between-presentations.md). This is deterministic implementation evidence, **not M9-AC-01/02 signoff, a release-binary preflight, live inference/account authorization, or pilot authorization**.
 
@@ -60,6 +60,6 @@ Commands executed in `/tmp/thras-m9-03`, with the required `rtk` prefix (raw log
 
 ## Handoff and limits
 
-No blocker for the Stop-and-stay implementation. **Interrupted-start / unknown-outcome display and no-replay on TUI reopen are owned by parallel [ticket 04](issues/04-resume-session-by-id.md), including its forthcoming evidence; they are not claimed as demonstrated by these Stop tests.** This ticket proves known cancellation completion, retention of the session lease while staying open, and release after orderly exit. It does not synthesize an interrupted journal, duplicate ticket 04's no-replay fixture, or reinterpret an unknown result as cancellation/success.
+No blocker for the Stop-and-stay implementation. **Interrupted-start / unknown-outcome display and no-replay on TUI reopen are demonstrated separately by completed [ticket 04](issues/04-resume-session-by-id.md) and its [resume/no-replay evidence](04-resume-evidence.md), now merged into integration; they are not claimed as demonstrated by these Stop tests.** This ticket proves known cancellation completion, retention of the session lease while staying open, and release after orderly exit. It does not synthesize an interrupted journal, duplicate ticket 04's no-replay fixture, or reinterpret an unknown result as cancellation/success.
 
 Pinned release-binary preflight (ticket 11), real-task M9 acceptance (ticket 12), auto-write, and remaining views remain outside this change. No ATS or milestone scope/status was changed.
