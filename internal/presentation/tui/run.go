@@ -58,7 +58,14 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer, transport
 		fmt.Fprintln(stderr, safeText(err.Error()))
 		return 1
 	}
-	defer s.Close()
+	var controller *model
+	defer func() {
+		if controller != nil {
+			controller.session.Close()
+		} else {
+			s.Close()
+		}
+	}()
 	unknown, err := s.UnknownOutcomes()
 	if err != nil {
 		fmt.Fprintln(stderr, safeText(err.Error()))
@@ -72,6 +79,17 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer, transport
 	m.screen.SetMode(s.EditMode())
 	if cfg.AutoWrite {
 		m.screen.Append("Session auto-write: direct main-agent edits only. All other gates unchanged.")
+	}
+	controller = m
+	m.querySessions = func() (core.SavedSessionPage, error) {
+		return core.ListSavedSessions(ctx, deps, 20)
+	}
+	m.openSaved = func(saved core.SavedSession) (*core.Session, error) {
+		// Construct a resume invocation, not a copy of fresh-session grants or
+		// route overrides. Open revalidates the saved identity and pinned route.
+		return core.Open(ctx, core.Config{Dependencies: deps, Transport: transport,
+			OpenAIKey: cfg.OpenAIKey, ProjectCheck: cfg.ProjectCheck, WorkflowMode: cfg.WorkflowMode,
+			Resume: true, SessionID: saved.ID, Workspace: saved.Workspace})
 	}
 	provider, endpoint, model := s.Route()
 	m.screen.Append("Route: " + safeText(provider+" · "+endpoint+" · "+model))

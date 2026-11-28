@@ -99,6 +99,7 @@ type Dependencies struct {
 	CanonicalExactWorkspace func(string) (string, error)
 	VerifyWorkspace         func(values.Header, string, WorkspaceIdentity) error
 	CreateWorktree          func(context.Context, string) (values.Header, func(), error)
+	ListSavedSessions       func(context.Context, int) (SavedSessionPage, error)
 	OpenJournal             func(string, WorkspaceIdentity) (Journal, error)
 	CreateJournal           func(values.Header, WorkspaceIdentity) (Journal, error)
 	OpenWorkspace           func(string, string, *values.Header, ...string) (Workspace, error)

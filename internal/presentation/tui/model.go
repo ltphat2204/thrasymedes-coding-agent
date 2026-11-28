@@ -33,6 +33,9 @@ type model struct {
 	stopping        bool
 	pending         *approval
 	reviewFocused   bool
+	secondary       localView
+	querySessions   func() (core.SavedSessionPage, error)
+	openSaved       func(core.SavedSession) (*core.Session, error)
 	width, height   int
 	terminalSize    func() (int, int, error)
 	coalesced       bool
@@ -127,6 +130,9 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.pending != nil {
 			m.pending.resize(v.Width, v.Height)
 		}
+		if m.secondary != nil {
+			m.secondary.Update(msg)
+		}
 	case *approval:
 		if m.closing || m.stopping || v.ctx.Err() != nil {
 			v.reply <- agent.Cancelled
@@ -148,6 +154,13 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		if m.closing || m.stopping {
 			return m, nil
+		}
+		if m.secondary != nil {
+			if v.Type == tea.KeyEsc {
+				m.secondary = nil
+				return m, nil
+			}
+			return m, m.secondary.Update(msg)
 		}
 		if m.pending != nil {
 			if v.Type == tea.KeyCtrlR {
@@ -183,11 +196,14 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return m, cmd
 			}
 		}
+	case sessionChosen:
+		m.switchSession(v.session)
+		return m, nil
 	case Submitted:
-		if m.active || m.closing {
+		if strings.HasPrefix(strings.TrimSpace(string(v)), "/") {
+			return m, m.dispatchLocal(string(v))
+		} else if m.active || m.closing {
 			m.screen.Append("A turn is already active; draft was not submitted.")
-		} else if strings.HasPrefix(strings.TrimSpace(string(v)), "/") {
-			m.screen.Append("Unknown local command (not sent to model).")
 		} else if len(v) > 32768 {
 			m.screen.Append("Prompt exceeds 32768 bytes.")
 		} else {
@@ -276,6 +292,9 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 func (m *model) View() string {
 	if m.pending != nil && m.reviewFocused && !m.closing {
 		return m.pending.view()
+	}
+	if m.secondary != nil {
+		return m.secondary.View()
 	}
 	return m.screen.View()
 }
