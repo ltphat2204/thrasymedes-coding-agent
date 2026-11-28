@@ -50,3 +50,7 @@ Race linking reports the existing macOS `LC_DYSYMTAB` warning; test/race command
 These are test-executable production-dispatch PTYs with deterministic provider injection, **not a separately pinned release binary**, real-account exercise, live inference, external pilot or M9-AC-01/02 signoff. No live inference, real account access/actions, private evaluation cases, or original-worktree modifications were performed. ATS/milestone acceptance criteria are unchanged.
 
 Ticket 06 owns slash commands/session switching and independently touches TUI `model.go`/`run.go`. The additive changes here are `Config.AutoWrite`, `Session.EditMode()`, startup flag/mode, `Screen.SetMode`, and typed completed-edit rendering. On saved-session selection, use a clean resume config without `AutoWrite` and reset `screen.SetMode(candidate.EditMode())`; never reuse the original fresh invocation's grant. Integration merger will verify the combined mode-reset regression when ticket 06 lands.
+
+### Integration follow-up
+
+Tickets 05/06 are now merged separately with `--no-ff`; the deferred patch is applied. [Combined integration evidence](05-06-integration-evidence.md) verifies selected-session mode/grant reset, return to the original opted-in session, and explicit reopen with real edit denial and durable/filesystem/checkpoint oracles. Focused combined tests, core race, ten tracer race repetitions and boundaries pass. The historical standalone verification/limits above remain unchanged; no live M9 acceptance is claimed.

@@ -21,3 +21,5 @@ Implemented the local command registry/secondary-view seam and typed bounded sha
 ## Comments
 
 The parallel coordinator requested a green standalone 06 branch rather than waiting for 05. Fresh resume Config explicitly excludes invocation grants; the apply-ready [05/06 mode-reset and independent edit-denial tracer patch](../evidence/06-auto-write-switch.patch) is retained for the merger, since 05's `EditMode`/`SetMode` APIs are not present at this integration base. Combined 05/06 evidence is not claimed here.
+
+Integration follow-up: the deferred patch is now applied after separate `--no-ff` merges. [Combined integration evidence](../05-06-integration-evidence.md) records grant/status reset on selection, return to the original auto-write session and explicit reopen, plus passing combined production tests, ten tracer race repetitions, core races and boundary checks. Historical branch-only limits above remain; no live M9 acceptance claimed.

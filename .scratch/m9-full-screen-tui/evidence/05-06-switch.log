@@ -1,0 +1,4 @@
+=== RUN   TestTUISessionSwitchDropsFreshInvocationAutoWriteGrant
+--- PASS: TestTUISessionSwitchDropsFreshInvocationAutoWriteGrant (0.67s)
+PASS
+ok  	thrasymedes/cmd/thras	1.385s

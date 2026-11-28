@@ -38,7 +38,7 @@ thras chat
 thras resume SESSION_ID
 ```
 
-### Full-screen TUI — streaming, exact action review, Stop and resume
+### Full-screen TUI — streaming, exact review, Stop, resume and local commands
 
 `thras tui` is an explicit alternative to the line-oriented CLI. It requires a TTY on both stdin and stdout and uses the same session lifecycle, provider and Tool Broker. For example, from a trusted disposable workspace:
 
@@ -51,18 +51,20 @@ Like `chat`, submitting a prompt calls the selected provider. This is not an off
 
 **Optional auto-write:** start a fresh session with `thras tui --auto-write`, `thras chat --auto-write`, or `thras run --auto-write 'task'`. The shared broker authorizes only otherwise-valid direct main-agent file edits; it records session authorization rather than a human approval, retains checkpoints and durable outcomes, and shows completed before/after changes. The TUI status identifies the active edit mode. Nested Code Mode and child-session edits, restore, commands and Git retain their existing policy. The flag is not a saved default: resume (including switching to a saved session) returns to per-edit approval, and combining `--auto-write` with resume is refused. `--non-interactive` still blocks actions that need individual approval; it does not revoke an explicit auto-write grant.
 
-Resume by ID from the original workspace retains the saved provider/account/model route and exclusive session ownership; a busy session is refused, not taken over. Reopening alone starts no turn, advances no human gate, and replays no action. Missing tool results are shown as **unknown**, never assumed successful or automatically retried or rolled back: inspect the workspace before giving a fresh instruction. Conversation history is restored for the next instruction and remains readable in the CLI; a historical-transcript view and session browser are not part of this slice.
+Resume by ID from the original workspace retains the saved provider/account/model route and exclusive session ownership; a busy session is refused, not taken over. Reopening alone starts no turn, advances no human gate, and replays no action. Missing tool results are shown as **unknown**, never assumed successful or automatically retried or rolled back: inspect the workspace before giving a fresh instruction. Conversation history is restored for the next instruction and remains readable in the CLI; a historical-transcript view is not part of this slice.
 
 - **Enter** submits composer input only while idle; during a turn it cannot approve or enqueue another turn. Continue drafting while the turn streams.
 - **Page Up / Page Down**, **Home / End** navigate the transcript without restarting a turn. Resize reflows retained text and preserves the draft.
 - A pending action names its call ID. **Ctrl-R** explicitly focuses its exact quoted pre/postimage or command and warning. **Esc** returns to the composer. Long reviews have their own scrolling; reach the end before approval is enabled. A too-small or canceled review cannot authorize an action.
 - Only in the focused review, **y** approves and **n** denies that one request. Pasted decisions are ignored. **Tab** enters an optional reason; `y`/`n` are then ordinary text, and **Enter / Tab** returns to decision focus without deciding. Reasons are labeled **local-only**: retained in the current UI, not written to the model conversation or durable approval receipt.
 - **Ctrl-S** requests Stop for the active turn without leaving the TUI. The status stays **stopping** until shared core cleanup returns a terminal outcome; cancellation does not undo effects. Inspect the transcript, then submit a fresh instruction to continue in the same session. Stop also cancels a pending review, is harmless at idle, and preserves the composer draft.
-- **Ctrl-D / Ctrl-C**, SIGINT and SIGTERM cancel active work and wait for its terminal outcome before closing the shared session and restoring the terminal. This slice does not yet provide secondary screens. Unknown slash commands are refused locally, not sent to the model.
+- **`/help`** lists implemented local commands; unknown slash commands are refused locally, not sent to the model. **Esc** closes a secondary screen and returns to the transcript.
+- **`/sessions`**, while idle, browses up to 20 saved-session summaries from a bounded scan of at most 256 candidate headers. Use **↑ / ↓** and **Enter** to select a session; selection revalidates the saved workspace/route and exclusive ownership before releasing the current session. It submits no model turn, advances no gate, and returns to per-edit approval—even when selecting the original auto-write session again. A busy target leaves the current session intact. A truncated list is not a complete archive or a globally newest-session guarantee; use `thras tui --resume ID` for another known ID.
+- **Ctrl-D / Ctrl-C**, SIGINT and SIGTERM cancel active work and wait for its terminal outcome before closing the shared session and restoring the terminal.
 
 The bounded presentation bridge coalesces adjacent transient deltas and may cap a live preview, with a visible notice and reliable complete response/terminal-text fallback. Decisions and tool/turn outcomes are not discarded under pressure. Terminal controls and bidi controls in model/tool/review text render as escaped text. CLI commands and JSON/JSONL formats are unchanged.
 
-Production-entrypoint PTY evidence and limits: [streaming/review](.scratch/m9-full-screen-tui/02-stream-review-evidence.md), [Stop](.scratch/m9-full-screen-tui/03-stop-evidence.md), [resume/no replay](.scratch/m9-full-screen-tui/04-resume-evidence.md), and [shared auto-write](.scratch/m9-full-screen-tui/05-auto-write-evidence.md). This is deterministic offline development evidence, **not M9 live acceptance or pilot authorization**.
+Production-entrypoint PTY evidence and limits: [streaming/review](.scratch/m9-full-screen-tui/02-stream-review-evidence.md), [Stop](.scratch/m9-full-screen-tui/03-stop-evidence.md), [resume/no replay](.scratch/m9-full-screen-tui/04-resume-evidence.md), [shared auto-write](.scratch/m9-full-screen-tui/05-auto-write-evidence.md), [local commands/session selection](.scratch/m9-full-screen-tui/06-commands-evidence.md), and [combined auto-write/switch verification](.scratch/m9-full-screen-tui/05-06-integration-evidence.md). This is deterministic offline development evidence, **not M9 live acceptance or pilot authorization**.
 
 ### ChatGPT plan preview
 

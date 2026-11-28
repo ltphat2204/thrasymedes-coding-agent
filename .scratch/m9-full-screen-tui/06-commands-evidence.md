@@ -45,3 +45,7 @@ User-approved seams:
 - After merging 05 and 06, apply the linked patch and run `go test ./cmd/thras -run '^TestTUISessionSwitchDropsFreshInvocationAutoWriteGrant$' -count=1 -timeout=45s`, then its race/repeated gate. Until then do not claim combined auto-write/session-browser evidence.
 
 No shared ATS or milestone acceptance status changed; issue 06 evidence is offline only. No live inference, real account actions or private evaluation runs were performed.
+
+## Integration follow-up
+
+The deferred patch is now applied after the separate 05/06 `--no-ff` merges. [Combined integration evidence](05-06-integration-evidence.md) records mode/grant reset on selection, return to the original opted-in session and explicit reopen; focused combined production tests, core race, ten grant-drop race repetitions and boundaries pass. The static duplicate mode fragment was removed in favor of `SetMode(candidate.EditMode())`. Historical standalone results above remain unchanged. No combined full-suite or live M9 acceptance is claimed.

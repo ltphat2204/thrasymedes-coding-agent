@@ -1,0 +1,24 @@
+# thrasymedes/cmd/thras.test
+ld: warning: '/private/var/folders/m9/0zl66hyj73z_6282rhmg77m80000gn/T/go-link-3175561823/000013.o' has malformed LC_DYSYMTAB, expected 98 undefined symbols to start at index 1626, found 95 undefined symbols starting at index 1626
+=== RUN   TestTUISessionSwitchDropsFreshInvocationAutoWriteGrant
+--- PASS: TestTUISessionSwitchDropsFreshInvocationAutoWriteGrant (11.09s)
+=== RUN   TestTUISessionSwitchDropsFreshInvocationAutoWriteGrant
+--- PASS: TestTUISessionSwitchDropsFreshInvocationAutoWriteGrant (11.08s)
+=== RUN   TestTUISessionSwitchDropsFreshInvocationAutoWriteGrant
+--- PASS: TestTUISessionSwitchDropsFreshInvocationAutoWriteGrant (11.10s)
+=== RUN   TestTUISessionSwitchDropsFreshInvocationAutoWriteGrant
+--- PASS: TestTUISessionSwitchDropsFreshInvocationAutoWriteGrant (11.13s)
+=== RUN   TestTUISessionSwitchDropsFreshInvocationAutoWriteGrant
+--- PASS: TestTUISessionSwitchDropsFreshInvocationAutoWriteGrant (11.09s)
+=== RUN   TestTUISessionSwitchDropsFreshInvocationAutoWriteGrant
+--- PASS: TestTUISessionSwitchDropsFreshInvocationAutoWriteGrant (11.10s)
+=== RUN   TestTUISessionSwitchDropsFreshInvocationAutoWriteGrant
+--- PASS: TestTUISessionSwitchDropsFreshInvocationAutoWriteGrant (11.10s)
+=== RUN   TestTUISessionSwitchDropsFreshInvocationAutoWriteGrant
+--- PASS: TestTUISessionSwitchDropsFreshInvocationAutoWriteGrant (11.14s)
+=== RUN   TestTUISessionSwitchDropsFreshInvocationAutoWriteGrant
+--- PASS: TestTUISessionSwitchDropsFreshInvocationAutoWriteGrant (11.16s)
+=== RUN   TestTUISessionSwitchDropsFreshInvocationAutoWriteGrant
+--- PASS: TestTUISessionSwitchDropsFreshInvocationAutoWriteGrant (11.14s)
+PASS
+ok  	thrasymedes/cmd/thras	113.014s

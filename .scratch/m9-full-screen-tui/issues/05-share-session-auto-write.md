@@ -25,3 +25,4 @@ Implemented explicit fresh-session `--auto-write` for CLI and TUI through shared
 ## Comments
 
 - Claimed in isolated `/tmp/thras-m9-05` on `m9/05-auto-write`; user supplied/approved the production deterministic PTY + broker seams. Additive TUI changes coordinated with ticket 06; shared ATS/milestone criteria intentionally untouched.
+- Integration follow-up: separate `--no-ff` merge complete; [combined 05/06 evidence](../05-06-integration-evidence.md) verifies grant/status reset across browser selection, return to the original session and explicit reopen. Focused combined production tests, ten tracer race repetitions, core races and boundaries pass; broad vet remains the same eight unchanged-file diagnostics. No live acceptance claimed.

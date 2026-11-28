@@ -116,7 +116,8 @@ func (m *model) switchSession(saved core.SavedSession) {
 	// or incompatible target leaves the original session and its lease intact.
 	m.session.Close()
 	m.session = candidate
-	m.screen = NewScreen("idle · per-edit approval · Ctrl-D exit · /help commands")
+	m.screen = NewScreen("idle · Ctrl-D exit · /help commands")
+	m.screen.SetMode(candidate.EditMode())
 	m.screen, _ = m.screen.Update(tea.WindowSizeMsg{Width: m.width, Height: m.height})
 	m.screen.Append("Session: " + safeText(candidate.ID()))
 	provider, endpoint, model := candidate.Route()

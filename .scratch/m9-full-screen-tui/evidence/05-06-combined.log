@@ -1,0 +1,125 @@
+=== RUN   TestAutoWriteKeepsNestedCodeModeApprovalInBothPresentations
+=== RUN   TestAutoWriteKeepsNestedCodeModeApprovalInBothPresentations/cli
+=== RUN   TestAutoWriteKeepsNestedCodeModeApprovalInBothPresentations/tui
+--- PASS: TestAutoWriteKeepsNestedCodeModeApprovalInBothPresentations (1.01s)
+    --- PASS: TestAutoWriteKeepsNestedCodeModeApprovalInBothPresentations/cli (0.79s)
+    --- PASS: TestAutoWriteKeepsNestedCodeModeApprovalInBothPresentations/tui (0.22s)
+=== RUN   TestAutoWriteCLIRecordsSessionAuthorizationAndCompletedDiff
+--- PASS: TestAutoWriteCLIRecordsSessionAuthorizationAndCompletedDiff (0.10s)
+=== RUN   TestAutoWriteTUIShowsModeAndCompletedDiffWithoutPrompt
+--- PASS: TestAutoWriteTUIShowsModeAndCompletedDiffWithoutPrompt (0.15s)
+=== RUN   TestAutoWriteCannotEnableCommandsOrPublishGitInEitherPresentation
+=== RUN   TestAutoWriteCannotEnableCommandsOrPublishGitInEitherPresentation/cli
+=== RUN   TestAutoWriteCannotEnableCommandsOrPublishGitInEitherPresentation/tui
+--- PASS: TestAutoWriteCannotEnableCommandsOrPublishGitInEitherPresentation (0.71s)
+    --- PASS: TestAutoWriteCannotEnableCommandsOrPublishGitInEitherPresentation/cli (0.33s)
+    --- PASS: TestAutoWriteCannotEnableCommandsOrPublishGitInEitherPresentation/tui (0.39s)
+=== RUN   TestAutoWriteKeepsProjectCheckApprovalInBothPresentations
+=== RUN   TestAutoWriteKeepsProjectCheckApprovalInBothPresentations/cli
+=== RUN   TestAutoWriteKeepsProjectCheckApprovalInBothPresentations/tui
+--- PASS: TestAutoWriteKeepsProjectCheckApprovalInBothPresentations (0.92s)
+    --- PASS: TestAutoWriteKeepsProjectCheckApprovalInBothPresentations/cli (0.71s)
+    --- PASS: TestAutoWriteKeepsProjectCheckApprovalInBothPresentations/tui (0.21s)
+=== RUN   TestAutoWriteResumeOptInIsRefusedWithoutAppending
+--- PASS: TestAutoWriteResumeOptInIsRefusedWithoutAppending (0.09s)
+=== RUN   TestAutoWriteNeverSurvivesCLIOrTUIResume
+=== RUN   TestAutoWriteNeverSurvivesCLIOrTUIResume/cli-to-cli
+=== RUN   TestAutoWriteNeverSurvivesCLIOrTUIResume/cli-to-tui
+=== RUN   TestAutoWriteNeverSurvivesCLIOrTUIResume/tui-to-cli
+=== RUN   TestAutoWriteNeverSurvivesCLIOrTUIResume/tui-to-tui
+--- PASS: TestAutoWriteNeverSurvivesCLIOrTUIResume (2.30s)
+    --- PASS: TestAutoWriteNeverSurvivesCLIOrTUIResume/cli-to-cli (0.83s)
+    --- PASS: TestAutoWriteNeverSurvivesCLIOrTUIResume/cli-to-tui (0.30s)
+    --- PASS: TestAutoWriteNeverSurvivesCLIOrTUIResume/tui-to-cli (0.85s)
+    --- PASS: TestAutoWriteNeverSurvivesCLIOrTUIResume/tui-to-tui (0.33s)
+=== RUN   TestDelegatedWriterScopeApprovalAndAttribution
+=== RUN   TestDelegatedWriterScopeApprovalAndAttribution/approved
+=== RUN   TestDelegatedWriterScopeApprovalAndAttribution/denied
+=== RUN   TestDelegatedWriterScopeApprovalAndAttribution/unavailable
+=== RUN   TestDelegatedWriterScopeApprovalAndAttribution/auto-write-approved
+=== RUN   TestDelegatedWriterScopeApprovalAndAttribution/auto-write-denied
+=== RUN   TestDelegatedWriterScopeApprovalAndAttribution/auto-write-unavailable
+--- PASS: TestDelegatedWriterScopeApprovalAndAttribution (3.64s)
+    --- PASS: TestDelegatedWriterScopeApprovalAndAttribution/approved (0.81s)
+    --- PASS: TestDelegatedWriterScopeApprovalAndAttribution/denied (0.80s)
+    --- PASS: TestDelegatedWriterScopeApprovalAndAttribution/unavailable (0.18s)
+    --- PASS: TestDelegatedWriterScopeApprovalAndAttribution/auto-write-approved (0.83s)
+    --- PASS: TestDelegatedWriterScopeApprovalAndAttribution/auto-write-denied (0.80s)
+    --- PASS: TestDelegatedWriterScopeApprovalAndAttribution/auto-write-unavailable (0.23s)
+=== RUN   TestTUISessionSwitchDropsFreshInvocationAutoWriteGrant
+--- PASS: TestTUISessionSwitchDropsFreshInvocationAutoWriteGrant (0.65s)
+=== RUN   TestTUILocalCommandsNeverReachModelAndEscapeReturnsToComposer
+--- PASS: TestTUILocalCommandsNeverReachModelAndEscapeReturnsToComposer (0.21s)
+=== RUN   TestTUISessionsSelectsNonlatestPinnedWorkspaceWithoutAdvancingGate
+--- PASS: TestTUISessionsSelectsNonlatestPinnedWorkspaceWithoutAdvancingGate (0.36s)
+=== RUN   TestTUISessionsBusySelectionKeepsOriginalController
+--- PASS: TestTUISessionsBusySelectionKeepsOriginalController (0.24s)
+=== RUN   TestTUISessionsCannotSwitchDuringActiveTurn
+--- PASS: TestTUISessionsCannotSwitchDuringActiveTurn (0.18s)
+=== RUN   TestTUIResumeRefusesBusyCLIControllerWithoutTakingOver
+--- PASS: TestTUIResumeRefusesBusyCLIControllerWithoutTakingOver (0.18s)
+=== RUN   TestTUIResumeDoesNotResolveOrAdvanceHumanGate
+=== RUN   TestTUIResumeDoesNotResolveOrAdvanceHumanGate/pending
+=== RUN   TestTUIResumeDoesNotResolveOrAdvanceHumanGate/approved-but-not-started
+--- PASS: TestTUIResumeDoesNotResolveOrAdvanceHumanGate (0.28s)
+    --- PASS: TestTUIResumeDoesNotResolveOrAdvanceHumanGate/pending (0.14s)
+    --- PASS: TestTUIResumeDoesNotResolveOrAdvanceHumanGate/approved-but-not-started (0.14s)
+=== RUN   TestTUIResumeRefusesWorkspaceRouteCredentialAndCheckDrift
+--- PASS: TestTUIResumeRefusesWorkspaceRouteCredentialAndCheckDrift (0.12s)
+=== RUN   TestTUIResumeKeepsPinnedChatGPTAccountAndRefusesMismatchBeforeRequests
+--- PASS: TestTUIResumeKeepsPinnedChatGPTAccountAndRefusesMismatchBeforeRequests (0.38s)
+=== RUN   TestTUIResumeDurableEditPreservesUserSentinelWithoutReplay
+--- PASS: TestTUIResumeDurableEditPreservesUserSentinelWithoutReplay (0.30s)
+=== RUN   TestTUIResumeMissingEditResultIsUnknownAndNeverReplayed
+--- PASS: TestTUIResumeMissingEditResultIsUnknownAndNeverReplayed (0.29s)
+=== RUN   TestTUIResumeCLIIdentityRouteAndContinueInCLI
+--- PASS: TestTUIResumeCLIIdentityRouteAndContinueInCLI (0.20s)
+=== RUN   TestTUIStopCancelsActiveCheckAndStaysInSession
+--- PASS: TestTUIStopCancelsActiveCheckAndStaysInSession (0.26s)
+=== RUN   TestTUIExitWaitsForCanceledCheckDrain
+=== RUN   TestTUIExitWaitsForCanceledCheckDrain/Ctrl-D
+=== RUN   TestTUIExitWaitsForCanceledCheckDrain/Ctrl-C
+=== RUN   TestTUIExitWaitsForCanceledCheckDrain/SIGINT
+=== RUN   TestTUIExitWaitsForCanceledCheckDrain/SIGTERM
+--- PASS: TestTUIExitWaitsForCanceledCheckDrain (0.90s)
+    --- PASS: TestTUIExitWaitsForCanceledCheckDrain/Ctrl-D (0.23s)
+    --- PASS: TestTUIExitWaitsForCanceledCheckDrain/Ctrl-C (0.24s)
+    --- PASS: TestTUIExitWaitsForCanceledCheckDrain/SIGINT (0.23s)
+    --- PASS: TestTUIExitWaitsForCanceledCheckDrain/SIGTERM (0.21s)
+=== RUN   TestTUIStopCancelsFocusedApprovalWithoutApplyingOrExiting
+--- PASS: TestTUIStopCancelsFocusedApprovalWithoutApplyingOrExiting (0.15s)
+=== RUN   TestTUIStopDrainProcess
+--- PASS: TestTUIStopDrainProcess (0.00s)
+=== RUN   TestTUIStreamsProductionTurnAndRestoresTerminal
+--- PASS: TestTUIStreamsProductionTurnAndRestoresTerminal (0.10s)
+=== RUN   TestTUIFailedStreamRetainsCappedTailAndAllowsFreshTurn
+--- PASS: TestTUIFailedStreamRetainsCappedTailAndAllowsFreshTurn (0.14s)
+=== RUN   TestTUICompletedResponseWithoutDeltasIsVisible
+--- PASS: TestTUICompletedResponseWithoutDeltasIsVisible (0.10s)
+=== RUN   TestTUIStreamScrollResizeAndSafeOutput
+--- PASS: TestTUIStreamScrollResizeAndSafeOutput (1.86s)
+=== RUN   TestTUIExactFocusedApprovalAndDenial
+--- PASS: TestTUIExactFocusedApprovalAndDenial (0.33s)
+=== RUN   TestTUIBackpressureRetainsDecisionsAndTerminalOutcome
+--- PASS: TestTUIBackpressureRetainsDecisionsAndTerminalOutcome (0.34s)
+=== RUN   TestTUILongReviewAndTooSmallRefusal
+--- PASS: TestTUILongReviewAndTooSmallRefusal (0.33s)
+=== RUN   TestTUIStaleAndCanceledRequestsNeverApply
+=== RUN   TestTUIStaleAndCanceledRequestsNeverApply/stale
+=== RUN   TestTUIStaleAndCanceledRequestsNeverApply/cancel
+=== RUN   TestTUIStaleAndCanceledRequestsNeverApply/SIGTERM
+--- PASS: TestTUIStaleAndCanceledRequestsNeverApply (0.55s)
+    --- PASS: TestTUIStaleAndCanceledRequestsNeverApply/stale (0.22s)
+    --- PASS: TestTUIStaleAndCanceledRequestsNeverApply/cancel (0.17s)
+    --- PASS: TestTUIStaleAndCanceledRequestsNeverApply/SIGTERM (0.16s)
+=== RUN   TestTUIReviewsAllowedCommandAndDenialCannotStartIt
+--- PASS: TestTUIReviewsAllowedCommandAndDenialCannotStartIt (0.21s)
+=== RUN   TestTUIExitJoinsActiveCommandBeforeRestoringTerminal
+--- PASS: TestTUIExitJoinsActiveCommandBeforeRestoringTerminal (0.16s)
+=== RUN   TestTUIUnreviewableEditNeverOffersApproval
+--- PASS: TestTUIUnreviewableEditNeverOffersApproval (0.14s)
+=== RUN   TestTUINoTTYDoesNotOpenSessionOrCallProvider
+--- PASS: TestTUINoTTYDoesNotOpenSessionOrCallProvider (0.01s)
+PASS
+ok  	thrasymedes/cmd/thras	18.395s
+?   	thrasymedes/internal/presentation/tui	[no test files]
