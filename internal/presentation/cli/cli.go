@@ -231,7 +231,7 @@ const usage = `Usage: thras run [OPTIONS] [--delegate] 'question'
        thras accounts logout openai
        thras models list --provider chatgpt | --endpoint ENDPOINT
        thras models probe (--provider chatgpt | --endpoint ENDPOINT) --model MODEL
-Options: --provider openai|chatgpt, --endpoint ENDPOINT, --model MODEL_OR_ROUTE, --output text|json|jsonl, --non-interactive, --workspace direct|worktree (run/chat), --workflow auto|direct, --model-rounds 7 (direct run without delegation), --enable-lsp, --skill NAME, --docs-host HOST (repeatable), --pref-task KIND, --pref-language LANGUAGE, --pref-path PATH, --pref-task-file FILE`
+Options: --provider openai|chatgpt, --endpoint ENDPOINT, --model MODEL_OR_ROUTE, --output text|json|jsonl, --non-interactive, --auto-write (fresh run/chat only), --workspace direct|worktree (run/chat), --workflow auto|direct, --model-rounds 7 (direct run without delegation), --enable-lsp, --skill NAME, --docs-host HOST (repeatable), --pref-task KIND, --pref-language LANGUAGE, --pref-path PATH, --pref-task-file FILE`
 
 const maxPrompt = 32768
 
@@ -244,6 +244,7 @@ func run(ctx context.Context, command string, args []string, stdout, stderr io.W
 	providerName := flags.String("provider", "", "model provider")
 	endpoint := flags.String("endpoint", "", "named custom endpoint")
 	workflowMode := flags.String("workflow", "auto", "select phases automatically or skip optional phases")
+	autoWrite := flags.Bool("auto-write", false, "authorize direct main-agent file edits for a fresh session only")
 	var workspaceMode string
 	if command != "resume" {
 		flags.StringVar(&workspaceMode, "workspace", "", "direct (default) or worktree workspace")
@@ -350,7 +351,7 @@ func run(ctx context.Context, command string, args []string, stdout, stderr io.W
 		apiKey = os.Getenv("OPENAI_API_KEY")
 	}
 	s, err := app.Open(ctx, app.Config{Dependencies: dependencies,
-		Delegate: delegate, HandoffID: handoffID, WorkspaceMode: workspaceMode, WorkflowMode: *workflowMode, ModelResponseLimit: modelResponseLimit, DocsHosts: docsHosts, Skill: *skill,
+		AutoWrite: *autoWrite, Delegate: delegate, HandoffID: handoffID, WorkspaceMode: workspaceMode, WorkflowMode: *workflowMode, ModelResponseLimit: modelResponseLimit, DocsHosts: docsHosts, Skill: *skill,
 		PreferenceTask: *prefTask, PreferenceLanguage: *prefLanguage, PreferencePath: *prefPath, TaskPreferenceFile: *prefTaskFile,
 		Provider: *providerName, Endpoint: *endpoint, Model: *model, ExplicitModel: explicitModel, OpenAIKey: apiKey,
 		ProjectCheck: os.Getenv("THRAS_PROJECT_CHECK"), Resume: command == "resume", SessionID: sessionID, Transport: transport,
@@ -359,6 +360,9 @@ func run(ctx context.Context, command string, args []string, stdout, stderr io.W
 		return output.fail("setup", "", err.Error())
 	}
 	defer s.Close()
+	if *autoWrite {
+		fmt.Fprintln(stderr, "Edit mode:", s.EditMode(), "(direct main-agent file edits only; other gates unchanged)")
+	}
 	if s.WorkspaceMode() == app.WorkspaceWorktree {
 		fmt.Fprintf(stderr, "Managed worktree: %s\n", terminalText(s.WorkspacePath()))
 	}

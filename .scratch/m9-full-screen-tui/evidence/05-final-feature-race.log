@@ -1,0 +1,3 @@
+# thrasymedes/cmd/thras.test
+ld: warning: '/private/var/folders/m9/0zl66hyj73z_6282rhmg77m80000gn/T/go-link-2959284838/000013.o' has malformed LC_DYSYMTAB, expected 98 undefined symbols to start at index 1626, found 95 undefined symbols starting at index 1626
+ok  	thrasymedes/cmd/thras	105.066s

@@ -1,0 +1,5 @@
+--- FAIL: TestAutoWriteCLIRecordsSessionAuthorizationAndCompletedDiff (0.02s)
+    auto_write_test.go:20: expected exit 0, got exit status 2: 
+FAIL
+FAIL	thrasymedes/cmd/thras	0.755s
+FAIL

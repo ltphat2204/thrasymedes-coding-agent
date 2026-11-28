@@ -21,6 +21,7 @@ type Screen struct {
 	viewport   viewport.Model
 	composer   textinput.Model
 	status     string
+	mode       string
 	streaming  bool
 }
 
@@ -57,6 +58,7 @@ func (s *Screen) AppendDelta(text string) {
 }
 
 func (s *Screen) SetStatus(status string) { s.status = status }
+func (s *Screen) SetMode(mode string)     { s.mode = mode }
 
 func (s *Screen) reflow() {
 	s.viewport.SetContent(ansi.Hardwrap(strings.Join(s.transcript, "\n"), s.viewport.Width, true))
@@ -103,5 +105,9 @@ func (s Screen) Update(msg tea.Msg) (Screen, tea.Cmd) {
 }
 
 func (s Screen) View() string {
-	return s.viewport.View() + "\n" + s.composer.View() + "\n" + ansi.Truncate(s.status, s.viewport.Width, "")
+	status := s.status
+	if s.mode != "" {
+		status = s.mode + " · " + status
+	}
+	return s.viewport.View() + "\n" + s.composer.View() + "\n" + ansi.Truncate(status, s.viewport.Width, "")
 }

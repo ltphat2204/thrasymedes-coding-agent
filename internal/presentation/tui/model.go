@@ -225,6 +225,9 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case e.ToolResult != nil:
 			result := e.ToolResult
 			m.screen.Append("tool.completed: " + safeText(result.Error+" "+result.Content))
+			if edit := result.Edit; edit != nil && result.Error == "" {
+				m.screen.Append(fmt.Sprintf("Completed edit (%s): %q\n- %q\n+ %q", edit.Authorization, edit.Path, edit.Before, edit.After))
+			}
 			if result.Check != nil {
 				check := result.Check
 				status := "project check: " + safeText(check.Status)

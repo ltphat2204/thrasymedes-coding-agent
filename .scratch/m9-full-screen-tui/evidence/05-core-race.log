@@ -1,0 +1,8 @@
+# thrasymedes/internal/infrastructure/broker.test
+ld: warning: '/private/var/folders/m9/0zl66hyj73z_6282rhmg77m80000gn/T/go-link-3557849996/000013.o' has malformed LC_DYSYMTAB, expected 98 undefined symbols to start at index 1626, found 95 undefined symbols starting at index 1626
+# thrasymedes/internal/app.test
+ld: warning: '/private/var/folders/m9/0zl66hyj73z_6282rhmg77m80000gn/T/go-link-416160021/000013.o' has malformed LC_DYSYMTAB, expected 98 undefined symbols to start at index 1626, found 95 undefined symbols starting at index 1626
+ok  	thrasymedes/internal/infrastructure/broker	2.906s
+ok  	thrasymedes/internal/app	9.169s
+ok  	thrasymedes/internal/infrastructure/session	2.328s
+ok  	thrasymedes/internal/usecase/agent	2.378s

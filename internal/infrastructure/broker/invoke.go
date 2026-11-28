@@ -22,6 +22,9 @@ func (b *Workspace) toolRefusal(name string, nested bool) string {
 }
 func (b *Workspace) SetHooks(hooks agent.Hooks) { b.hooks = hooks }
 
+// SetAutoWrite is an invocation grant, not a journal-derived preference.
+func (b *Workspace) SetAutoWrite(enabled bool) { b.scope.AutoWrite = enabled }
+
 // Prepare validates and binds concrete effects, not their authorization/order.
 func (b *Workspace) Prepare(ctx context.Context, call agent.Call, nested bool, parent string, emit agent.Emit) (agent.PreparedAction, agent.ToolResult) {
 	if b.mcp != nil && b.mcp.Handles(call.Name) {

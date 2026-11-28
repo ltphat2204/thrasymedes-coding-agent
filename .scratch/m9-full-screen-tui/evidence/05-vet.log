@@ -1,0 +1,12 @@
+# thrasymedes/internal/infrastructure/codeintel
+# [thrasymedes/internal/infrastructure/codeintel]
+internal/infrastructure/codeintel/results.go:121:24: thrasymedes/internal/infrastructure/codeintel.Position struct literal uses unkeyed fields
+internal/infrastructure/codeintel/results.go:270:10: thrasymedes/internal/infrastructure/codeintel.Range struct literal uses unkeyed fields
+internal/infrastructure/codeintel/results.go:270:16: thrasymedes/internal/infrastructure/codeintel.Position struct literal uses unkeyed fields
+internal/infrastructure/codeintel/results.go:270:86: thrasymedes/internal/infrastructure/codeintel.Position struct literal uses unkeyed fields
+# thrasymedes/internal/infrastructure/session
+# [thrasymedes/internal/infrastructure/session]
+internal/infrastructure/session/workspace.go:25:9: thrasymedes/internal/infrastructure/session.FileState struct literal uses unkeyed fields
+internal/infrastructure/session/workspace.go:86:39: thrasymedes/internal/infrastructure/session.Checkpoint struct literal uses unkeyed fields
+internal/infrastructure/session/worktree.go:39:27: thrasymedes/internal/infrastructure/session.FileIdentity struct literal uses unkeyed fields
+internal/infrastructure/session/worktree.go:145:42: thrasymedes/internal/infrastructure/session.FileIdentity struct literal uses unkeyed fields

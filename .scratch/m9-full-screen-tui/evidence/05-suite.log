@@ -1,0 +1,39 @@
+ok  	thrasymedes/cmd/thras	181.239s
+ok  	thrasymedes/evals/m8/gpt-review	(cached)
+ok  	thrasymedes/evals/tui-spike	(cached)
+ok  	thrasymedes/internal	1.014s
+ok  	thrasymedes/internal/app	(cached)
+?   	thrasymedes/internal/domain	[no test files]
+?   	thrasymedes/internal/domain/codeintel	[no test files]
+?   	thrasymedes/internal/domain/guidance	[no test files]
+?   	thrasymedes/internal/domain/mcp	[no test files]
+?   	thrasymedes/internal/domain/memory	[no test files]
+?   	thrasymedes/internal/domain/modelroute	[no test files]
+?   	thrasymedes/internal/domain/project	[no test files]
+?   	thrasymedes/internal/domain/session	[no test files]
+?   	thrasymedes/internal/domain/textsafe	[no test files]
+ok  	thrasymedes/internal/domain/workflow	(cached)
+ok  	thrasymedes/internal/infrastructure/broker	(cached)
+ok  	thrasymedes/internal/infrastructure/codeintel	(cached)
+ok  	thrasymedes/internal/infrastructure/codemode	(cached)
+?   	thrasymedes/internal/infrastructure/desktop	[no test files]
+ok  	thrasymedes/internal/infrastructure/github	(cached)
+?   	thrasymedes/internal/infrastructure/guidance	[no test files]
+?   	thrasymedes/internal/infrastructure/mcpadapter	[no test files]
+ok  	thrasymedes/internal/infrastructure/projectintel	(cached)
+ok  	thrasymedes/internal/infrastructure/projectmemory	(cached)
+?   	thrasymedes/internal/infrastructure/provider	[no test files]
+?   	thrasymedes/internal/infrastructure/resourceadapter	[no test files]
+ok  	thrasymedes/internal/infrastructure/session	(cached)
+ok  	thrasymedes/internal/infrastructure/sessionruntime	(cached)
+?   	thrasymedes/internal/presentation/cli	[no test files]
+?   	thrasymedes/internal/presentation/tui	[no test files]
+ok  	thrasymedes/internal/usecase/agent	(cached)
+?   	thrasymedes/internal/usecase/delegation	[no test files]
+?   	thrasymedes/internal/usecase/lsp	[no test files]
+?   	thrasymedes/internal/usecase/mcp	[no test files]
+?   	thrasymedes/internal/usecase/provider	[no test files]
+?   	thrasymedes/internal/usecase/resources	[no test files]
+?   	thrasymedes/internal/usecase/session	[no test files]
+?   	thrasymedes/internal/usecase/toolbroker	[no test files]
+?   	thrasymedes/internal/usecase/workspace	[no test files]

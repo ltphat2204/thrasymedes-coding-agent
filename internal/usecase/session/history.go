@@ -13,6 +13,7 @@ type Unknown = values.Unknown
 type attempt struct {
 	call                     agent.Call
 	request, decision, start string
+	authorization            string
 	completed                string
 	approved                 bool
 	result                   *agent.ToolResult
@@ -167,7 +168,7 @@ func (l *EvidenceView) replay(state *compactionState) ([]agent.Message, []Unknow
 			if a := parent.round.calls[connection.CallID]; a == nil || a.call.Name != "mcp_call" {
 				return nil, nil, invalidLog
 			}
-		case "approval.requested", "approval.decided", "tool.started", "tool.completed":
+		case "edit.authorized", "approval.requested", "approval.decided", "tool.started", "tool.completed":
 			// No event from another task can resolve a previous start.
 			if parent.round == nil && parent.attempt == nil || !recordAttempt(e, parent, refs) {
 				return nil, nil, invalidLog
@@ -299,13 +300,23 @@ func recordAttempt(e Record, parent reference, refs map[string]reference) bool {
 	}
 	available := func() bool { return a != nil && a.result == nil && a.start == "" }
 	switch e.Type {
+	case "edit.authorized":
+		var data agent.EditAuthorizationReceipt
+		if parent.round == nil || json.Unmarshal(e.Data, &data) != nil || data.Mode != agent.SessionAutoWrite || data.Call.Name != "edit_file" {
+			return false
+		}
+		a = callOf(data.Call.ID)
+		if !available() || a.request != "" || a.authorization != "" || a.call != data.Call {
+			return false
+		}
+		a.authorization = e.ID
 	case "approval.requested":
 		var data struct{ Call agent.Call }
 		if json.Unmarshal(e.Data, &data) != nil || parent.round == nil {
 			return false
 		}
 		a = callOf(data.Call.ID)
-		if !available() || a.request != "" || a.call != data.Call {
+		if !available() || a.request != "" || a.authorization != "" || a.call != data.Call {
 			return false
 		}
 		a.request = e.ID
@@ -326,7 +337,7 @@ func recordAttempt(e Record, parent reference, refs map[string]reference) bool {
 			return false
 		}
 		a = callOf(call.ID)
-		if !available() || a.call != call || !((parent.round != nil && a.request == "") || (e.Parent == a.decision && a.approved)) {
+		if !available() || a.call != call || !((parent.round != nil && a.request == "" && a.authorization == "") || (e.Parent == a.decision && a.approved) || (a.authorization != "" && e.Parent == a.authorization)) {
 			return false
 		}
 		a.start = e.ID
@@ -342,6 +353,10 @@ func recordAttempt(e Record, parent reference, refs map[string]reference) bool {
 		switch {
 		case a.start != "":
 			if e.Parent != a.start {
+				return false
+			}
+		case a.authorization != "":
+			if e.Parent != a.authorization {
 				return false
 			}
 		case a.request != "":

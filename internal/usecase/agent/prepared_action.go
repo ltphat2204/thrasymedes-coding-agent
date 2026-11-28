@@ -4,6 +4,31 @@ import "context"
 
 const ApprovalUnavailable = "approval requires interactive input and a prompt on the same terminal"
 
+// EditAuthorization distinguishes an invocation grant from a human decision.
+type EditAuthorization string
+
+const (
+	SessionAutoWrite EditAuthorization = "session-auto-write"
+	HumanApproval    EditAuthorization = "human-approval"
+)
+
+type EditAuthorizationReceipt struct {
+	Call Call              `json:"call"`
+	Mode EditAuthorization `json:"mode"`
+}
+
+// EditChange contains the complete validated pre/postimages, not a live-file guess.
+type EditChange struct {
+	Path   string `json:"path"`
+	Before string `json:"before"`
+	After  string `json:"after"`
+}
+
+type CompletedEdit struct {
+	EditChange
+	Authorization EditAuthorization `json:"authorization"`
+}
+
 type ApprovalDecision struct {
 	Decision Decision `json:"decision"`
 }
@@ -11,18 +36,26 @@ type ApprovalDecision struct {
 // PreparedAction is produced by an adapter after validation. Run must record
 // start before any effect, and may refuse without recording a start.
 type PreparedAction struct {
-	Title   string
-	Review  string
-	Warning string
-	Lock    func(context.Context) (func(), error)
-	Paused  bool
-	Run     func(ctx context.Context, start func() (string, error)) (ToolResult, error)
+	Title         string
+	Review        string
+	Warning       string
+	Lock          func(context.Context) (func(), error)
+	Paused        bool
+	Edit          *EditChange       // Only a validated, prepared file replacement is eligible.
+	Authorization EditAuthorization // Selected by shared broker policy, never a callback.
+	Run           func(ctx context.Context, start func() (string, error)) (ToolResult, error)
 }
 
 // ExecutePreparedAction owns approval and durable event ordering for workspace tools.
 func ExecutePreparedAction(ctx context.Context, call Call, parent string, approve Approve, emit Emit, action PreparedAction, result ToolResult) (Message, bool, error) {
 	blocked := action.Paused
-	if action.Review != "" {
+	if action.Authorization == SessionAutoWrite && action.Edit != nil && action.Run != nil && action.Review != "" && !action.Paused {
+		var err error
+		parent, err = emit("edit.authorized", parent, EditAuthorizationReceipt{Call: call, Mode: SessionAutoWrite})
+		if err != nil {
+			return Message{}, false, err
+		}
+	} else if action.Review != "" {
 		requestID, err := emit("approval.requested", parent, ApprovalRequest{Call: call, Title: action.Title})
 		if err != nil {
 			return Message{}, false, err
@@ -44,6 +77,7 @@ func ExecutePreparedAction(ctx context.Context, call Call, parent string, approv
 		}
 		switch decision {
 		case Approved:
+			action.Authorization = HumanApproval
 		case Denied:
 			action.Run = nil
 			result.Error = "action denied"
@@ -70,15 +104,23 @@ func ExecutePreparedAction(ctx context.Context, call Call, parent string, approv
 			}
 			if result.Error == "" {
 				var err error
+				started := false
 				result, err = action.Run(ctx, func() (string, error) {
 					id, err := emit("tool.started", parent, call)
 					if err == nil {
+						started = true
 						parent = id
 					}
 					return id, err
 				})
 				if err != nil {
 					return Message{}, false, err
+				}
+				if started && result.Error == "" && action.Edit != nil {
+					result.Edit = &CompletedEdit{EditChange: *action.Edit, Authorization: action.Authorization}
+					if action.Authorization == SessionAutoWrite {
+						result.Content = "session auto-write edit applied"
+					}
 				}
 			}
 		}

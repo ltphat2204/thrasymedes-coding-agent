@@ -89,7 +89,7 @@ func (b *Workspace) prepareEdit(args string) (agent.PreparedAction, agent.ToolRe
 		title = "Delegated edit by " + b.log.ID
 		review = "\n" + title + review
 	}
-	return agent.PreparedAction{Title: title, Review: review, Lock: b.lockMutations, Run: func(ctx context.Context, start func() (string, error)) (agent.ToolResult, error) {
+	return agent.PreparedAction{Title: title, Review: review, Edit: &agent.EditChange{Path: path, Before: before, After: after}, Lock: b.lockMutations, Run: func(ctx context.Context, start func() (string, error)) (agent.ToolResult, error) {
 		return b.applyEdit(ctx, proposal, start)
 	}}, agent.ToolResult{}
 }

@@ -9,7 +9,7 @@ The M0 CLI is implemented and [verified with a scripted provider](evals/bug-04/m
 ## System overview
 
 - The Go agent loop streams OpenAI Responses and records private session events for inspection and resume.
-- The Tool Broker scopes file access and requires explicit approval for edits and project checks. [Code Mode](docs/milestones/0003-code-mode.md) uses the same broker for each nested action.
+- The Tool Broker scopes file access and requires per-edit approval by default; fresh sessions may explicitly opt into direct main-agent auto-write. Project checks retain their own approval gates. [Code Mode](docs/milestones/0003-code-mode.md) uses the same broker for each nested action.
 - Approved edits record private workspace checkpoints. Optional managed Git worktrees isolate tasks on separate branches. Commit, push, and pull request workflows remain future work.
 - Context compaction and opt-in TypeScript navigation are available. The [M9 offline TUI slice](.scratch/m9-full-screen-tui/02-stream-review-evidence.md) adds streaming chat and exact action review; broader TUI views and internal live acceptance remain pending.
 
@@ -47,7 +47,9 @@ thras tui --provider openai --workflow direct
 thras tui --resume SESSION_ID
 ```
 
-Like `chat`, submitting a prompt calls the selected provider. This is not an offline provider mode. Options in this slice are `--resume SESSION_ID`, `--provider`, `--endpoint`, `--model`, `--workflow auto|direct`, and `--workspace direct|worktree`. Project checks use the existing `THRAS_PROJECT_CHECK` configuration and permission gates.
+Like `chat`, submitting a prompt calls the selected provider. This is not an offline provider mode. Options in this slice are `--resume SESSION_ID`, `--provider`, `--endpoint`, `--model`, `--workflow auto|direct`, `--workspace direct|worktree`, and `--auto-write` (fresh sessions only). Project checks use the existing `THRAS_PROJECT_CHECK` configuration and permission gates.
+
+**Optional auto-write:** start a fresh session with `thras tui --auto-write`, `thras chat --auto-write`, or `thras run --auto-write 'task'`. The shared broker authorizes only otherwise-valid direct main-agent file edits; it records session authorization rather than a human approval, retains checkpoints and durable outcomes, and shows completed before/after changes. The TUI status identifies the active edit mode. Nested Code Mode and child-session edits, restore, commands and Git retain their existing policy. The flag is not a saved default: resume (including switching to a saved session) returns to per-edit approval, and combining `--auto-write` with resume is refused. `--non-interactive` still blocks actions that need individual approval; it does not revoke an explicit auto-write grant.
 
 Resume by ID from the original workspace retains the saved provider/account/model route and exclusive session ownership; a busy session is refused, not taken over. Reopening alone starts no turn, advances no human gate, and replays no action. Missing tool results are shown as **unknown**, never assumed successful or automatically retried or rolled back: inspect the workspace before giving a fresh instruction. Conversation history is restored for the next instruction and remains readable in the CLI; a historical-transcript view and session browser are not part of this slice.
 
@@ -56,11 +58,11 @@ Resume by ID from the original workspace retains the saved provider/account/mode
 - A pending action names its call ID. **Ctrl-R** explicitly focuses its exact quoted pre/postimage or command and warning. **Esc** returns to the composer. Long reviews have their own scrolling; reach the end before approval is enabled. A too-small or canceled review cannot authorize an action.
 - Only in the focused review, **y** approves and **n** denies that one request. Pasted decisions are ignored. **Tab** enters an optional reason; `y`/`n` are then ordinary text, and **Enter / Tab** returns to decision focus without deciding. Reasons are labeled **local-only**: retained in the current UI, not written to the model conversation or durable approval receipt.
 - **Ctrl-S** requests Stop for the active turn without leaving the TUI. The status stays **stopping** until shared core cleanup returns a terminal outcome; cancellation does not undo effects. Inspect the transcript, then submit a fresh instruction to continue in the same session. Stop also cancels a pending review, is harmless at idle, and preserves the composer draft.
-- **Ctrl-D / Ctrl-C**, SIGINT and SIGTERM cancel active work and wait for its terminal outcome before closing the shared session and restoring the terminal. This slice does not yet provide auto-write or secondary screens. Unknown slash commands are refused locally, not sent to the model.
+- **Ctrl-D / Ctrl-C**, SIGINT and SIGTERM cancel active work and wait for its terminal outcome before closing the shared session and restoring the terminal. This slice does not yet provide secondary screens. Unknown slash commands are refused locally, not sent to the model.
 
 The bounded presentation bridge coalesces adjacent transient deltas and may cap a live preview, with a visible notice and reliable complete response/terminal-text fallback. Decisions and tool/turn outcomes are not discarded under pressure. Terminal controls and bidi controls in model/tool/review text render as escaped text. CLI commands and JSON/JSONL formats are unchanged.
 
-Production-entrypoint PTY evidence and limits: [streaming/review](.scratch/m9-full-screen-tui/02-stream-review-evidence.md), [Stop](.scratch/m9-full-screen-tui/03-stop-evidence.md), and [resume/no replay](.scratch/m9-full-screen-tui/04-resume-evidence.md). This is deterministic offline development evidence, **not M9 live acceptance or pilot authorization**.
+Production-entrypoint PTY evidence and limits: [streaming/review](.scratch/m9-full-screen-tui/02-stream-review-evidence.md), [Stop](.scratch/m9-full-screen-tui/03-stop-evidence.md), [resume/no replay](.scratch/m9-full-screen-tui/04-resume-evidence.md), and [shared auto-write](.scratch/m9-full-screen-tui/05-auto-write-evidence.md). This is deterministic offline development evidence, **not M9 live acceptance or pilot authorization**.
 
 ### ChatGPT plan preview
 

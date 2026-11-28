@@ -33,10 +33,14 @@ func delegateWriterResult(t *testing.T, body, id string) obj {
 func TestDelegatedWriterScopeApprovalAndAttribution(t *testing.T) {
 	for _, tc := range []struct {
 		name, reply, decision, outcome string
+		autoWrite                      bool
 	}{
-		{"approved", "yes\n", "approved", "completed"},
-		{"denied", "no\n", "denied", "completed"},
-		{"unavailable", "", "unavailable", "approval_required"},
+		{"approved", "yes\n", "approved", "completed", false},
+		{"denied", "no\n", "denied", "completed", false},
+		{"unavailable", "", "unavailable", "approval_required", false},
+		{"auto-write-approved", "yes\n", "approved", "completed", true},
+		{"auto-write-denied", "no\n", "denied", "completed", true},
+		{"auto-write-unavailable", "", "unavailable", "approval_required", true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			c := newCLI(t)
@@ -96,6 +100,9 @@ func TestDelegatedWriterScopeApprovalAndAttribution(t *testing.T) {
 			defer server.Close()
 
 			args := []string{"run", "--delegate", "--output", "jsonl"}
+			if tc.autoWrite {
+				args = append(args, "--auto-write")
+			}
 			var parent, prompt string
 			if tc.reply == "" {
 				parent = finishedSession(t, expectExit(t, c.cmd(server.URL, append(args, "--non-interactive", "parent task marker")...), 0), "parent finished")
