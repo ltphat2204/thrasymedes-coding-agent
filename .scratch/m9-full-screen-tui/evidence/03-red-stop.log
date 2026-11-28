@@ -1,0 +1,33 @@
+=== RUN   TestTUIStopCancelsActiveCheckAndStaysInSession
+    tui_stop_test.go:43: timed out: task.finished: stopped
+        screen:
+        Session: 123fcd9e33556b449de069139e10054d                                       
+        you: run controlled check                                                       
+        Review pending: active · Ctrl-R to inspect exact action                         
+        review response for active: approved · local reason:                            
+        decision: approved                                                              
+        tool.started: run_project_check                                                 
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+        > saved draft                                                                   
+        working · waiting for recorded decision                                         
+        
+        raw tail: "                                                                              \r\nidle · Ctrl-D exit · PgUp/PgDn scroll\x1b[K\x1b[24;H\x1b[H\nyou: run controlled check                                                       \r\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\nworking · Ctrl-D cancel and exit\x1b[K\x1b[24;H\x1b[H\n\nReview pending: active · Ctrl-R to inspect exact action                         \r\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\napproval pending · Ctrl-R review · composer Enter never approves\x1b[K\x1b[24;H\x1b[H                                                                                \r\nRun project check in workspace \"/private/var/folders/m9/0zl66hyj73z_6282rhmg77m8\r\n0000gn/T/TestTUIStopCancelsActiveCheckAndStaysInSession873977679/001\"           \r\nargv: [\"/var/folders/m9/0zl66hyj73z_6282rhmg77m80000gn/T/go-build1145988292/b001\r\n/thras.test\", \"-test.run=^TestProjectCheckProcess$\", \"--\", \"hold\"]              \r\nThis runs with the developer's privileges and is not OS-sandboxed. Approve only \r\nin a trusted disposable workspace.                                              \r\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\noptional reason (local only): \x1b[K\r\nREVIEW active · y approve · n deny · Tab reason · Esc composer\x1b[K\x1b[24;H\x1b[HSession: 123fcd9e33556b449de069139e10054d                                       \r\nyou: run controlled check                                                       \r\nReview pending: active · Ctrl-R to inspect exact action                         \r\nreview response for active: approved · local reason:                            \r\ndecision: approved                                                              \r\ntool.started: run_project_check                                                 \r\n                                                                                \r\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n>                                                                               \r\nworking · waiting for recorded decision\x1b[K\x1b[24;H\x1b[H\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n> saved draft                                                                   \r\n\x1b[24;H"
+--- FAIL: TestTUIStopCancelsActiveCheckAndStaysInSession (5.19s)
+FAIL
+FAIL	thrasymedes/cmd/thras	5.920s
+FAIL

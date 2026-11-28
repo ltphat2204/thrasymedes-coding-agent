@@ -10,6 +10,8 @@ The [working spec](spec.md) and individually numbered [issues](issues/) define d
 
 - [02 — production streaming and exact review](issues/02-stream-chat-and-review-actions.md): `thras tui` uses shared Open/Turn/Close off the UI loop and an ordered bounded/coalescing presentation bridge. Ctrl-R explicitly focuses a request-bound full review; y/n decide only there, Tab edits a local-only reason, and Enter never approves. Deterministic production-entrypoint PTYs prove actual edit/command effects, denial/staleness/cancellation, long review/resize refusal, terminal injection safety, backpressure, and joined exit cleanup. [Evidence, TDD/review fixes and next-ticket seams](02-stream-review-evidence.md). Stop-and-stay/resume/auto-write/views are not implemented; M9 acceptance remains pending.
 
+- [03 — Stop and stay in the session](issues/03-stop-active-turn.md): Ctrl-S cancels only the active turn, preserving transcript/draft/session; stopping lasts until shared core returns. Independent process/flock/receipt evidence and a controlled real pipe-drain window prove cleanup is not claimed early. Ctrl-D/C and SIGINT/SIGTERM cancel, join and restore the terminal. [Evidence, recovery of prior work and limits](03-stop-evidence.md). Ticket 04 separately owns interrupted/unknown-outcome display and no-replay on reopen; no M9 acceptance is claimed.
+
 ## Fog
 
-- This toolkit result does not establish application integration, permissions, Stop/recovery, or real-task M9 acceptance; see the remaining tickets and [milestone](../../docs/milestones/0011-full-screen-tui.md).
+- Offline toolkit, streaming/review and Stop evidence do not establish TUI reopen/recovery or real-task M9 acceptance; see the remaining tickets and [milestone](../../docs/milestones/0011-full-screen-tui.md).

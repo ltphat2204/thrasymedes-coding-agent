@@ -30,6 +30,7 @@ type model struct {
 	work            sync.WaitGroup
 	cancelTurn      context.CancelFunc
 	active, closing bool
+	stopping        bool
 	pending         *approval
 	reviewFocused   bool
 	width, height   int
@@ -57,7 +58,7 @@ func (m *model) start(prompt string) {
 	m.cancelTurn = cancel
 	m.active = true
 	m.screen.Append("you: " + safeText(prompt))
-	m.screen.SetStatus("working · Ctrl-D cancel and exit")
+	m.screen.SetStatus("working · Ctrl-S Stop · Ctrl-D cancel and exit")
 	m.work.Add(1)
 	go func() {
 		defer m.work.Done()
@@ -94,9 +95,23 @@ func (m *model) start(prompt string) {
 		m.bridge.publish(finished{e, o, err})
 	}()
 }
+
+// Stop only cancels this turn. The bridge and shared session stay open until
+// Turn returns; a cancellation request is not evidence of completed cleanup.
+func (m *model) stop() {
+	if !m.active || m.stopping {
+		return
+	}
+	m.stopping = true
+	m.cancelTurn()
+	m.pending = nil
+	m.reviewFocused = false
+	m.screen.Append("Stop requested; waiting for terminal outcome.")
+	m.screen.SetStatus("stopping · waiting for terminal outcome · Ctrl-D exit when stopped")
+}
 func (m *model) exit() tea.Cmd {
 	m.closing = true
-	m.cancelTurn()
+	m.stop()
 	if !m.active {
 		return tea.Quit
 	}
@@ -113,7 +128,7 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.pending.resize(v.Width, v.Height)
 		}
 	case *approval:
-		if m.closing || v.ctx.Err() != nil {
+		if m.closing || m.stopping || v.ctx.Err() != nil {
 			v.reply <- agent.Cancelled
 		} else {
 			m.pending = v
@@ -127,7 +142,11 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if v.Type == tea.KeyCtrlD || v.Type == tea.KeyCtrlC {
 			return m, m.exit()
 		}
-		if m.closing {
+		if v.Type == tea.KeyCtrlS {
+			m.stop()
+			return m, nil
+		}
+		if m.closing || m.stopping {
 			return m, nil
 		}
 		if m.pending != nil {
@@ -159,7 +178,7 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					m.reviewFocused = false
 					m.screen.Append("review response for " + safeText(a.callID) + ": " + string(decision) + " · local reason: " + safeText(a.reason.Value()))
 					a.reply <- decision
-					m.screen.SetStatus("working · waiting for recorded decision")
+					m.screen.SetStatus("working · waiting for recorded decision · Ctrl-S Stop")
 				}
 				return m, cmd
 			}
@@ -224,6 +243,7 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.bridge.next
 	case finished:
 		m.active = false
+		m.stopping = false
 		m.pending = nil
 		m.reviewFocused = false
 		m.cancelTurn()

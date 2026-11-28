@@ -1,0 +1,18 @@
+=== RUN   TestTUIStopCancelsActiveCheckAndStaysInSession
+--- PASS: TestTUIStopCancelsActiveCheckAndStaysInSession (0.29s)
+=== RUN   TestTUIExitWaitsForCanceledCheckDrain
+=== RUN   TestTUIExitWaitsForCanceledCheckDrain/Ctrl-D
+=== RUN   TestTUIExitWaitsForCanceledCheckDrain/Ctrl-C
+=== RUN   TestTUIExitWaitsForCanceledCheckDrain/SIGINT
+=== RUN   TestTUIExitWaitsForCanceledCheckDrain/SIGTERM
+--- PASS: TestTUIExitWaitsForCanceledCheckDrain (0.93s)
+    --- PASS: TestTUIExitWaitsForCanceledCheckDrain/Ctrl-D (0.23s)
+    --- PASS: TestTUIExitWaitsForCanceledCheckDrain/Ctrl-C (0.23s)
+    --- PASS: TestTUIExitWaitsForCanceledCheckDrain/SIGINT (0.23s)
+    --- PASS: TestTUIExitWaitsForCanceledCheckDrain/SIGTERM (0.24s)
+=== RUN   TestTUIStopCancelsFocusedApprovalWithoutApplyingOrExiting
+--- PASS: TestTUIStopCancelsFocusedApprovalWithoutApplyingOrExiting (0.16s)
+=== RUN   TestTUIStopDrainProcess
+--- PASS: TestTUIStopDrainProcess (0.00s)
+PASS
+ok  	thrasymedes/cmd/thras	2.092s

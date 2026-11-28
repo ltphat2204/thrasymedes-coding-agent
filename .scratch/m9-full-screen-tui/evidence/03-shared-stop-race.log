@@ -1,0 +1,10 @@
+# thrasymedes/internal/app.test
+ld: warning: '/private/var/folders/m9/0zl66hyj73z_6282rhmg77m80000gn/T/go-link-3332548904/000013.o' has malformed LC_DYSYMTAB, expected 98 undefined symbols to start at index 1626, found 95 undefined symbols starting at index 1626
+=== RUN   TestSessionAPICancelsActiveCheckWithoutTerminal
+--- PASS: TestSessionAPICancelsActiveCheckWithoutTerminal (0.11s)
+=== RUN   TestSessionAPICancelsActiveCheckWithoutTerminal
+--- PASS: TestSessionAPICancelsActiveCheckWithoutTerminal (0.08s)
+=== RUN   TestSessionAPICancelsActiveCheckWithoutTerminal
+--- PASS: TestSessionAPICancelsActiveCheckWithoutTerminal (0.08s)
+PASS
+ok  	thrasymedes/internal/app	2.112s

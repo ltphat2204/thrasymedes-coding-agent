@@ -1,0 +1,142 @@
+# thrasymedes/cmd/thras.test
+ld: warning: '/private/var/folders/m9/0zl66hyj73z_6282rhmg77m80000gn/T/go-link-2299102933/000013.o' has malformed LC_DYSYMTAB, expected 98 undefined symbols to start at index 1626, found 95 undefined symbols starting at index 1626
+=== RUN   TestTUIStopCancelsActiveCheckAndStaysInSession
+--- PASS: TestTUIStopCancelsActiveCheckAndStaysInSession (2.52s)
+=== RUN   TestTUIExitWaitsForCanceledCheckDrain
+=== RUN   TestTUIExitWaitsForCanceledCheckDrain/Ctrl-D
+=== RUN   TestTUIExitWaitsForCanceledCheckDrain/Ctrl-C
+=== RUN   TestTUIExitWaitsForCanceledCheckDrain/SIGINT
+=== RUN   TestTUIExitWaitsForCanceledCheckDrain/SIGTERM
+--- PASS: TestTUIExitWaitsForCanceledCheckDrain (17.42s)
+    --- PASS: TestTUIExitWaitsForCanceledCheckDrain/Ctrl-D (4.35s)
+    --- PASS: TestTUIExitWaitsForCanceledCheckDrain/Ctrl-C (4.36s)
+    --- PASS: TestTUIExitWaitsForCanceledCheckDrain/SIGINT (4.35s)
+    --- PASS: TestTUIExitWaitsForCanceledCheckDrain/SIGTERM (4.36s)
+=== RUN   TestTUIStopCancelsFocusedApprovalWithoutApplyingOrExiting
+--- PASS: TestTUIStopCancelsFocusedApprovalWithoutApplyingOrExiting (2.21s)
+=== RUN   TestTUIStopDrainProcess
+--- PASS: TestTUIStopDrainProcess (0.00s)
+=== RUN   TestTUIStreamsProductionTurnAndRestoresTerminal
+--- PASS: TestTUIStreamsProductionTurnAndRestoresTerminal (2.18s)
+=== RUN   TestTUIFailedStreamRetainsCappedTailAndAllowsFreshTurn
+--- PASS: TestTUIFailedStreamRetainsCappedTailAndAllowsFreshTurn (2.24s)
+=== RUN   TestTUICompletedResponseWithoutDeltasIsVisible
+--- PASS: TestTUICompletedResponseWithoutDeltasIsVisible (2.19s)
+=== RUN   TestTUIStreamScrollResizeAndSafeOutput
+--- PASS: TestTUIStreamScrollResizeAndSafeOutput (3.86s)
+=== RUN   TestTUIExactFocusedApprovalAndDenial
+--- PASS: TestTUIExactFocusedApprovalAndDenial (2.37s)
+=== RUN   TestTUIBackpressureRetainsDecisionsAndTerminalOutcome
+--- PASS: TestTUIBackpressureRetainsDecisionsAndTerminalOutcome (2.77s)
+=== RUN   TestTUILongReviewAndTooSmallRefusal
+--- PASS: TestTUILongReviewAndTooSmallRefusal (2.39s)
+=== RUN   TestTUIStaleAndCanceledRequestsNeverApply
+=== RUN   TestTUIStaleAndCanceledRequestsNeverApply/stale
+=== RUN   TestTUIStaleAndCanceledRequestsNeverApply/cancel
+=== RUN   TestTUIStaleAndCanceledRequestsNeverApply/SIGTERM
+--- PASS: TestTUIStaleAndCanceledRequestsNeverApply (12.88s)
+    --- PASS: TestTUIStaleAndCanceledRequestsNeverApply/stale (4.33s)
+    --- PASS: TestTUIStaleAndCanceledRequestsNeverApply/cancel (4.28s)
+    --- PASS: TestTUIStaleAndCanceledRequestsNeverApply/SIGTERM (4.26s)
+=== RUN   TestTUIReviewsAllowedCommandAndDenialCannotStartIt
+--- PASS: TestTUIReviewsAllowedCommandAndDenialCannotStartIt (3.31s)
+=== RUN   TestTUIExitJoinsActiveCommandBeforeRestoringTerminal
+--- PASS: TestTUIExitJoinsActiveCommandBeforeRestoringTerminal (2.25s)
+=== RUN   TestTUIUnreviewableEditNeverOffersApproval
+--- PASS: TestTUIUnreviewableEditNeverOffersApproval (2.19s)
+=== RUN   TestTUINoTTYDoesNotOpenSessionOrCallProvider
+--- PASS: TestTUINoTTYDoesNotOpenSessionOrCallProvider (0.02s)
+=== RUN   TestTUIStopCancelsActiveCheckAndStaysInSession
+--- PASS: TestTUIStopCancelsActiveCheckAndStaysInSession (2.42s)
+=== RUN   TestTUIExitWaitsForCanceledCheckDrain
+=== RUN   TestTUIExitWaitsForCanceledCheckDrain/Ctrl-D
+=== RUN   TestTUIExitWaitsForCanceledCheckDrain/Ctrl-C
+=== RUN   TestTUIExitWaitsForCanceledCheckDrain/SIGINT
+=== RUN   TestTUIExitWaitsForCanceledCheckDrain/SIGTERM
+--- PASS: TestTUIExitWaitsForCanceledCheckDrain (17.71s)
+    --- PASS: TestTUIExitWaitsForCanceledCheckDrain/Ctrl-D (4.36s)
+    --- PASS: TestTUIExitWaitsForCanceledCheckDrain/Ctrl-C (4.41s)
+    --- PASS: TestTUIExitWaitsForCanceledCheckDrain/SIGINT (4.37s)
+    --- PASS: TestTUIExitWaitsForCanceledCheckDrain/SIGTERM (4.57s)
+=== RUN   TestTUIStopCancelsFocusedApprovalWithoutApplyingOrExiting
+--- PASS: TestTUIStopCancelsFocusedApprovalWithoutApplyingOrExiting (2.27s)
+=== RUN   TestTUIStopDrainProcess
+--- PASS: TestTUIStopDrainProcess (0.00s)
+=== RUN   TestTUIStreamsProductionTurnAndRestoresTerminal
+--- PASS: TestTUIStreamsProductionTurnAndRestoresTerminal (2.17s)
+=== RUN   TestTUIFailedStreamRetainsCappedTailAndAllowsFreshTurn
+--- PASS: TestTUIFailedStreamRetainsCappedTailAndAllowsFreshTurn (2.27s)
+=== RUN   TestTUICompletedResponseWithoutDeltasIsVisible
+--- PASS: TestTUICompletedResponseWithoutDeltasIsVisible (2.17s)
+=== RUN   TestTUIStreamScrollResizeAndSafeOutput
+--- PASS: TestTUIStreamScrollResizeAndSafeOutput (3.82s)
+=== RUN   TestTUIExactFocusedApprovalAndDenial
+--- PASS: TestTUIExactFocusedApprovalAndDenial (2.40s)
+=== RUN   TestTUIBackpressureRetainsDecisionsAndTerminalOutcome
+--- PASS: TestTUIBackpressureRetainsDecisionsAndTerminalOutcome (2.79s)
+=== RUN   TestTUILongReviewAndTooSmallRefusal
+--- PASS: TestTUILongReviewAndTooSmallRefusal (2.40s)
+=== RUN   TestTUIStaleAndCanceledRequestsNeverApply
+=== RUN   TestTUIStaleAndCanceledRequestsNeverApply/stale
+=== RUN   TestTUIStaleAndCanceledRequestsNeverApply/cancel
+=== RUN   TestTUIStaleAndCanceledRequestsNeverApply/SIGTERM
+--- PASS: TestTUIStaleAndCanceledRequestsNeverApply (12.83s)
+    --- PASS: TestTUIStaleAndCanceledRequestsNeverApply/stale (4.29s)
+    --- PASS: TestTUIStaleAndCanceledRequestsNeverApply/cancel (4.26s)
+    --- PASS: TestTUIStaleAndCanceledRequestsNeverApply/SIGTERM (4.27s)
+=== RUN   TestTUIReviewsAllowedCommandAndDenialCannotStartIt
+--- PASS: TestTUIReviewsAllowedCommandAndDenialCannotStartIt (3.31s)
+=== RUN   TestTUIExitJoinsActiveCommandBeforeRestoringTerminal
+--- PASS: TestTUIExitJoinsActiveCommandBeforeRestoringTerminal (2.30s)
+=== RUN   TestTUIUnreviewableEditNeverOffersApproval
+--- PASS: TestTUIUnreviewableEditNeverOffersApproval (2.19s)
+=== RUN   TestTUINoTTYDoesNotOpenSessionOrCallProvider
+--- PASS: TestTUINoTTYDoesNotOpenSessionOrCallProvider (0.02s)
+=== RUN   TestTUIStopCancelsActiveCheckAndStaysInSession
+--- PASS: TestTUIStopCancelsActiveCheckAndStaysInSession (2.39s)
+=== RUN   TestTUIExitWaitsForCanceledCheckDrain
+=== RUN   TestTUIExitWaitsForCanceledCheckDrain/Ctrl-D
+=== RUN   TestTUIExitWaitsForCanceledCheckDrain/Ctrl-C
+=== RUN   TestTUIExitWaitsForCanceledCheckDrain/SIGINT
+=== RUN   TestTUIExitWaitsForCanceledCheckDrain/SIGTERM
+--- PASS: TestTUIExitWaitsForCanceledCheckDrain (17.61s)
+    --- PASS: TestTUIExitWaitsForCanceledCheckDrain/Ctrl-D (4.38s)
+    --- PASS: TestTUIExitWaitsForCanceledCheckDrain/Ctrl-C (4.41s)
+    --- PASS: TestTUIExitWaitsForCanceledCheckDrain/SIGINT (4.40s)
+    --- PASS: TestTUIExitWaitsForCanceledCheckDrain/SIGTERM (4.42s)
+=== RUN   TestTUIStopCancelsFocusedApprovalWithoutApplyingOrExiting
+--- PASS: TestTUIStopCancelsFocusedApprovalWithoutApplyingOrExiting (2.23s)
+=== RUN   TestTUIStopDrainProcess
+--- PASS: TestTUIStopDrainProcess (0.00s)
+=== RUN   TestTUIStreamsProductionTurnAndRestoresTerminal
+--- PASS: TestTUIStreamsProductionTurnAndRestoresTerminal (2.18s)
+=== RUN   TestTUIFailedStreamRetainsCappedTailAndAllowsFreshTurn
+--- PASS: TestTUIFailedStreamRetainsCappedTailAndAllowsFreshTurn (2.24s)
+=== RUN   TestTUICompletedResponseWithoutDeltasIsVisible
+--- PASS: TestTUICompletedResponseWithoutDeltasIsVisible (2.16s)
+=== RUN   TestTUIStreamScrollResizeAndSafeOutput
+--- PASS: TestTUIStreamScrollResizeAndSafeOutput (3.90s)
+=== RUN   TestTUIExactFocusedApprovalAndDenial
+--- PASS: TestTUIExactFocusedApprovalAndDenial (2.36s)
+=== RUN   TestTUIBackpressureRetainsDecisionsAndTerminalOutcome
+--- PASS: TestTUIBackpressureRetainsDecisionsAndTerminalOutcome (2.78s)
+=== RUN   TestTUILongReviewAndTooSmallRefusal
+--- PASS: TestTUILongReviewAndTooSmallRefusal (2.42s)
+=== RUN   TestTUIStaleAndCanceledRequestsNeverApply
+=== RUN   TestTUIStaleAndCanceledRequestsNeverApply/stale
+=== RUN   TestTUIStaleAndCanceledRequestsNeverApply/cancel
+=== RUN   TestTUIStaleAndCanceledRequestsNeverApply/SIGTERM
+--- PASS: TestTUIStaleAndCanceledRequestsNeverApply (12.95s)
+    --- PASS: TestTUIStaleAndCanceledRequestsNeverApply/stale (4.33s)
+    --- PASS: TestTUIStaleAndCanceledRequestsNeverApply/cancel (4.35s)
+    --- PASS: TestTUIStaleAndCanceledRequestsNeverApply/SIGTERM (4.27s)
+=== RUN   TestTUIReviewsAllowedCommandAndDenialCannotStartIt
+--- PASS: TestTUIReviewsAllowedCommandAndDenialCannotStartIt (3.35s)
+=== RUN   TestTUIExitJoinsActiveCommandBeforeRestoringTerminal
+--- PASS: TestTUIExitJoinsActiveCommandBeforeRestoringTerminal (2.25s)
+=== RUN   TestTUIUnreviewableEditNeverOffersApproval
+--- PASS: TestTUIUnreviewableEditNeverOffersApproval (2.23s)
+=== RUN   TestTUINoTTYDoesNotOpenSessionOrCallProvider
+--- PASS: TestTUINoTTYDoesNotOpenSessionOrCallProvider (0.03s)
+PASS
+ok  	thrasymedes/cmd/thras	187.501s

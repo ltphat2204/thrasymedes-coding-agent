@@ -1,0 +1,4 @@
+=== RUN   TestTUIStopCancelsActiveCheckAndStaysInSession
+--- PASS: TestTUIStopCancelsActiveCheckAndStaysInSession (0.27s)
+PASS
+ok  	thrasymedes/cmd/thras	1.000s
