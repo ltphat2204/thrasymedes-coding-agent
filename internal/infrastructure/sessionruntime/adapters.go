@@ -74,6 +74,7 @@ func Dependencies() core.Dependencies {
 		Workflow:                WorkflowDependencies(),
 		Review:                  ReviewDependencies(),
 		Git:                     GitDependencies(),
+		ListSavedSessions:       session.ListSavedSessions,
 		InspectWorkspace:        inspectWorkspace,
 		CanonicalWorkspace:      CanonicalWorkspace,
 		CanonicalExactWorkspace: CanonicalExactWorkspace,

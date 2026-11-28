@@ -1,0 +1,63 @@
+diff --git a/internal/presentation/tui/sessions.go b/internal/presentation/tui/sessions.go
+--- a/internal/presentation/tui/sessions.go
++++ b/internal/presentation/tui/sessions.go
+@@ -115,6 +115,7 @@ func (m *model) switchSession(saved core.SavedSession) {
+ 	m.session.Close()
+ 	m.session = candidate
+ 	m.screen = NewScreen("idle · per-edit approval · Ctrl-D exit · /help commands")
++	m.screen.SetMode(candidate.EditMode())
+ 	m.screen, _ = m.screen.Update(tea.WindowSizeMsg{Width: m.width, Height: m.height})
+ 	m.screen.Append("Session: " + safeText(candidate.ID()))
+ 	provider, endpoint, model := candidate.Route()
+diff --git a/cmd/thras/tui_commands_autowrite_test.go b/cmd/thras/tui_commands_autowrite_test.go
+new file mode 100644
+--- /dev/null
++++ b/cmd/thras/tui_commands_autowrite_test.go
+@@ -0,0 +1,47 @@
++//go:build darwin || linux
++
++package main
++
++import (
++	"net/http"
++	"net/http/httptest"
++	"os/exec"
++	"sync/atomic"
++	"testing"
++)
++
++func TestTUISessionSwitchDropsFreshInvocationAutoWriteGrant(t *testing.T) {
++	c := newCLI(t)
++	c.file("selected.txt", "original\n")
++	targetID := idleSession(t, "jsonl", expectExit(t, c.cmd("", "chat", "--output", "jsonl"), 0))
++	var rounds atomic.Int32
++	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
++		readRequest(t, r)
++		if rounds.Add(1) == 1 {
++			complete(w, []obj{editCall("call_switch_edit", "selected.txt", "must need approval\n")}, nil)
++			return
++		}
++		answer(w, "denied after switch", nil)
++	}))
++	t.Cleanup(server.Close)
++	p := startTUI(t, c, server.URL, func(cmd *exec.Cmd) { cmd.Args = append(cmd.Args, "--auto-write") })
++	p.see("auto-write")
++	p.keys("/sessions\r")
++	p.see("Saved sessions")
++	p.keys("\x1b[B")
++	p.see("Selected: " + targetID)
++	p.keys("\r")
++	p.see("Session: " + targetID)
++	p.see("per-edit approval")
++	p.keys("edit selected file\r")
++	p.see("Review pending")
++	c.content("selected.txt", "original\n")
++	p.keys("\x12")
++	p.see("selected.txt")
++	p.keys("n")
++	p.see("denied after switch")
++	p.see("task.finished: completed")
++	p.keys("\x04")
++	p.restored(0)
++	c.content("selected.txt", "original\n")
++}
