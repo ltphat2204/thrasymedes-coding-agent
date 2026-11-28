@@ -73,6 +73,18 @@ import "golang.org/x/sys/unix"
 		{"unix exception is not presentation wide", "internal/presentation/tui/approval.go", `package tui
 import "golang.org/x/sys/unix"
 `, "no-external-dependency", "golang.org/x/sys/unix"},
+		{"toolkit stays out of usecases", "internal/usecase/new/view.go", `package new
+import "github.com/charmbracelet/bubbletea"
+`, "no-external-dependency", "github.com/charmbracelet/bubbletea"},
+		{"toolkit stays out of app", "internal/app/view.go", `package app
+import "github.com/charmbracelet/bubbles/viewport"
+`, "no-external-dependency", "github.com/charmbracelet/bubbles/viewport"},
+		{"toolkit exception is not presentation wide", "internal/presentation/cli/view.go", `package cli
+import "github.com/charmbracelet/bubbletea"
+`, "no-external-dependency", "github.com/charmbracelet/bubbletea"},
+		{"toolkit exception is not vendor wide", "internal/presentation/tui/view.go", `package tui
+import "github.com/charmbracelet/other"
+`, "no-external-dependency", "github.com/charmbracelet/other"},
 		{"new usecase subprocess", "internal/usecase/new/process.go", `package new
 import runner "os/exec"
 var run = runner.CommandContext
@@ -144,6 +156,14 @@ var read = ReadFile
 
 func TestPackageBoundaryGuardAcceptsInwardDependencies(t *testing.T) {
 	root := architectureFixture(t, map[string]string{
+		"internal/presentation/tui/screen.go": `package tui
+import (
+ "github.com/charmbracelet/bubbletea"
+ "github.com/charmbracelet/bubbles/textinput"
+ "github.com/charmbracelet/bubbles/viewport"
+ "github.com/charmbracelet/x/ansi"
+)
+`,
 		"internal/domain/value/value.go": `package value
 import ("io"; "io/fs"; "io/ioutil"; "net/url"; "path/filepath"; "os")
 type Input = io.Reader
@@ -199,7 +219,7 @@ import "golang.org/x/sys/unix"
 	if len(result.violations) != 0 {
 		t.Fatalf("valid inward contracts/root wiring rejected: %v", result.violations)
 	}
-	if len(result.files) != 9 || result.layers["app"] != 1 || result.layers["composition"] != 1 {
+	if len(result.files) != 10 || result.layers["app"] != 1 || result.layers["composition"] != 1 {
 		t.Fatalf("unexpected production coverage: files=%v layers=%v", result.files, result.layers)
 	}
 }
