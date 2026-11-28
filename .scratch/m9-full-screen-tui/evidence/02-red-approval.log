@@ -1,0 +1,33 @@
+=== RUN   TestTUIExactFocusedApprovalAndDenial
+    tui_test.go:175: timed out: Review pending: first
+        screen:
+        Session: 2be77a608292cf6afe546c24dd7f26f9                                       
+        you: edit hello                                                                 
+        decision: unavailable                                                           
+        tool.completed: approval requires interactive input and a prompt on the same ter
+        minal                                                                           
+        task.finished: approval_required                                                
+        approval requires interactive input and a prompt on the same terminal           
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+        >                                                                               
+        idle · approval_required · Ctrl-D exit                                          
+        
+        raw tail: "         \r\n                                                                                \r\n                                                                                \r\n                                                                                \r\n                                                                                \r\n                                                                                \r\n                                                                                \r\n                                                                                \r\n                                                                                \r\n                                                                                \r\n                                                                                \r\n                                                                                \r\n                                                                                \r\n                                                                                \r\n                                                                                \r\n                                                                                \r\n>                                                                               \r\nidle · Ctrl-D exit · PgUp/PgDn scroll\x1b[K\x1b[24;H\x1b[H\nyou: edit hello                                                                 \r\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\nworking · Ctrl-D cancel and exit\x1b[K\x1b[24;H\x1b[H\n\ndecision: unavailable                                                           \r\ntool.completed: approval requires interactive input and a prompt on the same ter\r\nminal                                                                           \r\ntask.finished: approval_required                                                \r\napproval requires interactive input and a prompt on the same terminal           \r\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\nidle · approval_required · Ctrl-D exit\x1b[K\x1b[24;H"
+--- FAIL: TestTUIExactFocusedApprovalAndDenial (5.07s)
+FAIL
+FAIL	thrasymedes/cmd/thras	5.814s
+FAIL

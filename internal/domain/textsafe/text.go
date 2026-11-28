@@ -4,9 +4,26 @@ package textsafe
 import (
 	"encoding/json"
 	"io"
+	"strconv"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 )
+
+// TerminalText escapes terminal and bidi controls, even when an escape
+// sequence spans model deltas. Ordinary newlines remain readable text.
+func TerminalText(text string) string {
+	var safe strings.Builder
+	for _, r := range text {
+		if r != '\n' && (unicode.IsControl(r) || unicode.Is(unicode.Bidi_Control, r)) {
+			quoted := strconv.QuoteRuneToASCII(r)
+			safe.WriteString(quoted[1 : len(quoted)-1])
+		} else {
+			safe.WriteRune(r)
+		}
+	}
+	return safe.String()
+}
 
 func Redact(text string, secrets ...string) string {
 	for _, secret := range secrets {

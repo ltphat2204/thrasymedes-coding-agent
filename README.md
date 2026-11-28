@@ -11,7 +11,7 @@ The M0 CLI is implemented and [verified with a scripted provider](evals/bug-04/m
 - The Go agent loop streams OpenAI Responses and records private session events for inspection and resume.
 - The Tool Broker scopes file access and requires explicit approval for edits and project checks. [Code Mode](docs/milestones/0003-code-mode.md) uses the same broker for each nested action.
 - Approved edits record private workspace checkpoints. Optional managed Git worktrees isolate tasks on separate branches. Commit, push, and pull request workflows remain future work.
-- Context compaction and opt-in TypeScript navigation are available. Project skills, memory, bounded coding delegation, and a full-screen TUI are future work.
+- Context compaction and opt-in TypeScript navigation are available. The [M9 offline TUI slice](.scratch/m9-full-screen-tui/02-stream-review-evidence.md) adds streaming chat and exact action review; broader TUI views and internal live acceptance remain pending.
 
 Model requests will go to the configured provider. Workspace and session operations are designed to run locally.
 
@@ -37,6 +37,26 @@ thras run --output jsonl 'Review and fix the bug'
 thras chat
 thras resume SESSION_ID
 ```
+
+### Full-screen TUI — streaming and exact action review
+
+`thras tui` is an explicit alternative to the line-oriented CLI. It requires a TTY on both stdin and stdout and uses the same session lifecycle, provider and Tool Broker. For example, from a trusted disposable workspace:
+
+```sh
+thras tui --provider openai --workflow direct
+```
+
+Like `chat`, submitting a prompt calls the selected provider. This is not an offline provider mode. Options in this slice are `--provider`, `--endpoint`, `--model`, `--workflow auto|direct`, and `--workspace direct|worktree`. Project checks use the existing `THRAS_PROJECT_CHECK` configuration and permission gates.
+
+- **Enter** submits composer input only while idle; during a turn it cannot approve or enqueue another turn. Continue drafting while the turn streams.
+- **Page Up / Page Down**, **Home / End** navigate the transcript without restarting a turn. Resize reflows retained text and preserves the draft.
+- A pending action names its call ID. **Ctrl-R** explicitly focuses its exact quoted pre/postimage or command and warning. **Esc** returns to the composer. Long reviews have their own scrolling; reach the end before approval is enabled. A too-small or canceled review cannot authorize an action.
+- Only in the focused review, **y** approves and **n** denies that one request. Pasted decisions are ignored. **Tab** enters an optional reason; `y`/`n` are then ordinary text, and **Enter / Tab** returns to decision focus without deciding. Reasons are labeled **local-only**: retained in the current UI, not written to the model conversation or durable approval receipt.
+- **Ctrl-D / Ctrl-C**, SIGINT and SIGTERM cancel active work and wait for its terminal outcome before closing the shared session and restoring the terminal. This slice does not yet provide Stop-and-stay, TUI resume, auto-write, or secondary screens. Unknown slash commands are refused locally, not sent to the model.
+
+The bounded presentation bridge coalesces adjacent transient deltas and may cap a live preview, with a visible notice and reliable complete response/terminal-text fallback. Decisions and tool/turn outcomes are not discarded under pressure. Terminal controls and bidi controls in model/tool/review text render as escaped text. CLI commands and JSON/JSONL formats are unchanged.
+
+[Production-entrypoint PTY evidence and limits](.scratch/m9-full-screen-tui/02-stream-review-evidence.md). This is deterministic offline development evidence, **not M9 live acceptance or pilot authorization**.
 
 ### ChatGPT plan preview
 

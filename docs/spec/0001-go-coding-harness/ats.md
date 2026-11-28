@@ -1,6 +1,6 @@
 # ATS-0001 — Thrasymedes acceptance test specification
 
-**Status:** Draft · **Revision:** 0.29
+**Status:** Draft · **Revision:** 0.30
 
 Source requirements are in the [SRS](srs.md) and expected behavior is in the [FSD](fsd.md). Section numbers from RFC-0001 v0.9 are retained for traceability. The cases and phase gates below describe planned evidence.
 
@@ -158,6 +158,8 @@ Start after M8 exit. Use the same application/event APIs for the transcript-firs
 | Legacy and recovery | [Version-1 CLI fixture](../../../cmd/thras/legacy_journal_test.go) from `6cc97b1`: pinned route and unchanged historical byte prefix while appending new records. [Resume tests](../../../internal/app/session_resume_test.go): drift refusal before append and repeated unknown-call refusal without replay. |
 | Gates and delegation | [Workflow](../../../internal/app/ticket_workflow_test.go): dependency order, persistent pending QA and interrupted-attempt refusal. [Delegated writers/reviewers](../../../cmd/thras/delegate_writer_test.go) and [crash recovery](../../../cmd/thras/m7_gate_test.go): exact scope, separate direct/nested approval, leases, parent/task-bound review and unknown/no-replay. |
 | Replaceable ports; complete source enforcement | [Independent adapters](../../../internal/app/session_ports_test.go) exercise the shared Open/Turn with non-sessionruntime implementations and no panic. [All-source import/I/O guard](../../../internal/package_boundaries_test.go), [negative/positive sensitivity](../../../internal/package_boundaries_guard_test.go), and [whole-app ownership](../../../internal/final_orchestration_test.go) include app, unknown roots and platform/build-tag source. |
+
+[M9 ticket 02 offline production-PTY evidence](../../../.scratch/m9-full-screen-tui/02-stream-review-evidence.md) adds shared-lifecycle TUI streaming, exact review, focused approval/denial, local-only reasons, bounded/coalescing presentation pressure, safe output, stale/canceled refusals, and terminal/process/session cleanup. It uses a test executable with deterministic transport injection, not a pinned release-binary or live inference acceptance run. Stop-and-stay, resume, auto-write and remaining views are pending; the two M9 acceptance criteria are unchanged.
 
 This supports [ADR 0023](../../adr/0023-share-the-application-and-tool-broker-between-presentations.md) and the actual [SAD tree](sad.md#5-go-package-and-module-boundaries). **M9-AC-01 and M9-AC-02 above remain pending**: offline core verification does not demonstrate an actual full-screen macOS TUI task, TUI stop/recovery or internal acceptance.
 

@@ -1,0 +1,33 @@
+=== RUN   TestTUIStreamsProductionTurnAndRestoresTerminal
+    tui_test.go:155: timed out: initial layout
+        screen:
+        -message MESSAGE                                                                
+               thras commit status [--workspace PATH] --session ID                      
+               thras commit approve|reject [--workspace PATH] --session ID --fingerprint
+         FINGERPRINT                                                                    
+               thras checkpoint list --session ID                                       
+               thras undo --checkpoint ID                                               
+               thras lsp --enable-lsp [--session ID] OPERATION [ARGUMENTS]              
+               thras handoff save --decisions TEXT --next TEXT [--check RUN_ID ...] SESS
+        ION_ID                                                                          
+               thras handoff show HANDOFF_ID                                            
+               thras run --handoff HANDOFF_ID [OPTIONS] 'question'                      
+               thras accounts login openai [--new | --account ACCOUNT_ID]               
+               thras accounts list openai                                               
+               thras accounts use openai --account ACCOUNT_ID                           
+               thras accounts logout openai                                             
+               thras models list --provider chatgpt | --endpoint ENDPOINT               
+               thras models probe (--provider chatgpt | --endpoint ENDPOINT) --model MOD
+        EL                                                                              
+        Options: --provider openai|chatgpt, --endpoint ENDPOINT, --model MODEL_OR_ROUTE,
+         --output text|json|jsonl, --non-interactive, --workspace direct|worktree (run/c
+        hat), --workflow auto|direct, --model-rounds 7 (direct run without delegation), 
+        --enable-lsp, --skill NAME, --docs-host HOST (repeatable), --pref-task KIND, --p
+        ref-language LANGUAGE, --pref-path PATH, --pref-task-file FILE                  
+                                                                                        
+        
+        raw tail: "ION...\r\n       thras push status ID | thras push execute ID FINGERPRINT\r\n       thras memory add|update|inspect|review|forget|recall ...\r\n       thras mcp list | mcp load NAME (--stdio COMMAND [ARGS...] | --http URL) | mcp revoke NAME\r\n       thras context --explain SESSION_ID\r\n       thras compact SESSION_ID\r\n       thras gate show ID | thras gate approve|reject ID ACTION FINGERPRINT\r\n       thras pr --help\r\n       thras trace show TRACE_ID\r\n       thras project [--session ID]\r\n       thras git status [--session ID]\r\n       thras diff --session ID\r\n       thras review run --spec FILE [--standards FILE ...] [--model MODEL] SESSION_ID\r\n       thras review show REVIEW_SESSION_ID\r\n       thras commit propose [--workspace PATH] --session ID --review REVIEW_ID --message MESSAGE\r\n       thras commit status [--workspace PATH] --session ID\r\n       thras commit approve|reject [--workspace PATH] --session ID --fingerprint FINGERPRINT\r\n       thras checkpoint list --session ID\r\n       thras undo --checkpoint ID\r\n       thras lsp --enable-lsp [--session ID] OPERATION [ARGUMENTS]\r\n       thras handoff save --decisions TEXT --next TEXT [--check RUN_ID ...] SESSION_ID\r\n       thras handoff show HANDOFF_ID\r\n       thras run --handoff HANDOFF_ID [OPTIONS] 'question'\r\n       thras accounts login openai [--new | --account ACCOUNT_ID]\r\n       thras accounts list openai\r\n       thras accounts use openai --account ACCOUNT_ID\r\n       thras accounts logout openai\r\n       thras models list --provider chatgpt | --endpoint ENDPOINT\r\n       thras models probe (--provider chatgpt | --endpoint ENDPOINT) --model MODEL\r\nOptions: --provider openai|chatgpt, --endpoint ENDPOINT, --model MODEL_OR_ROUTE, --output text|json|jsonl, --non-interactive, --workspace direct|worktree (run/chat), --workflow auto|direct, --model-rounds 7 (direct run without delegation), --enable-lsp, --skill NAME, --docs-host HOST (repeatable), --pref-task KIND, --pref-language LANGUAGE, --pref-path PATH, --pref-task-file FILE\r\n"
+--- FAIL: TestTUIStreamsProductionTurnAndRestoresTerminal (5.01s)
+FAIL
+FAIL	thrasymedes/cmd/thras	5.789s
+FAIL

@@ -73,6 +73,12 @@ import "golang.org/x/sys/unix"
 		{"unix exception is not presentation wide", "internal/presentation/tui/approval.go", `package tui
 import "golang.org/x/sys/unix"
 `, "no-external-dependency", "golang.org/x/sys/unix"},
+		{"term exception is not package wide", "internal/presentation/tui/model.go", `package tui
+import "golang.org/x/term"
+`, "no-external-dependency", "golang.org/x/term"},
+		{"term stays out of usecases", "internal/usecase/new/terminal.go", `package new
+import "golang.org/x/term"
+`, "no-external-dependency", "golang.org/x/term"},
 		{"toolkit stays out of usecases", "internal/usecase/new/view.go", `package new
 import "github.com/charmbracelet/bubbletea"
 `, "no-external-dependency", "github.com/charmbracelet/bubbletea"},
@@ -164,6 +170,9 @@ import (
  "github.com/charmbracelet/x/ansi"
 )
 `,
+		"internal/presentation/tui/run.go": `package tui
+import "golang.org/x/term"
+`,
 		"internal/domain/value/value.go": `package value
 import ("io"; "io/fs"; "io/ioutil"; "net/url"; "path/filepath"; "os")
 type Input = io.Reader
@@ -219,7 +228,7 @@ import "golang.org/x/sys/unix"
 	if len(result.violations) != 0 {
 		t.Fatalf("valid inward contracts/root wiring rejected: %v", result.violations)
 	}
-	if len(result.files) != 10 || result.layers["app"] != 1 || result.layers["composition"] != 1 {
+	if len(result.files) != 11 || result.layers["app"] != 1 || result.layers["composition"] != 1 {
 		t.Fatalf("unexpected production coverage: files=%v layers=%v", result.files, result.layers)
 	}
 }

@@ -8,6 +8,8 @@ The [working spec](spec.md) and individually numbered [issues](issues/) define d
 
 - [01 — macOS toolkit spike](issues/01-spike-bubble-tea-on-macos.md): retain Bubble Tea v1.3.10 / Bubbles v0.21.0. Real macOS controlling-PTY tests demonstrated composer input, simulated streaming, sticky scrollback, resize/reflow and restoration on normal/Ctrl-C/SIGINT/SIGTERM exit. Reuse the small presentation-only `tui.Screen`; do not copy the probe's timer/quit policy into the shared application lifecycle. [Evidence, limits and handoff](01-toolkit-spike-evidence.md). No inference/account actions; M9 internal acceptance remains pending.
 
+- [02 — production streaming and exact review](issues/02-stream-chat-and-review-actions.md): `thras tui` uses shared Open/Turn/Close off the UI loop and an ordered bounded/coalescing presentation bridge. Ctrl-R explicitly focuses a request-bound full review; y/n decide only there, Tab edits a local-only reason, and Enter never approves. Deterministic production-entrypoint PTYs prove actual edit/command effects, denial/staleness/cancellation, long review/resize refusal, terminal injection safety, backpressure, and joined exit cleanup. [Evidence, TDD/review fixes and next-ticket seams](02-stream-review-evidence.md). Stop-and-stay/resume/auto-write/views are not implemented; M9 acceptance remains pending.
+
 ## Fog
 
 - This toolkit result does not establish application integration, permissions, Stop/recovery, or real-task M9 acceptance; see the remaining tickets and [milestone](../../docs/milestones/0011-full-screen-tui.md).

@@ -199,6 +199,10 @@ func architectureImportRule(module, filename, layer, dep string, standard func(s
 			return ""
 		}
 	}
+	// Only the production TUI terminal adapter checks descriptors and size.
+	if dep == "golang.org/x/term" && filename == "internal/presentation/tui/run.go" {
+		return ""
+	}
 	// Do not grant every presentation package arbitrary unix access.
 	if dep == "golang.org/x/sys/unix" && terminalSource(filename) {
 		return ""
