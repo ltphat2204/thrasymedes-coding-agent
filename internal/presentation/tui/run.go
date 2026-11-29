@@ -73,7 +73,7 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer, transport
 	} else {
 		setup, err = core.AssessStartup(ctx, cfg)
 		if err == nil && setup.Ready {
-			s, err = core.OpenStartup(ctx, cfg)
+			s, err = core.OpenAssessedStartup(ctx, cfg, setup.Route)
 		}
 	}
 	if err != nil {
@@ -87,29 +87,14 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer, transport
 	m := newModel(ctx, lifetime, s)
 	m.providers = options.Management
 	if s == nil {
-		m.setup = newSetupView(setup.Reason, func(route, model string) (core.StartupAssessment, error) {
-			draft := core.Config{Dependencies: deps, OpenAIKey: cfg.OpenAIKey, Model: model, ExplicitModel: true}
-			if endpoint, custom := strings.CutPrefix(route, "endpoint:"); custom {
-				draft.Endpoint = endpoint
-			} else {
-				draft.Provider = route
-			}
-			return core.AssessStartup(ctx, draft)
+		m.setup = newSetupView(setup.Reason, func(selection core.SetupSelection) (core.SetupReview, error) {
+			return core.ReviewSetup(ctx, cfg, selection)
 		})
 		m.setup.activePlanAccount = m.activePlanAccount
-		m.setup.review = func(pin core.PinnedModelRoute) (func(context.Context) error, error) {
-			if pin.Provider == "chatgpt" {
-				return core.ReviewChatGPTSetup(ctx, cfg, pin)
-			}
-			return core.ReviewAPISetup(ctx, cfg, pin)
-		}
 		m.setup.custom = customSetup{
 			endpoints: func() []string { return core.CustomSetupEndpoints(cfg) },
 			inspect: func(endpoint string) (modelroute.CustomSetupChoice, error) {
 				return core.CustomSetupAccount(cfg, endpoint)
-			},
-			review: func(pin core.PinnedModelRoute, credentialRef string) (func(context.Context) error, error) {
-				return core.ReviewCustomSetup(cfg, pin, credentialRef)
 			},
 		}
 		m.setup.refresh()

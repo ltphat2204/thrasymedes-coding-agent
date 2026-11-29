@@ -19,7 +19,8 @@ import (
 var (
 	ErrConfigConflict = errors.New("user configuration changed; press Esc and reselect the route to reload it")
 	errSaveConfig     = errors.New("could not save default; check permissions and available space for ~/.config/thras/config.yaml")
-	errSyncConfig     = errors.New("default was published but durability could not be confirmed; inspect the user configuration before reselecting")
+	errSyncConfig     = errors.New("could not save default; restored the previous user configuration")
+	errUnknownConfig  = errors.New("could not save default; configuration outcome is unknown; inspect the user configuration before reselecting")
 	errPreserveConfig = errors.New("cannot safely preserve this user configuration; inspect the mappings, anchors and aliases before reselecting")
 )
 
@@ -252,29 +253,52 @@ func (p configPublication) saveConfig(ctx context.Context, workspace string, exp
 	return p.publishConfig(ctx, workspace, current, data)
 }
 
-func (p configPublication) publishConfig(ctx context.Context, workspace string, current *configTree, data []byte) error {
-	dir := current.dirFD()
+// stageConfig leaves a fully written, synced file for atomic publication or rollback.
+func (p configPublication) stageConfig(dir int, data []byte, mode os.FileMode) (string, os.FileInfo, error) {
 	var nonce [16]byte
 	if _, err := rand.Read(nonce[:]); err != nil {
-		return errSaveConfig
+		return "", nil, errSaveConfig
 	}
 	name := ".config-tmp-" + hex.EncodeToString(nonce[:])
 	fd, err := unix.Openat(dir, name, unix.O_WRONLY|unix.O_CREAT|unix.O_EXCL|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0600)
 	if err != nil {
-		return errSaveConfig
+		return "", nil, errSaveConfig
 	}
-	defer unix.Unlinkat(dir, name, 0)
 	f := os.NewFile(uintptr(fd), name)
-	// Check directory sync support before the commit point as well.
-	if err := f.Chmod(0600); err != nil {
+	if err := f.Chmod(mode); err != nil {
 		f.Close()
-		return errSaveConfig
+		unix.Unlinkat(dir, name, 0)
+		return "", nil, errSaveConfig
 	}
 	written, writeErr := p.write(f, data)
 	syncErr := f.Sync()
 	staged, statErr := f.Stat()
 	closeErr := f.Close()
-	if writeErr != nil || written != len(data) || syncErr != nil || statErr != nil || closeErr != nil || p.syncDir(dir) != nil {
+	if writeErr != nil || written != len(data) || syncErr != nil || statErr != nil || closeErr != nil {
+		unix.Unlinkat(dir, name, 0)
+		return "", nil, errSaveConfig
+	}
+	return name, staged, nil
+}
+
+func (p configPublication) publishConfig(ctx context.Context, workspace string, current *configTree, data []byte) error {
+	dir := current.dirFD()
+	name, staged, err := p.stageConfig(dir, data, 0600)
+	if err != nil {
+		return err
+	}
+	defer unix.Unlinkat(dir, name, 0)
+	var prior string
+	var priorStat os.FileInfo
+	if current.file != nil {
+		prior, priorStat, err = p.stageConfig(dir, current.data, os.FileMode(current.fileStat.Mode).Perm())
+		if err != nil {
+			return err
+		}
+		defer unix.Unlinkat(dir, prior, 0)
+	}
+	// Check directory sync support before the commit point as well.
+	if p.syncDir(dir) != nil {
 		return errSaveConfig
 	}
 	latest, err := readConfigTree(workspace)
@@ -300,15 +324,45 @@ func (p configPublication) publishConfig(ctx context.Context, workspace string, 
 		return errSaveConfig
 	}
 	if p.syncDir(dir) != nil {
-		return errSyncConfig
+		return p.rollbackConfig(workspace, current, staged, data, prior, priorStat)
 	}
-	published, err := readConfigTree(workspace)
-	if err != nil {
-		return err
-	}
-	defer published.close()
-	if published.file == nil || !os.SameFile(staged, published.file) || !bytes.Equal(data, published.data) || !configLocationMatches(current, published) {
+	if !configPublicationMatches(workspace, current, staged, data) {
 		return ErrConfigConflict
 	}
 	return nil
+}
+
+func configPublicationMatches(workspace string, current *configTree, staged os.FileInfo, data []byte) bool {
+	published, err := readConfigTree(workspace)
+	if err != nil {
+		return false
+	}
+	defer published.close()
+	if !configLocationMatches(current, published) {
+		return false
+	}
+	if staged == nil || published.file == nil {
+		return staged == nil && published.file == nil
+	}
+	return os.SameFile(staged, published.file) && staged.Mode() == published.file.Mode() && bytes.Equal(data, published.data)
+}
+
+func (p configPublication) rollbackConfig(workspace string, current *configTree, staged os.FileInfo, data []byte, prior string, priorStat os.FileInfo) error {
+	// Still under the home lock. Do not touch a changed location or another
+	// writer's file. As with forward replacement, POSIX has no conditional
+	// rename/unlink by inode: a writer ignoring the lock can race this check.
+	if !configPublicationMatches(workspace, current, staged, data) {
+		return errUnknownConfig
+	}
+	dir := current.dirFD()
+	var err error
+	if prior == "" {
+		err = unix.Unlinkat(dir, configName, 0)
+	} else {
+		err = p.replace(dir, prior, false)
+	}
+	if err != nil || p.syncDir(dir) != nil || !configPublicationMatches(workspace, current, priorStat, current.data) {
+		return errUnknownConfig
+	}
+	return errSyncConfig
 }

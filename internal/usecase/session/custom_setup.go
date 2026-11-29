@@ -35,7 +35,7 @@ func CustomSetupAccount(cfg Config, endpoint string) (modelroute.CustomSetupChoi
 	return config.CustomSetupAccount(endpoint)
 }
 
-func ReviewCustomSetup(cfg Config, pin PinnedModelRoute, credentialRef string) (func(context.Context) error, error) {
+func reviewCustomSetup(cfg Config, pin PinnedModelRoute, credentialRef string) (func(context.Context) error, error) {
 	if pin.Provider != CustomKind || cfg.Resume || cfg.Dependencies.ReadCustomDefault == nil || cfg.Dependencies.CanonicalWorkspace == nil {
 		return nil, errors.New("could not review trusted custom setup route")
 	}
@@ -46,9 +46,9 @@ func ReviewCustomSetup(cfg Config, pin PinnedModelRoute, credentialRef string) (
 	return cfg.Dependencies.ReadCustomDefault(workspace, modelroute.CustomDefault{Endpoint: pin.Endpoint, Account: pin.Account, Model: pin.Model}, credentialRef)
 }
 
-// OpenCompletedCustomSetup revalidates the explicitly reviewed selection;
+// openCompletedCustomSetup revalidates the explicitly reviewed selection;
 // it neither follows a different default nor inherits invocation grants.
-func OpenCompletedCustomSetup(ctx context.Context, cfg Config, pin PinnedModelRoute) (*Session, error) {
+func openCompletedCustomSetup(ctx context.Context, cfg Config, pin PinnedModelRoute) (*Session, error) {
 	endpoint, _, ok := strings.Cut(pin.Endpoint, " ")
 	if pin.Provider != CustomKind || !ok || !modelroute.Name.MatchString(endpoint) || cfg.Resume {
 		return nil, errors.New("invalid reviewed custom setup route")

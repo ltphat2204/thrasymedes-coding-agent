@@ -2,6 +2,7 @@ package tui
 
 import (
 	"context"
+	"errors"
 	"strings"
 
 	"github.com/charmbracelet/bubbles/textinput"
@@ -19,8 +20,7 @@ type setupView struct {
 	input                  textinput.Model
 	initial, reason, route string
 	selected               core.PinnedModelRoute
-	assess                 func(route, model string) (core.StartupAssessment, error)
-	review                 func(core.PinnedModelRoute) (func(context.Context) error, error)
+	review                 func(core.SetupSelection) (core.SetupReview, error)
 	save                   func(context.Context) error
 	accountConfirmed       bool
 	planAccount            string
@@ -30,8 +30,8 @@ type setupView struct {
 	custom                 customSetup
 }
 
-func newSetupView(reason string, assess func(string, string) (core.StartupAssessment, error)) *setupView {
-	v := &setupView{viewport: viewport.New(80, 20), input: textinput.New(), initial: reason, reason: reason, assess: assess}
+func newSetupView(reason string, review func(core.SetupSelection) (core.SetupReview, error)) *setupView {
+	v := &setupView{viewport: viewport.New(80, 20), input: textinput.New(), initial: reason, reason: reason, review: review}
 	v.input.CharLimit = 256
 	// Never echo accidental credential pastes into the terminal transcript.
 	v.input.EchoMode = textinput.EchoNone
@@ -128,29 +128,25 @@ func (v *setupView) Update(msg tea.Msg) tea.Cmd {
 						v.input.Prompt = "Account > " + modelroute.APIAccount + " (Enter to select)"
 					}
 				}
-			} else if strings.HasPrefix(v.route, "endpoint:") && v.custom.review != nil {
-				v.reviewCustom(value)
 			} else {
-				assessment, err := v.assess(v.route, value)
+				selection := core.SetupSelection{Route: v.route, Model: value, ExpectedPlanAccount: v.planAccount}
+				if strings.HasPrefix(v.route, "endpoint:") {
+					selection.ConfirmedCustom = &v.custom.choice
+				}
+				review, err := v.review(selection)
 				switch {
+				case errors.Is(err, core.ErrSetupAccountChanged):
+					v.reason = err.Error()
+					v.loadPlanAccount()
 				case err != nil:
 					v.reason = err.Error()
-				case assessment.Ready && v.route == "chatgpt" && assessment.Route.Account != v.planAccount:
-					v.reason = "Active ChatGPT account changed. Review and select the intended account again."
-					v.loadPlanAccount()
-					v.refresh()
-					return nil
-				case assessment.Ready:
-					v.selected = assessment.Route
+				case review.SaveError != nil:
+					v.reason = review.SaveError.Error()
+				case review.Ready:
+					v.selected, v.save = review.Route, review.Save
 					v.reason = "Local prerequisites ready; remote access and tool compatibility not checked."
-					if (v.route == "openai" || v.route == "chatgpt") && v.review != nil {
-						v.save, err = v.review(v.selected)
-						if err != nil {
-							v.reason = err.Error()
-						}
-					}
 				default:
-					v.reason = assessment.Reason
+					v.reason = review.Reason
 				}
 			}
 			v.input.Reset()

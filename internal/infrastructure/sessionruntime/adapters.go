@@ -136,7 +136,7 @@ func Dependencies() core.Dependencies {
 			return session.ReadHandoff(id, info)
 		},
 		LoadContextLimits: func(workspace string) ([]core.ContextLimit, error) {
-			cfg, err := loadSessionConfig(workspace)
+			cfg, err := provider.LoadCustomConfig(workspace)
 			var result []core.ContextLimit
 			if cfg != nil {
 				for _, limit := range cfg.ContextLimits {
@@ -146,18 +146,12 @@ func Dependencies() core.Dependencies {
 			return result, err
 		},
 		LoadCustomRoutes: func(workspace string) (core.CustomRoutes, error) {
-			cfg, err := loadSessionConfig(workspace)
+			cfg, err := provider.LoadCustomConfig(workspace)
 			return customRoutes{cfg.SelectionConfig()}, err
 		},
-		ReadDefaultRoute: func(workspace string) (core.SaveDefaultRoute, error) {
-			save, err := provider.ReadAPIDefault(workspace)
-			return save, err
-		},
-		ReadCustomDefault: provider.ReadCustomDefault,
-		ReadPlanDefault: func(workspace string) (core.SavePlanDefault, error) {
-			save, err := provider.ReadPlanDefault(workspace)
-			return save, err
-		},
+		ReadDefaultRoute:    provider.ReadAPIDefault,
+		ReadCustomDefault:   provider.ReadCustomDefault,
+		ReadPlanDefault:     provider.ReadPlanDefault,
 		InvalidCustomConfig: provider.ErrInvalidCustomConfig,
 		LoadPlanConnection:  func(workspace string) (core.PlanConnection, error) { return provider.LoadChatGPTConnection(workspace) },
 		PreparePlanConnection: func(ctx context.Context, workspace, account string, transport http.RoundTripper) (core.PlanConnection, error) {
@@ -171,16 +165,6 @@ func Dependencies() core.Dependencies {
 		},
 		ValidPlanAccount: provider.ValidChatGPTAccountID,
 	}
-}
-
-// Ambiguity blocks default resolution, not explicit selections, pinned
-// resumes or access to the unrelated settings needed by those paths.
-func loadSessionConfig(workspace string) (*provider.CustomConfig, error) {
-	cfg, err := provider.LoadCustomConfig(workspace)
-	if errors.Is(err, modelroute.ErrAmbiguousDefault) {
-		err = nil
-	}
-	return cfg, err
 }
 
 // Pure alias/account/pinned selection is owned by modelroute. This adapter

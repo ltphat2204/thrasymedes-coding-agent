@@ -134,7 +134,7 @@ func (m *model) providerKey(v *providerView, key tea.KeyMsg) tea.Cmd {
 		v.detail = "Opening new session…"
 		v.refresh()
 		m.runSetup(func(ctx context.Context) tea.Msg {
-			candidate, err := completedRouteOpener(pin)(ctx, cfg, pin)
+			candidate, err := core.OpenCompletedSetup(ctx, cfg, pin)
 			m.setupCandidate = candidate
 			return providerFinished{opening: true, err: err}
 		})
@@ -148,38 +148,16 @@ func (m *model) reviewProvider(v *providerView, model string) {
 	// providerConfig contains environment/dependencies, not invocation flags or grants.
 	cfg := m.providerConfig
 	cfg.Workspace = m.session.WorkspacePath()
-	draft := cfg
-	draft.Model, draft.ExplicitModel = model, true
-	endpoint, custom := strings.CutPrefix(v.route, "endpoint:")
-	if custom {
-		draft.Endpoint = endpoint
-	} else {
-		draft.Provider = v.route
-	}
-	assessment, err := core.AssessStartup(m.ctx, draft)
-	if err == nil && !assessment.Ready {
-		v.detail = "Provider selection refused: " + safeText(assessment.Reason)
-	} else if err != nil {
+	review, err := core.ReviewSetup(m.ctx, cfg, core.SetupSelection{Route: v.route, Model: model, ExpectedPlanAccount: v.account})
+	if err != nil {
 		v.detail = "Provider selection refused: " + safeText(err.Error())
-	} else if v.route == "chatgpt" && assessment.Route.Account != v.account {
-		v.detail = "Provider selection refused: active ChatGPT account changed; reopen /provider and choose explicitly."
+	} else if !review.Ready {
+		v.detail = "Provider selection refused: " + safeText(review.Reason)
 	} else {
-		v.pin = assessment.Route
-		switch v.pin.Provider {
-		case core.CustomKind:
-			choice, inspectErr := core.CustomSetupAccount(cfg, endpoint)
-			err = inspectErr
-			if err == nil {
-				v.save, err = core.ReviewCustomSetup(cfg, v.pin, choice.CredentialRef)
-			}
-		case "chatgpt":
-			v.save, err = core.ReviewChatGPTSetup(m.ctx, cfg, v.pin)
-		default:
-			v.save, err = core.ReviewAPISetup(m.ctx, cfg, v.pin)
-		}
+		v.pin, v.save = review.Route, review.Save
 		v.detail = "Selected: " + safeText(strings.Join([]string{v.pin.Provider, v.pin.Endpoint, v.pin.Account, v.pin.Model}, " · ")) + "\n"
-		if err != nil {
-			v.detail += "Save as default unavailable: " + safeText(err.Error()) + "\n"
+		if review.SaveError != nil {
+			v.detail += "Save as default unavailable: " + safeText(review.SaveError.Error()) + "\n"
 		} else {
 			v.detail += "F3: Save as default · "
 		}

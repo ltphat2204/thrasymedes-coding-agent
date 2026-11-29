@@ -188,10 +188,10 @@ func TestAPIDefaultRejectsInterveningChanges(t *testing.T) {
 }
 
 func TestAPIDefaultPublicationFailures(t *testing.T) {
-	for _, fault := range []string{"short write", "rename", "pre-commit sync", "post-commit sync", "existing file edited during staging", "missing file created at publish"} {
+	for _, fault := range []string{"short write", "rename", "pre-commit sync", "post-commit sync", "missing rollback", "rollback sync failure", "external edit before rollback", "rollback rename failure", "existing file edited during staging", "missing file created at publish"} {
 		t.Run(fault, func(t *testing.T) {
 			body := preservedConfig
-			if fault == "missing file created at publish" {
+			if fault == "missing file created at publish" || fault == "missing rollback" {
 				body = ""
 			}
 			workspace, path := configFixture(t, body)
@@ -204,12 +204,35 @@ func TestAPIDefaultPublicationFailures(t *testing.T) {
 				publication.replace = func(int, string, bool) error { return unix.EACCES }
 			case "pre-commit sync":
 				publication.syncDir = func(int) error { return unix.EIO }
-			case "post-commit sync":
+			case "post-commit sync", "missing rollback", "rollback sync failure", "rollback rename failure", "external edit before rollback":
 				want = errSyncConfig
+				if fault == "rollback sync failure" || fault == "rollback rename failure" || fault == "external edit before rollback" {
+					want = errUnknownConfig
+				}
+				if fault == "rollback rename failure" {
+					replace := publication.replace
+					calls := 0
+					publication.replace = func(fd int, staged string, missing bool) error {
+						calls++
+						if calls == 2 {
+							return unix.EIO
+						}
+						return replace(fd, staged, missing)
+					}
+				}
+				if fault == "missing rollback" {
+					if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+						t.Fatal(err)
+					}
+				}
 				calls := 0
 				publication.syncDir = func(fd int) error {
 					calls++
-					if calls == 2 {
+					if calls == 2 && fault == "external edit before rollback" {
+						body += "external: true\n"
+						putConfig(t, path, body)
+					}
+					if calls == 2 || (calls == 3 && fault == "rollback sync failure") {
 						return unix.EIO
 					}
 					return unix.Fsync(fd)
@@ -241,13 +264,22 @@ func TestAPIDefaultPublicationFailures(t *testing.T) {
 			if err := save(context.Background(), apiChoice("staged-model")); !errors.Is(err, want) {
 				t.Fatalf("expected %v, got %v", want, err)
 			}
-			data := configContents(t, path)
-			if fault == "post-commit sync" {
-				cfg, err := LoadCustomConfig(workspace)
-				if err != nil || cfg.Model.OpenAIDefault.Model != "staged-model" || cfg.Routes["existing"].Model != "keep-this-alias" {
-					t.Fatal("uncertain durability left a malformed or incomplete publication", err)
+			if fault == "missing rollback" {
+				if _, err := os.Lstat(path); !errors.Is(err, os.ErrNotExist) {
+					t.Fatalf("publication survived rollback: %v", err)
 				}
-			} else if data != body {
+				entries, err := os.ReadDir(filepath.Dir(path))
+				if err != nil || len(entries) != 0 {
+					t.Fatalf("staged artifacts: %v, %v", entries, err)
+				}
+				return
+			}
+			if fault == "rollback rename failure" {
+				cfg, err := LoadCustomConfig(workspace)
+				if err != nil || cfg.Model.OpenAIDefault == nil || cfg.Model.OpenAIDefault.Model != "staged-model" {
+					t.Fatalf("expected the visible but unconfirmed publication: %v", err)
+				}
+			} else if data := configContents(t, path); data != body {
 				t.Fatal("failed publication modified the previous file")
 			}
 			entries, err := os.ReadDir(filepath.Dir(path))

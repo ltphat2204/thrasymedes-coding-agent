@@ -74,6 +74,17 @@ func TestTUIStartupTrustedCustomProduction(t *testing.T) {
 		p.keys("vendor/chosen\r")
 		p.see("Complete setup")
 	}
+	t.Run("explicit custom ignores competing defaults", func(t *testing.T) {
+		c := customCLI(t, server.URL)
+		original := customConfig(server.URL) + "model: {default_route: custom-a, openai_default: {model: old-api}}\n"
+		writeConfig(t, c, original)
+		before := requests.Load()
+		p := launch(t, c, customKey, "tui", "--endpoint", "lab-a", "--model", "vendor/chosen")
+		assertCustomSetupPin(t, c, p, server.URL)
+		if data, err := os.ReadFile(configPath(c)); err != nil || string(data) != original || requests.Load() != before {
+			t.Fatal("explicit custom startup changed defaults or contacted provider", err)
+		}
+	})
 	t.Run("complete restart and consume", func(t *testing.T) {
 		c := customCLI(t, server.URL)
 		original := strings.Replace(customConfig(server.URL), "custom-a: {", "custom-a: &retained-route {", 1) +

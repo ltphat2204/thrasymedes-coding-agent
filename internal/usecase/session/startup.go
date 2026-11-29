@@ -53,6 +53,10 @@ func AssessStartup(ctx context.Context, cfg Config) (StartupAssessment, error) {
 	if textsafe.ContainsSecret(workspace, route.secrets...) {
 		return StartupAssessment{}, errors.New("workspace path contains private credential data; choose a different workspace")
 	}
+	return StartupAssessment{Ready: true, Route: startupRouteIdentity(cfg, route)}, nil
+}
+
+func startupRouteIdentity(cfg Config, route resolvedRoute) PinnedModelRoute {
 	model := route.model
 	if model == "" {
 		model = cfg.Model
@@ -60,17 +64,25 @@ func AssessStartup(ctx context.Context, cfg Config) (StartupAssessment, error) {
 	if route.provider == "openai" {
 		route.endpoint, route.account = modelroute.APIEndpoint, modelroute.APIAccount
 	}
-	return StartupAssessment{Ready: true, Route: PinnedModelRoute{
-		Provider: route.provider, Endpoint: route.endpoint, Account: route.account, Model: model,
-	}}, nil
+	return PinnedModelRoute{Provider: route.provider, Endpoint: route.endpoint, Account: route.account, Model: model}
 }
 
-// SaveDefaultRoute is bound to the exact trusted configuration read for review.
-type SaveDefaultRoute func(context.Context, modelroute.APIDefault) error
+func resolveOpenRoute(cfg Config, workspace string) (resolvedRoute, error) {
+	route, err := resolveRoute(cfg, workspace)
+	if err != nil || cfg.assessedStartupRoute == nil {
+		return route, err
+	}
+	identity := startupRouteIdentity(cfg, route)
+	if identity != *cfg.assessedStartupRoute {
+		return resolvedRoute{}, errors.New("startup route changed after assessment; restart and review the route again")
+	}
+	route.endpoint, route.account = identity.Endpoint, identity.Account
+	return route, nil
+}
 
-// ReviewAPISetup returns a completion action bound to the reviewed route and
+// reviewAPISetup returns a completion action bound to the reviewed route and
 // configuration version. It never transfers invocation editing grants.
-func ReviewAPISetup(ctx context.Context, cfg Config, pin PinnedModelRoute) (func(context.Context) error, error) {
+func reviewAPISetup(ctx context.Context, cfg Config, pin PinnedModelRoute) (func(context.Context) error, error) {
 	cfg.Provider, cfg.Model, cfg.ExplicitModel = "openai", pin.Model, true
 	assessment, err := AssessStartup(ctx, cfg)
 	if err != nil || !assessment.Ready || assessment.Route != pin {
@@ -89,16 +101,26 @@ func ReviewAPISetup(ctx context.Context, cfg Config, pin PinnedModelRoute) (func
 	}, nil
 }
 
-// OpenCompletedAPISetup opens only the explicitly reviewed API route, after
+// openCompletedAPISetup opens only the explicitly reviewed API route, after
 // the caller has confirmed successful publication. A later default edit does
 // not redirect this startup. Setup never supplies editing authority.
-func OpenCompletedAPISetup(ctx context.Context, cfg Config, pin PinnedModelRoute) (*Session, error) {
+func openCompletedAPISetup(ctx context.Context, cfg Config, pin PinnedModelRoute) (*Session, error) {
 	route := modelroute.APIDefault{Endpoint: pin.Endpoint, Account: pin.Account, Model: pin.Model}
 	if pin.Provider != "openai" || !route.Valid() || cfg.Resume {
 		return nil, errors.New("invalid reviewed OpenAI setup route")
 	}
 	cfg.Provider, cfg.Endpoint, cfg.Model = pin.Provider, "", pin.Model
 	cfg.ExplicitModel, cfg.pinDirectAPI, cfg.AutoWrite = true, true, false
+	return OpenStartup(ctx, cfg)
+}
+
+// OpenAssessedStartup refuses to create a session if local resolution no
+// longer selects the exact identity returned by assessment.
+func OpenAssessedStartup(ctx context.Context, cfg Config, pin PinnedModelRoute) (*Session, error) {
+	if cfg.Resume || pin.Provider == "" {
+		return nil, errors.New("invalid assessed startup route")
+	}
+	cfg.assessedStartupRoute = &pin
 	return OpenStartup(ctx, cfg)
 }
 
