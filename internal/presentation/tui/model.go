@@ -317,6 +317,9 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if v.outcome.Error != "" {
 			m.screen.Append(safeText(v.outcome.Error))
 		}
+		if v.outcome.Status == "failed" {
+			m.screen.Append("Review the failure before submitting a fresh instruction. Use /provider to review the route or /accounts for account actions.")
+		}
 		if v.err != nil {
 			m.screen.Append("application error: " + safeText(v.err.Error()))
 		}
