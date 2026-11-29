@@ -17,7 +17,10 @@ import (
 
 const usage = "Usage: thras tui [--resume SESSION_ID] [--provider openai|chatgpt | --endpoint ENDPOINT] [--model MODEL] [--workflow auto|direct] [--workspace direct|worktree] [--auto-write (fresh sessions only)]"
 
-type Options struct{ Management management.Management }
+// Options carries independently composed capabilities; no concrete defaults.
+type Options struct {
+	Management management.Management
+}
 
 // Run owns presentation lifetime; shared Open/Turn/Close remain the only agent
 // lifecycle. In particular Close must not race an active Turn.
@@ -79,12 +82,12 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer, transport
 	lifetime, closeUI := context.WithCancel(context.Background())
 	defer closeUI()
 	m := newModel(ctx, lifetime, s)
+	m.providers = options.Management
 	m.screen.SetMode(s.EditMode())
 	if cfg.AutoWrite {
 		m.screen.Append("Session auto-write: direct main-agent edits only. All other gates unchanged.")
 	}
 	controller = m
-	m.providers = options.Management
 	m.configureProvider(cfg)
 	m.querySessions = func() (core.SavedSessionPage, error) {
 		return core.ListSavedSessions(ctx, deps, 20)
@@ -130,6 +133,7 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer, transport
 	p := tea.NewProgram(m, tea.WithInput(os.Stdin), tea.WithOutput(stdout), tea.WithAltScreen(), tea.WithoutSignalHandler())
 	_, err = p.Run()
 	m.cancelTurn()
+	m.cancelAccount()
 	// On terminal I/O failure there may no longer be a UI consumer. Release
 	// bridge producers, then join the worker before closing shared resources.
 	closeUI()

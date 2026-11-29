@@ -3,6 +3,7 @@ package provider
 
 import (
 	"context"
+	"errors"
 
 	"thrasymedes/internal/domain/modelroute"
 	"thrasymedes/internal/usecase/agent"
@@ -18,6 +19,8 @@ type ChatGPTLoginOptions struct {
 }
 type ChatGPTLogout struct{ HadConnection, RevocationConfirmed bool }
 
+var ErrChatGPTAccountChanged = errors.New("active ChatGPT account changed; review logout again")
+
 // ListedModel is catalog data, not proof of protocol or tool support.
 type ListedModel struct{ ID, DisplayName string }
 
@@ -25,7 +28,9 @@ type ListedModel struct{ ID, DisplayName string }
 // Tokens are deliberately absent from management requests and results.
 type Accounts interface {
 	Login(context.Context, ChatGPTLoginOptions) (string, error)
-	Logout(context.Context) (ChatGPTLogout, error)
+	// Logout checks a nonempty expected account under the same lock as effects.
+	// Empty preserves the CLI's unconfirmed active-account operation.
+	Logout(context.Context, string) (ChatGPTLogout, error)
 	Registrations() ([]string, string, error)
 	Select(string) error
 	ValidID(string) bool
@@ -50,7 +55,17 @@ func (m Management) LoginChatGPT(ctx context.Context, options ChatGPTLoginOption
 	return m.Accounts.Login(ctx, options)
 }
 func (m Management) LogoutChatGPT(ctx context.Context) (ChatGPTLogout, error) {
-	return m.Accounts.Logout(ctx)
+	return m.Accounts.Logout(ctx, "")
+}
+
+// LogoutChatGPTAccount binds explicit confirmation to one exact identity. The
+// account adapter must compare under its credential mutation lock before any
+// remote revocation or local disconnection, not in a separate read operation.
+func (m Management) LogoutChatGPTAccount(ctx context.Context, account string) (ChatGPTLogout, error) {
+	if account == "" || !m.Accounts.ValidID(account) {
+		return ChatGPTLogout{}, ErrChatGPTAccountChanged
+	}
+	return m.Accounts.Logout(ctx, account)
 }
 func (m Management) ListChatGPTRegistrations() ([]string, string, error) {
 	return m.Accounts.Registrations()

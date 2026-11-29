@@ -18,6 +18,13 @@ type ChatGPTLogout struct {
 // LogoutChatGPT serializes with credential use and mutation. A failed remote
 // operation never prevents local sign-out; only a local store error can do so.
 func LogoutChatGPT(ctx context.Context, transport http.RoundTripper) (ChatGPTLogout, error) {
+	return LogoutChatGPTAccount(ctx, transport, "")
+}
+
+// LogoutChatGPTAccount checks confirmed identity inside the credential mutation
+// lock, before either remote revocation or local credential writes. An empty
+// account preserves the existing CLI operation on the active connection.
+func LogoutChatGPTAccount(ctx context.Context, transport http.RoundTripper, expected string) (ChatGPTLogout, error) {
 	workspace, err := os.Getwd()
 	if err != nil {
 		return ChatGPTLogout{}, errChatGPTStore
@@ -40,6 +47,9 @@ func LogoutChatGPT(ctx context.Context, transport http.RoundTripper) (ChatGPTLog
 	}
 	if err != nil {
 		return ChatGPTLogout{}, err
+	}
+	if expected != "" && conn.AccountID() != expected {
+		return ChatGPTLogout{}, errChatGPTAccountChanged
 	}
 	if conn.SignedOut {
 		return ChatGPTLogout{}, nil

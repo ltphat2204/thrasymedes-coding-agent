@@ -37,6 +37,7 @@ type model struct {
 	secondary       localView
 	providers       management.Management
 	openProvider    func(string, string) (*core.Session, error)
+	accountAction   *accountAction
 	querySessions   func() (core.SavedSessionPage, error)
 	openSaved       func(core.SavedSession) (*core.Session, error)
 	width, height   int
@@ -118,16 +119,25 @@ func (m *model) stop() {
 func (m *model) exit() tea.Cmd {
 	m.closing = true
 	m.stop()
-	if !m.active {
+	m.cancelAccount()
+	if !m.active && m.accountAction == nil {
 		return tea.Quit
 	}
-	m.screen.SetStatus("stopping · waiting for terminal outcome before exit")
+	if m.accountAction != nil {
+		m.screen.SetStatus("account cancellation pending · joining before exit")
+	} else {
+		m.screen.SetStatus("stopping · waiting for terminal outcome before exit")
+	}
 	return nil
 }
 func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch v := msg.(type) {
 	case exitRequested:
 		return m, m.exit()
+	case accountFinished:
+		return m, m.finishAccount(v)
+	case logoutConsent:
+		return m, m.confirmLogout(v)
 	case tea.WindowSizeMsg:
 		m.width, m.height = v.Width, v.Height
 		if m.pending != nil {
@@ -160,6 +170,7 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		if m.secondary != nil {
 			if v.Type == tea.KeyEsc {
+				m.cancelAccount()
 				m.secondary = nil
 				return m, nil
 			}
@@ -208,6 +219,8 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case Submitted:
 		if strings.HasPrefix(strings.TrimSpace(string(v)), "/") {
 			return m, m.dispatchLocal(string(v))
+		} else if m.accountAction != nil {
+			m.screen.Append("Account operation still active; draft was not submitted.")
 		} else if m.active || m.closing {
 			m.screen.Append("A turn is already active; draft was not submitted.")
 		} else if len(v) > 32768 {

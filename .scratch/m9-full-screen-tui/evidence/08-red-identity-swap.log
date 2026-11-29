@@ -1,0 +1,32 @@
+--- FAIL: TestTUIAccountLogoutConsentCannotDisconnectIdentitySwappedAtOperation (5.26s)
+    tui_accounts_test.go:177: timed out: Logout refused: active account changed
+        screen:
+        ChatGPT account outcome                                                         
+        ChatGPT disconnected locally.                                                   
+        Remote revocation confirmed. Session route unchanged.                           
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+        Esc return to transcript · PgUp/PgDn scroll                                     
+        
+        raw tail: "                                                                          \r\n                                                                                \r\n                                                                                \r\n                                                                                \r\n                                                                                \r\n                                                                                \r\n                                                                                \r\n>                                                                               \r\nper-edit approval · idle · Ctrl-D exit · PgUp/PgDn scroll\x1b[K\x1b[24;H\x1b[HDisconnect active ChatGPT account?\x1b[K\r\nActive account: f9cf6dadd26c5319b4dbaf65ed3b31aef6a7d994ba93a54859530780983419b2\r\n                                                                                \r\nDisconnect this account locally and attempt remote revocation?                  \r\nExisting session routes will not change.                                        \r\ny confirms this account · n or Esc cancels · Enter does not confirm             \r\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n                                                                                \r\nEsc return to transcript · PgUp/PgDn scroll\x1b[K\x1b[24;H\x1b[HChatGPT logout\x1b[K\r\nDisconnecting ChatGPT account; waiting for outcome.                             \r\nCancellation after confirmation may not undo local disconnection.               \r\n                                                                                \r\n                                                                                \r\n                                                                                \r\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\x1b[24;H\x1b[HChatGPT account outcome\x1b[K\r\nChatGPT disconnected locally.                                                   \r\nRemote revocation confirmed. Session route unchanged.                           \r\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\x1b[24;H"
+FAIL
+FAIL	thrasymedes/cmd/thras	5.962s
+FAIL

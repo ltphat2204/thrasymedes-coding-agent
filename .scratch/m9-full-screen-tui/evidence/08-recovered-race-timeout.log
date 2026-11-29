@@ -1,0 +1,135 @@
+# thrasymedes/cmd/thras.test
+ld: warning: '/private/var/folders/m9/0zl66hyj73z_6282rhmg77m80000gn/T/go-link-127674563/000013.o' has malformed LC_DYSYMTAB, expected 98 undefined symbols to start at index 1626, found 95 undefined symbols starting at index 1626
+panic: test timed out after 3m0s
+	running tests:
+		TestTUIAccountLogoutEscapeDoesNotDisconnect (2s)
+
+goroutine 653 [running]:
+testing.(*M).startAlarm.func1()
+	/usr/local/go/src/testing/testing.go:2682 +0x490
+created by time.goFunc
+	/usr/local/go/src/time/sleep.go:215 +0x44
+
+goroutine 1 [chan receive]:
+testing.(*T).Run(0xc000611180, {0x10362284d, 0x2b}, 0x103ce4398)
+	/usr/local/go/src/testing/testing.go:2005 +0x700
+testing.runTests.func1(0xc000611180)
+	/usr/local/go/src/testing/testing.go:2477 +0x78
+testing.tRunner(0xc000611180, 0xc0000d3a78)
+	/usr/local/go/src/testing/testing.go:1934 +0x168
+testing.runTests(0xc0001cc1e0, {0x104bbbca0, 0xde, 0xde}, {0xc00068e000?, 0x1022b1c50?, 0x104bc7080?})
+	/usr/local/go/src/testing/testing.go:2475 +0x738
+testing.(*M).Run(0xc000322000)
+	/usr/local/go/src/testing/testing.go:2337 +0xaf8
+thrasymedes/cmd/thras.TestMain(0xc000322000)
+	/tmp/thras-m9-08/cmd/thras/code_mode_fallback_test.go:19 +0x574
+main.main()
+	_testmain.go:489 +0x108
+
+goroutine 688 [syscall]:
+syscall.syscall(0xc000025cc8?, 0x1021ba598?, 0xc000025cf8?, 0x10220f944?)
+	/usr/local/go/src/runtime/sys_darwin.go:27 +0x40
+syscall.read(0x5, {0xc000522000, 0x1000, 0x0?})
+	/usr/local/go/src/syscall/zsyscall_darwin_arm64.go:1245 +0x64
+syscall.Read(0x5, {0xc000522000, 0x1000, 0x1000})
+	/usr/local/go/src/syscall/syscall_unix.go:183 +0x44
+internal/poll.ignoringEINTRIO(...)
+	/usr/local/go/src/internal/poll/fd_unix.go:738
+internal/poll.(*FD).Read(0xc000270780, {0xc000522000, 0x1000, 0x1000})
+	/usr/local/go/src/internal/poll/fd_unix.go:161 +0x324
+os.(*File).read(...)
+	/usr/local/go/src/os/file_posix.go:29
+os.(*File).Read(0xc00047e080, {0xc000522000, 0x1000, 0x1000})
+	/usr/local/go/src/os/file.go:144 +0xb0
+thrasymedes/cmd/thras.startTUI.func4()
+	/tmp/thras-m9-08/cmd/thras/tui_test.go:88 +0x164
+created by thrasymedes/cmd/thras.startTUI in goroutine 684
+	/tmp/thras-m9-08/cmd/thras/tui_test.go:74 +0xd8c
+
+goroutine 684 [select]:
+thrasymedes/cmd/thras.(*terminal).restored(0xc000590000, 0x0)
+	/tmp/thras-m9-08/cmd/thras/tui_test.go:162 +0xd8
+thrasymedes/cmd/thras.TestTUIAccountLogoutEscapeDoesNotDisconnect(0xc0005a3880)
+	/tmp/thras-m9-08/cmd/thras/tui_accounts_test.go:325 +0x2a4
+testing.tRunner(0xc0005a3880, 0x103ce4398)
+	/usr/local/go/src/testing/testing.go:1934 +0x168
+created by testing.(*T).Run in goroutine 1
+	/usr/local/go/src/testing/testing.go:1997 +0x6e4
+
+goroutine 687 [syscall]:
+syscall.syscall6(0x1023327d0?, 0x132068b80?, 0x105d00a78?, 0x90?, 0xc000101008?, 0xc000166120?, 0xc0005e7de8?)
+	/usr/local/go/src/runtime/sys_darwin.go:60 +0x40
+syscall.wait4(0xa61d, 0xc0005e7df8, 0x0, 0xc000166120)
+	/usr/local/go/src/syscall/zsyscall_darwin_arm64.go:44 +0x60
+syscall.Wait4(0xa61d, 0xc0005e7e50, 0x0, 0xc000166120)
+	/usr/local/go/src/syscall/syscall_bsd.go:144 +0x48
+os.(*Process).pidWait.func1(...)
+	/usr/local/go/src/os/exec_unix.go:64
+os.ignoringEINTR2[...](...)
+	/usr/local/go/src/os/file_posix.go:266
+os.(*Process).pidWait(0xc00068c140)
+	/usr/local/go/src/os/exec_unix.go:63 +0xd8
+os.(*Process).wait(0xc00068c140)
+	/usr/local/go/src/os/exec_unix.go:28 +0x44
+os.(*Process).Wait(...)
+	/usr/local/go/src/os/exec.go:340
+os/exec.(*Cmd).Wait(0xc0001ea180)
+	/usr/local/go/src/os/exec/exec.go:922 +0x74
+thrasymedes/cmd/thras.startTUI.func3()
+	/tmp/thras-m9-08/cmd/thras/tui_test.go:73 +0x4c
+created by thrasymedes/cmd/thras.startTUI in goroutine 684
+	/tmp/thras-m9-08/cmd/thras/tui_test.go:73 +0xcf4
+
+goroutine 706 [IO wait]:
+internal/poll.runtime_pollWait(0x10a7b2600, 0x72)
+	/usr/local/go/src/runtime/netpoll.go:351 +0xa0
+internal/poll.(*pollDesc).wait(0xc0002902a0, 0x72, 0x0)
+	/usr/local/go/src/internal/poll/fd_poll_runtime.go:84 +0xb8
+internal/poll.(*pollDesc).waitRead(...)
+	/usr/local/go/src/internal/poll/fd_poll_runtime.go:89
+internal/poll.(*FD).Read(0xc000290280, {0xc00061c000, 0x1000, 0x1000})
+	/usr/local/go/src/internal/poll/fd_unix.go:165 +0x2f8
+net.(*netFD).Read(0xc000290280, {0xc00061c000, 0x1000, 0x1000})
+	/usr/local/go/src/net/fd_posix.go:68 +0x48
+net.(*conn).Read(0xc00047e028, {0xc00061c000, 0x1000, 0x1000})
+	/usr/local/go/src/net/net.go:196 +0x88
+net/http.(*connReader).Read(0xc000110140, {0xc00061c000, 0x1000, 0x1000})
+	/usr/local/go/src/net/http/server.go:812 +0x208
+bufio.(*Reader).fill(0xc000270480)
+	/usr/local/go/src/bufio/bufio.go:113 +0x210
+bufio.(*Reader).Peek(0xc000270480, 0x4)
+	/usr/local/go/src/bufio/bufio.go:152 +0xac
+net/http.(*conn).serve(0xc000590120, {0x103d135d0, 0xc00068e330})
+	/usr/local/go/src/net/http/server.go:2145 +0xb60
+created by net/http.(*Server).Serve in goroutine 685
+	/usr/local/go/src/net/http/server.go:3493 +0x5e0
+
+goroutine 686 [select]:
+os/exec.(*Cmd).watchCtx(0xc0001ea180, 0xc00019ab60)
+	/usr/local/go/src/os/exec/exec.go:789 +0xa8
+created by os/exec.(*Cmd).Start in goroutine 684
+	/usr/local/go/src/os/exec/exec.go:775 +0xaf8
+
+goroutine 685 [IO wait]:
+internal/poll.runtime_pollWait(0x10a7b3200, 0x72)
+	/usr/local/go/src/runtime/netpoll.go:351 +0xa0
+internal/poll.(*pollDesc).wait(0xc0002900a0, 0x72, 0x0)
+	/usr/local/go/src/internal/poll/fd_poll_runtime.go:84 +0xb8
+internal/poll.(*pollDesc).waitRead(...)
+	/usr/local/go/src/internal/poll/fd_poll_runtime.go:89
+internal/poll.(*FD).Accept(0xc000290080)
+	/usr/local/go/src/internal/poll/fd_unix.go:613 +0x364
+net.(*netFD).accept(0xc000290080)
+	/usr/local/go/src/net/fd_unix.go:161 +0x38
+net.(*TCPListener).accept(0xc00068c0c0)
+	/usr/local/go/src/net/tcpsock_posix.go:159 +0x40
+net.(*TCPListener).Accept(0xc00068c0c0)
+	/usr/local/go/src/net/tcpsock.go:380 +0x68
+net/http.(*Server).Serve(0xc000262200, {0x103d0c8a0, 0xc00068c0c0})
+	/usr/local/go/src/net/http/server.go:3463 +0x404
+net/http/httptest.(*Server).goServe.func1()
+	/usr/local/go/src/net/http/httptest/server.go:311 +0x9c
+created by net/http/httptest.(*Server).goServe in goroutine 684
+	/usr/local/go/src/net/http/httptest/server.go:309 +0x98
+FAIL	thrasymedes/cmd/thras	180.832s
+FAIL
