@@ -1,0 +1,32 @@
+--- FAIL: TestTUIAccountLogoutIdentifiesConfirmsAndSeparatesLocalFromRemote (5.08s)
+    tui_accounts_test.go:117: timed out: Disconnect active ChatGPT account?
+        screen:
+        Session: eda7e34630faefba99804cb375fb8a92                                       
+        Route: openai ·  · gpt-4.1-mini                                                 
+        Workspace: /private/var/folders/m9/0zl66hyj73z_6282rhmg77m80000gn/T/TestTUIAccou
+        ntLogoutIdentifiesConfirmsAndSeparatesLocalFromRemot2939192605/001              
+        Unknown local command (not sent to model): /logout. Use /help.                  
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+        >                                                                               
+        per-edit approval · idle · Ctrl-D exit · PgUp/PgDn scroll                       
+        
+        raw tail: "          \r\nRoute: openai ·  · gpt-4.1-mini                                                 \r\nWorkspace: /private/var/folders/m9/0zl66hyj73z_6282rhmg77m80000gn/T/TestTUIAccou\r\nntLogoutIdentifiesConfirmsAndSeparatesLocalFromRemot2939192605/001              \r\n                                                                                \r\n                                                                                \r\n                                                                                \r\n                                                                                \r\n                                                                                \r\n                                                                                \r\n                                                                                \r\n                                                                                \r\n                                                                                \r\n                                                                                \r\n                                                                                \r\n                                                                                \r\n                                                                                \r\n                                                                                \r\n                                                                                \r\n                                                                                \r\n                                                                                \r\n                                                                                \r\n>                                                                               \r\nper-edit approval · idle · Ctrl-D exit · PgUp/PgDn scroll\x1b[K\x1b[24;H\x1b[H\n\n\n\nUnknown local command (not sent to model): /logout. Use /help.                  \r\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\x1b[24;H"
+FAIL
+FAIL	thrasymedes/cmd/thras	5.788s
+FAIL

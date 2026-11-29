@@ -20,7 +20,7 @@ type sessionsView struct {
 }
 
 func (m *model) browseSessions() tea.Cmd {
-	if m.active || m.closing {
+	if m.active || m.closing || m.accountAction != nil {
 		m.screen.Append("/sessions is available only while idle; Stop and wait for the terminal outcome before switching.")
 		return nil
 	}
@@ -87,7 +87,7 @@ func (v *sessionsView) Update(msg tea.Msg) tea.Cmd {
 func (m *model) switchSession(saved core.SavedSession) {
 	// Recheck on delivery, not just when the view was opened. No active worker or
 	// pending approval can survive a controller handoff.
-	if m.active || m.closing || m.pending != nil {
+	if m.active || m.closing || m.pending != nil || m.accountAction != nil {
 		m.screen.Append("Session switch refused while work is active.")
 		return
 	}

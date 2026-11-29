@@ -1,0 +1,32 @@
+--- FAIL: TestTUIAccountCancellationPendingBlocksTurnsSwitchingAndExitUntilJoined (5.24s)
+    tui_accounts_test.go:455: timed out: account cancellation pending · waiting for outcome before exit
+        screen:
+        Session: c62598952d08596cf87266fb621a07ce                                       
+        Route: openai ·  · gpt-4.1-mini                                                 
+        Workspace: /private/var/folders/m9/0zl66hyj73z_6282rhmg77m80000gn/T/TestTUIAccou
+        ntCancellationPendingBlocksTurnsSwitchingAndExitUnti4166942182/001              
+        Account cancellation requested; waiting for outcome.                            
+        Account operation still active; draft was not submitted.                        
+        /sessions is available only while idle; Stop and wait for the terminal outcome b
+        efore switching.                                                                
+        /login is available only while idle; wait for active work to finish.            
+        /logout is available only while idle; wait for active work to finish.           
+        Account cancellation requested; waiting for outcome.                            
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+        >                                                                               
+        per-edit approval · stopping · waiting for terminal outcome before exit         
+        
+        raw tail: "                          \r\n                                                                                \r\n>                                                                               \r\nper-edit approval · idle · Ctrl-D exit · PgUp/PgDn scroll\x1b[K\x1b[24;H\x1b[HChatGPT sign-in\x1b[K\r\nWaiting for ChatGPT browser sign-in.                                            \r\nComplete authorization in your browser, never in chat.                          \r\nEsc cancels; wait for the outcome before starting more work.                    \r\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n                                                                                \r\nEsc return to transcript · PgUp/PgDn scroll\x1b[K\x1b[24;H\x1b[HSession: c62598952d08596cf87266fb621a07ce                                       \r\nRoute: openai ·  · gpt-4.1-mini                                                 \r\nWorkspace: /private/var/folders/m9/0zl66hyj73z_6282rhmg77m80000gn/T/TestTUIAccou\r\nntCancellationPendingBlocksTurnsSwitchingAndExitUnti4166942182/001              \r\nAccount cancellation requested; waiting for outcome.                            \r\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n>                                                                               \r\nper-edit approval · account cancellation pending · waiting for outcome\x1b[K\x1b[24;H\x1b[H\n\n\n\n\nAccount operation still active; draft was not submitted.                        \r\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\x1b[24;H\x1b[H\n\n\n\n\n\n/sessions is available only while idle; Stop and wait for the terminal outcome b\r\nefore switching.                                                                \r\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\x1b[24;H\x1b[H\n\n\n\n\n\n\n\n/login is available only while idle; wait for active work to finish.            \r\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\x1b[24;H\x1b[H\n\n\n\n\n\n\n\n\n/logout is available only while idle; wait for active work to finish.           \r\n\n\n\n\n\n\n\n\n\n\n\n\n\n\x1b[24;H\x1b[H\n\n\n\n\n\n\n\n\n\nAccount cancellation requested; waiting for outcome.                            \r\n\n\n\n\n\n\n\n\n\n\n\n\nper-edit approval · stopping · waiting for terminal outcome before exit\x1b[K\x1b[24;H"
+FAIL
+FAIL	thrasymedes/cmd/thras	6.172s
+FAIL

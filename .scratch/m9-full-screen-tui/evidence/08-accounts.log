@@ -1,0 +1,42 @@
+=== RUN   TestTUIAccountsProcess
+--- PASS: TestTUIAccountsProcess (0.00s)
+=== RUN   TestTUIAccountLogoutConsentCannotDisconnectIdentitySwappedAtOperation
+--- PASS: TestTUIAccountLogoutConsentCannotDisconnectIdentitySwappedAtOperation (0.31s)
+=== RUN   TestTUIAccountProductionCompositionUsesExistingOfflineBrowserFlow
+--- PASS: TestTUIAccountProductionCompositionUsesExistingOfflineBrowserFlow (0.12s)
+=== RUN   TestTUIAccountLogoutIdentifiesConfirmsAndSeparatesLocalFromRemote
+--- PASS: TestTUIAccountLogoutIdentifiesConfirmsAndSeparatesLocalFromRemote (0.18s)
+=== RUN   TestTUIAccountLogoutOutcomesAndIdentityRevalidation
+=== RUN   TestTUIAccountLogoutOutcomesAndIdentityRevalidation/confirmed
+=== RUN   TestTUIAccountLogoutOutcomesAndIdentityRevalidation/local-error
+=== RUN   TestTUIAccountLogoutOutcomesAndIdentityRevalidation/identity-changed
+=== RUN   TestTUIAccountLogoutOutcomesAndIdentityRevalidation/already-disconnected
+--- PASS: TestTUIAccountLogoutOutcomesAndIdentityRevalidation (0.41s)
+    --- PASS: TestTUIAccountLogoutOutcomesAndIdentityRevalidation/confirmed (0.10s)
+    --- PASS: TestTUIAccountLogoutOutcomesAndIdentityRevalidation/local-error (0.11s)
+    --- PASS: TestTUIAccountLogoutOutcomesAndIdentityRevalidation/identity-changed (0.11s)
+    --- PASS: TestTUIAccountLogoutOutcomesAndIdentityRevalidation/already-disconnected (0.08s)
+=== RUN   TestTUIAccountLogoutEscapeDoesNotDisconnect
+--- PASS: TestTUIAccountLogoutEscapeDoesNotDisconnect (0.11s)
+=== RUN   TestTUIAccountLoginErrorsNeverExposeAdapterSecrets
+=== RUN   TestTUIAccountLoginErrorsNeverExposeAdapterSecrets/#00
+=== RUN   TestTUIAccountLoginErrorsNeverExposeAdapterSecrets/registration-saved-before-error
+--- PASS: TestTUIAccountLoginErrorsNeverExposeAdapterSecrets (0.22s)
+    --- PASS: TestTUIAccountLoginErrorsNeverExposeAdapterSecrets/#00 (0.11s)
+    --- PASS: TestTUIAccountLoginErrorsNeverExposeAdapterSecrets/registration-saved-before-error (0.11s)
+=== RUN   TestTUIAccountLoginCancellationStaysResponsiveAndJoinsOnExit
+=== RUN   TestTUIAccountLoginCancellationStaysResponsiveAndJoinsOnExit/escape
+=== RUN   TestTUIAccountLoginCancellationStaysResponsiveAndJoinsOnExit/ctrl-d
+=== RUN   TestTUIAccountLoginCancellationStaysResponsiveAndJoinsOnExit/sigterm
+--- PASS: TestTUIAccountLoginCancellationStaysResponsiveAndJoinsOnExit (0.33s)
+    --- PASS: TestTUIAccountLoginCancellationStaysResponsiveAndJoinsOnExit/escape (0.14s)
+    --- PASS: TestTUIAccountLoginCancellationStaysResponsiveAndJoinsOnExit/ctrl-d (0.09s)
+    --- PASS: TestTUIAccountLoginCancellationStaysResponsiveAndJoinsOnExit/sigterm (0.09s)
+=== RUN   TestTUIAccountCancellationPendingBlocksTurnsSwitchingAndExitUntilJoined
+--- PASS: TestTUIAccountCancellationPendingBlocksTurnsSwitchingAndExitUntilJoined (0.19s)
+=== RUN   TestTUIAccountCommandsRefuseDuringActiveTurn
+--- PASS: TestTUIAccountCommandsRefuseDuringActiveTurn (0.14s)
+=== RUN   TestTUIAccountLoginBrowserWaitingAndSuccessNeverSubmitsChat
+--- PASS: TestTUIAccountLoginBrowserWaitingAndSuccessNeverSubmitsChat (0.13s)
+PASS
+ok  	thrasymedes/cmd/thras	2.668s

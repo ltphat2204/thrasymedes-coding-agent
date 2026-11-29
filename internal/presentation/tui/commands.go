@@ -25,6 +25,8 @@ func localCommands() []localCommand {
 			m.showView("Local commands", strings.Join(lines, "\n"))
 			return nil
 		}},
+		{"/logout", "Confirm disconnection of the active ChatGPT account (idle only)", func(m *model) tea.Cmd { return m.logout() }},
+		{"/login", "Sign in to ChatGPT in the browser (idle only)", func(m *model) tea.Cmd { return m.login() }},
 		{"/sessions", "Browse a bounded saved-session list (idle only)", func(m *model) tea.Cmd { return m.browseSessions() }},
 	}
 }

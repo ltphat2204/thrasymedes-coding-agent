@@ -2,6 +2,7 @@ package provider
 
 import (
 	"context"
+	"errors"
 	"net/http"
 
 	"thrasymedes/internal/domain/modelroute"
@@ -36,8 +37,11 @@ type managementAdapter struct {
 func (a managementAdapter) Login(ctx context.Context, options management.ChatGPTLoginOptions) (string, error) {
 	return LoginChatGPT(ctx, a.transport, a.browser, ChatGPTLoginOptions(options))
 }
-func (a managementAdapter) Logout(ctx context.Context) (management.ChatGPTLogout, error) {
-	result, err := LogoutChatGPT(ctx, a.transport)
+func (a managementAdapter) Logout(ctx context.Context, expected string) (management.ChatGPTLogout, error) {
+	result, err := LogoutChatGPTAccount(ctx, a.transport, expected)
+	if errors.Is(err, errChatGPTAccountChanged) {
+		err = management.ErrChatGPTAccountChanged
+	}
 	return management.ChatGPTLogout(result), err
 }
 func (a managementAdapter) Registrations() ([]string, string, error) {

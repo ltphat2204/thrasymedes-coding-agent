@@ -1,0 +1,32 @@
+--- FAIL: TestTUIAccountLoginBrowserWaitingAndSuccessNeverSubmitsChat (5.11s)
+    tui_accounts_test.go:106: timed out: Waiting for ChatGPT browser sign-in
+        screen:
+        Session: b17e976a2af94785c2c96de4c7b42874                                       
+        Route: openai ·  · gpt-4.1-mini                                                 
+        Workspace: /private/var/folders/m9/0zl66hyj73z_6282rhmg77m80000gn/T/TestTUIAccou
+        ntLoginBrowserWaitingAndSuccessNeverSubmitsChat3304380630/001                   
+        Unknown local command (not sent to model): /login. Use /help.                   
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+                                                                                        
+        >                                                                               
+        per-edit approval · idle · Ctrl-D exit · PgUp/PgDn scroll                       
+        
+        raw tail: "          \r\nRoute: openai ·  · gpt-4.1-mini                                                 \r\nWorkspace: /private/var/folders/m9/0zl66hyj73z_6282rhmg77m80000gn/T/TestTUIAccou\r\nntLoginBrowserWaitingAndSuccessNeverSubmitsChat3304380630/001                   \r\n                                                                                \r\n                                                                                \r\n                                                                                \r\n                                                                                \r\n                                                                                \r\n                                                                                \r\n                                                                                \r\n                                                                                \r\n                                                                                \r\n                                                                                \r\n                                                                                \r\n                                                                                \r\n                                                                                \r\n                                                                                \r\n                                                                                \r\n                                                                                \r\n                                                                                \r\n                                                                                \r\n>                                                                               \r\nper-edit approval · idle · Ctrl-D exit · PgUp/PgDn scroll\x1b[K\x1b[24;H\x1b[H\n\n\n\nUnknown local command (not sent to model): /login. Use /help.                   \r\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\x1b[24;H"
+FAIL
+FAIL	thrasymedes/cmd/thras	5.814s
+FAIL
