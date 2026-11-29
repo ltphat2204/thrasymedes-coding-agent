@@ -153,6 +153,10 @@ func Dependencies() core.Dependencies {
 			save, err := provider.ReadAPIDefault(workspace)
 			return save, err
 		},
+		ReadPlanDefault: func(workspace string) (core.SavePlanDefault, error) {
+			save, err := provider.ReadPlanDefault(workspace)
+			return save, err
+		},
 		InvalidCustomConfig: provider.ErrInvalidCustomConfig,
 		LoadPlanConnection:  func(workspace string) (core.PlanConnection, error) { return provider.LoadChatGPTConnection(workspace) },
 		PreparePlanConnection: func(ctx context.Context, workspace, account string, transport http.RoundTripper) (core.PlanConnection, error) {
@@ -173,7 +177,7 @@ func Dependencies() core.Dependencies {
 type customRoutes struct{ config *modelroute.Config }
 
 func (c customRoutes) HasDefaultRoute() bool {
-	return c.config != nil && (c.config.Model.OpenAIDefault != nil || c.config.Model.DefaultRoute != "")
+	return c.config != nil && (c.config.Model.OpenAIDefault != nil || c.config.Model.ChatGPTDefault != nil || c.config.Model.DefaultRoute != "")
 }
 func binding(route modelroute.Route) core.RouteBinding {
 	return core.RouteBinding{Endpoint: route.EndpointIdentity(), Account: route.Account, Model: route.Model, Secret: route.Credential, NewModel: func(workspace string, transport http.RoundTripper) agent.Provider {
@@ -182,7 +186,7 @@ func binding(route modelroute.Route) core.RouteBinding {
 }
 func (c customRoutes) ResolveRoute(model string, explicit bool) (core.RouteSelection, bool, error) {
 	selection, found, err := c.config.ResolveRoute(model, explicit)
-	return core.RouteSelection{PlanModel: selection.PlanModel, APIModel: selection.APIModel, Route: binding(selection.Route)}, found, err
+	return core.RouteSelection{PlanModel: selection.PlanModel, PlanAccount: selection.PlanAccount, APIModel: selection.APIModel, Route: binding(selection.Route)}, found, err
 }
 func (c customRoutes) ResolveEndpointRoute(endpoint, model string) (core.RouteBinding, error) {
 	route, err := c.config.ResolveEndpointRoute(endpoint, model)

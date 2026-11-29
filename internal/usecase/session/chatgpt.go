@@ -25,6 +25,9 @@ func resolveChatGPT(cfg Config, workspace string) (resolvedRoute, error) {
 	if cfg.Saved != nil && cfg.Saved.Account != conn.AccountID() {
 		return resolvedRoute{}, fmt.Errorf("session belongs to a different ChatGPT account; switch manually to the original account with thras accounts use openai --account %s, then resume again (reauthorize with thras accounts login openai --account %s if needed)", cfg.Saved.Account, cfg.Saved.Account)
 	}
+	if cfg.startupPlanAccount != "" && cfg.startupPlanAccount != conn.AccountID() {
+		return resolvedRoute{}, routePrerequisiteError{fmt.Errorf("saved default belongs to a different ChatGPT account; select %s with thras accounts use openai --account %s, or explicitly complete setup with another account", cfg.startupPlanAccount, cfg.startupPlanAccount)}
+	}
 	if err := conn.RequirePlan(); err != nil {
 		return resolvedRoute{}, routePrerequisiteError{err}
 	}

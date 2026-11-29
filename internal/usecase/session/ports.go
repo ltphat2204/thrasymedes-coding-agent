@@ -73,9 +73,10 @@ type RouteBinding struct {
 	NewModel                         func(string, http.RoundTripper) agent.Provider
 }
 type RouteSelection struct {
-	PlanModel string
-	APIModel  string
-	Route     RouteBinding
+	PlanAccount string
+	PlanModel   string
+	APIModel    string
+	Route       RouteBinding
 }
 type CustomRoutes interface {
 	HasDefaultRoute() bool
@@ -113,6 +114,7 @@ type Dependencies struct {
 	CheckTimeout            time.Duration
 	LoadCustomRoutes        func(string) (CustomRoutes, error)
 	ReadDefaultRoute        func(string) (SaveDefaultRoute, error)
+	ReadPlanDefault         func(string) (SavePlanDefault, error)
 	InvalidCustomConfig     error
 	LoadPlanConnection      func(string) (PlanConnection, error)
 	PreparePlanConnection   func(context.Context, string, string, http.RoundTripper) (PlanConnection, error)

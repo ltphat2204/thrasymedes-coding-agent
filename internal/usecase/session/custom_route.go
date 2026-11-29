@@ -47,7 +47,7 @@ func resolveCustomRoute(cfg Config, workspace string) (resolvedRoute, bool, erro
 		return route, true, err
 	}
 	if selection.PlanModel != "" {
-		cfg.Model, cfg.ExplicitModel = selection.PlanModel, true
+		cfg.Model, cfg.ExplicitModel, cfg.startupPlanAccount = selection.PlanModel, true, selection.PlanAccount
 		route, err := resolveChatGPT(cfg, workspace)
 		return route, true, err
 	}

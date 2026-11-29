@@ -13,6 +13,14 @@ type setupOpened struct{ err error }
 func (m *model) updateSetup(msg tea.Msg) tea.Cmd {
 	v := m.setup
 	switch msg := msg.(type) {
+	case setupLoginFinished:
+		m.cancelSetup()
+		m.cancelSetup = nil
+		if m.closing {
+			return tea.Quit
+		}
+		v.finishLogin(msg.err)
+		return m.bridge.next
 	case setupSaved:
 		m.cancelSetup()
 		m.cancelSetup = nil
@@ -28,7 +36,11 @@ func (m *model) updateSetup(msg tea.Msg) tea.Cmd {
 		v.pending = "Default saved · opening fresh session…"
 		cfg, selected := m.setupConfig, v.selected
 		m.runSetup(func(ctx context.Context) tea.Msg {
-			candidate, err := core.OpenCompletedAPISetup(ctx, cfg, selected)
+			open := core.OpenCompletedAPISetup
+			if selected.Provider == "chatgpt" {
+				open = core.OpenCompletedChatGPTSetup
+			}
+			candidate, err := open(ctx, cfg, selected)
 			m.setupCandidate = candidate
 			return setupOpened{err}
 		})
@@ -58,6 +70,24 @@ func (m *model) updateSetup(msg tea.Msg) tea.Cmd {
 		v.refresh()
 		return m.bridge.next
 	case tea.KeyMsg:
+		if v.route == "chatgpt" && !m.closing {
+			if msg.Type == tea.KeyF2 && v.pending == "" {
+				m.startSetupLogin()
+				return nil
+			}
+			if v.planLoginPending {
+				switch msg.Type {
+				case tea.KeyEsc:
+					m.cancelSetup()
+					v.pending = "ChatGPT sign-in cancellation pending · waiting for outcome"
+				case tea.KeyEnter, tea.KeyF2:
+					v.pending = "ChatGPT sign-in pending · input ignored; wait for outcome or exit"
+				default:
+					return v.Update(msg)
+				}
+				return nil
+			}
+		}
 		if msg.Type == tea.KeyEnter && v.save != nil && v.pending == "" {
 			save := v.save
 			v.save = nil // Failure requires an explicit reset/review; no implicit retries.

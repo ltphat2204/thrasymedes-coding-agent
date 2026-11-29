@@ -4,7 +4,7 @@
 
 **Blocked by:** 02 — Complete API setup and safely save a default model route.
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 **Traceability:** M9.1-AC-02/03/04; START-02/03/04; user stories 10, 12–15, 19–23, 33–34, 37–38.
 
@@ -15,3 +15,9 @@
 - [ ] Pending login/cancellation excludes conflicting submission, save and route/session operations. Cancellation remains pending until shared account completion; exit/signals cancel and join before terminal restoration, without abandoned credential mutation or false ready state.
 - [ ] Seed isolated credential canaries and verify no leak in rendering, route configuration or session output. Exercise success, failure, cancellation, persistence/restart, identity drift and drain/exit through fake adapters; no real login or provider network access is required.
 - [ ] Preserve the API setup and safe persistence behavior from ticket 02. Remembered login/default selection must not authorize edits, commands, Git, nested or child actions, or transfer auto-write.
+
+## Comments
+
+Implemented on `feat/tui-startup-03`; left claimed for the merger. `F2: Login` uses existing browser management and credential storage. Enter confirms the displayed active registration, then the model, then completion. Selecting a different archived registration uses the existing explicit `thras accounts use` command; setup does not rotate it. `model.chatgpt_default` binds the exact registration and model to the fixed Responses endpoint. Existing alias-based defaults still resolve as before. Setup saves through the same trusted compare-and-publish path as the API default, and opens without editing grants.
+
+Offline verification after incorporating 06: targeted production PTYs covered real setup entrypoint with scripted browser/OAuth, independent login persistence, no pre-completion journals, failure retaining a reviewed draft, cancellation and input exclusion, Ctrl-D/SIGTERM cancellation and terminal restoration after adapter drain, restart, account drift, and credential canaries. Ticket PTYs passed under `-race`; the startup/account/ChatGPT/recovery selection and `go test ./internal/...` passed. An earlier full `go test ./...` attempt exceeded the command budget; a 210-second retry used the pre-fix cancellation test (which had a drain/input synchronization race) and timed out during the production startup test build. No passing full-suite run is claimed. No live activity. Logged-out and revoked/renewal behavior uses existing local and lifecycle coverage; a dedicated startup PTY matrix for every expired/revoked credential state is not included.
