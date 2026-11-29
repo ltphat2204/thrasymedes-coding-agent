@@ -6,7 +6,9 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"sync/atomic"
@@ -119,10 +121,11 @@ func TestTUIProviderSelectionCreatesPinnedSessionWithoutInheritingAutoWrite(t *t
 	_, before := c.session(original)
 	p.keys("/provider\r")
 	p.see("Provider route")
-	p.see("NEW session")
 	p.keys("chatgpt\r")
 	p.see("Model ID")
 	p.keys("chosen-plan-model\r")
+	p.see("Open new session")
+	p.keys(openProviderKey)
 	screen := p.see("New session: ")
 	selected := regexp.MustCompile(`New session: ([a-f0-9]{32})`).FindStringSubmatch(screen)[1]
 	if selected == original {
@@ -195,6 +198,7 @@ func TestTUIProviderInvalidChoiceAndEscapeKeepCurrentInvocation(t *testing.T) {
 	p.see("Model ID")
 	p.keys("explicit-model\r")
 	p.see("Provider selection refused")
+	p.keys("\x1b")
 	p.see("session auto-write")
 	if _, after := c.session(id); after != before || requests.Load() != 0 {
 		t.Fatal("invalid choice or Escape changed session or inferred")
@@ -238,7 +242,7 @@ func TestTUIProviderIsIdleOnly(t *testing.T) {
 	p.restored(0)
 }
 
-func TestTUIProviderRefusesAccountRotationAfterViewOpened(t *testing.T) {
+func TestTUIProviderSaveRefusesAccountRotationAfterReview(t *testing.T) {
 	c := newCLI(t)
 	var operations atomic.Int32
 	server := planServer(t, "", func(w http.ResponseWriter, r *http.Request) {
@@ -250,8 +254,7 @@ func TestTUIProviderRefusesAccountRotationAfterViewOpened(t *testing.T) {
 	p := startTUI(t, c, server.URL, providerTUIArgs("tui", "--provider", "chatgpt", "--model", "original-model", "--workflow", "direct"))
 	id := regexp.MustCompile(`Session: ([a-f0-9]{32})`).FindStringSubmatch(p.see("Session: "))[1]
 	_, before := c.session(id)
-	p.keys("/provider\r")
-	p.see("Provider route")
+	reviewProvider(p, "chatgpt", "new-model")
 	other := planServer(t, "different-subject", func(w http.ResponseWriter, r *http.Request) {
 		operations.Add(1)
 		t.Error("route choice silently rotated accounts")
@@ -266,11 +269,12 @@ func TestTUIProviderRefusesAccountRotationAfterViewOpened(t *testing.T) {
 		}
 	}
 	expectExit(t, c.chatGPT(other.URL, "", "", "accounts", "use", "openai", "--account", second), 0)
-	p.keys("chatgpt\r")
-	p.see("Model ID")
-	p.keys("new-model\r")
-	p.see("Provider selection refused")
-	p.seeFlow("active ChatGPT account changed")
+	p.keys(saveProviderKey)
+	p.seeFlow("reviewed ChatGPT account is no longer locally ready")
+	assertProviderSessionCount(t, c, 1)
+	if _, err := os.Stat(filepath.Join(c.home, ".config", "thras", "config.yaml")); !os.IsNotExist(err) {
+		t.Fatal("stale ChatGPT review created a config", err)
+	}
 	assertResumeRefused(t, c.chatGPT(server.URL, "", "", "resume", id), "lock session log")
 	p.keys("\x04")
 	p.restored(0)

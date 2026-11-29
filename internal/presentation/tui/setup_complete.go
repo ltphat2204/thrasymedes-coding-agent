@@ -10,6 +10,17 @@ import (
 type setupSaved struct{ err error }
 type setupOpened struct{ err error }
 
+func completedRouteOpener(pin core.PinnedModelRoute) func(context.Context, core.Config, core.PinnedModelRoute) (*core.Session, error) {
+	switch pin.Provider {
+	case core.CustomKind:
+		return core.OpenCompletedCustomSetup
+	case "chatgpt":
+		return core.OpenCompletedChatGPTSetup
+	default:
+		return core.OpenCompletedAPISetup
+	}
+}
+
 func (m *model) updateSetup(msg tea.Msg) tea.Cmd {
 	v := m.setup
 	switch msg := msg.(type) {
@@ -36,14 +47,7 @@ func (m *model) updateSetup(msg tea.Msg) tea.Cmd {
 		v.pending = "Default saved · opening fresh session…"
 		cfg, selected := m.setupConfig, v.selected
 		m.runSetup(func(ctx context.Context) tea.Msg {
-			open := core.OpenCompletedAPISetup
-			switch selected.Provider {
-			case core.CustomKind:
-				open = core.OpenCompletedCustomSetup
-			case "chatgpt":
-				open = core.OpenCompletedChatGPTSetup
-			}
-			candidate, err := open(ctx, cfg, selected)
+			candidate, err := completedRouteOpener(selected)(ctx, cfg, selected)
 			m.setupCandidate = candidate
 			return setupOpened{err}
 		})

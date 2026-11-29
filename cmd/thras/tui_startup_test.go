@@ -79,6 +79,7 @@ func TestTUIStartupProduction(t *testing.T) {
 		}
 		startupAPISharedCLI(t, c)
 	})
+	t.Run("API provider actions", func(t *testing.T) { startupProviderAPIActions(t, launch) })
 	t.Run("API config conflict", func(t *testing.T) { startupAPIConflict(t, launch) })
 	t.Run("API untrusted destination", func(t *testing.T) {
 		c := newCLI(t)

@@ -49,6 +49,8 @@ func TestTUISessionSetupKeepsManagedNoticesAcrossEntryAndSwitch(t *testing.T) {
 	p.keys("openai\r")
 	p.see("Model ID")
 	p.keys("selected-offline-model\r")
+	p.see("Open new session")
+	p.keys(openProviderKey)
 	p.see("New session:")
 	p.see("selected-offline-model")
 	p.see("Git boundary:")

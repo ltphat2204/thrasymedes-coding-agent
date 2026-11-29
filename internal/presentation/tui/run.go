@@ -155,7 +155,10 @@ func (m *model) configureSession(cfg core.Config) error {
 	if cfg.AutoWrite {
 		m.screen.Append("Session auto-write: direct main-agent edits only. All other gates unchanged.")
 	}
-	m.configureProvider(cfg)
+	// A later open is a fresh invocation, not a copy of the old route,
+	// resume identity or editing grants.
+	m.providerConfig = core.Config{Dependencies: cfg.Dependencies, Transport: cfg.Transport,
+		OpenAIKey: cfg.OpenAIKey, ProjectCheck: cfg.ProjectCheck, WorkflowMode: cfg.WorkflowMode}
 	deps, transport, ctx := cfg.Dependencies, cfg.Transport, m.ctx
 	m.querySessions = func() (core.SavedSessionPage, error) {
 		return core.ListSavedSessions(ctx, deps, 20)

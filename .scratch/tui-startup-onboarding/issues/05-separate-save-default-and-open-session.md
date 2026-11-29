@@ -4,7 +4,7 @@
 
 **Blocked by:** 03 — Sign in to ChatGPT during setup and remember the connection; 04 — Complete setup for a trusted custom endpoint.
 
-**Status:** ready-for-agent
+**Status:** claimed — feat/tui-startup-05
 
 **Traceability:** M9.1-AC-04/05/06; START-04/05/06; user stories 20, 24–30, 38–39.
 

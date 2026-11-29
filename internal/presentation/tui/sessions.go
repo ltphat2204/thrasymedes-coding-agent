@@ -9,7 +9,10 @@ import (
 	core "thrasymedes/internal/usecase/session"
 )
 
-type sessionChosen struct{ session core.SavedSession }
+type sessionChosen struct {
+	view    *sessionsView
+	session core.SavedSession
+}
 
 type sessionsView struct {
 	textView
@@ -78,7 +81,7 @@ func (v *sessionsView) Update(msg tea.Msg) tea.Cmd {
 			return nil
 		case tea.KeyEnter:
 			selected := v.sessions[v.selected]
-			return func() tea.Msg { return sessionChosen{selected} }
+			return func() tea.Msg { return sessionChosen{v, selected} }
 		}
 	}
 	return v.textView.Update(msg)
