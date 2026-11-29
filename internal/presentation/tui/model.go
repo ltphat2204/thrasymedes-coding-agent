@@ -196,6 +196,8 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return m, cmd
 			}
 		}
+	case workflowCommitFinished:
+		return m, m.finishWorkflowCommit(v)
 	case sessionChosen:
 		m.switchSession(v.session)
 		return m, nil

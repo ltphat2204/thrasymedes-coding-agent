@@ -20,6 +20,8 @@ The [working spec](spec.md) and individually numbered [issues](issues/) define d
 
 - Tickets 05/06 were merged separately with `--no-ff`, retaining additive map/startup changes. [Combined production TUI/auto-write, core race, grant-drop tracer and boundary verification](05-06-integration-evidence.md) passes; broad vet retains eight known diagnostics in unchanged files.
 
+- [10 — workflow status and exact commit gates](issues/10-review-workflow-and-commit-gates.md): `/workflow [RUN_ID]` consumes bounded shared profile/ticket/gate projections; a full immutable proposal must be inspected before explicit commit consent. Shared held-session/selected-implementation resolution retains CLI Git validation without continuing the runner or granting QA/push authority. Real two-ticket PTYs and independent HEAD/index/work/journal checks prove exact-only publication, denial/staleness, local reasons, no-proposal refusal and no replay. [Recovery evidence, observed test/race/boundary results, known vet diagnostics and integration handoff](10-workflow-evidence.md). Merger must combine ticket 08's `accountAction` exclusion with both workflow guards and add the overlap regression; full integration suite and M9 acceptance remain separate.
+
 ## Fog
 
 - Tickets 03/04 were merged separately and their shared run/model lifetime reviewed; [focused integration verification](03-04-integration-evidence.md) passes. Offline toolkit, streaming/review, Stop and ID-based resume evidence do not establish release-binary preflight or real-task M9 acceptance; see the remaining tickets and [milestone](../../docs/milestones/0011-full-screen-tui.md).

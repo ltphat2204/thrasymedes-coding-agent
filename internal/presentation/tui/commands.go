@@ -26,11 +26,15 @@ func localCommands() []localCommand {
 			return nil
 		}},
 		{"/sessions", "Browse a bounded saved-session list (idle only)", func(m *model) tea.Cmd { return m.browseSessions() }},
+		{"/workflow", "Inspect workflow and exact commit gate; /workflow RUN_ID selects work (idle only)", func(m *model) tea.Cmd { return m.browseWorkflow() }},
 	}
 }
 
 func (m *model) dispatchLocal(prompt string) tea.Cmd {
 	command := strings.TrimSpace(prompt)
+	if strings.HasPrefix(command, "/workflow ") {
+		return m.browseWorkflowRun(strings.TrimSpace(strings.TrimPrefix(command, "/workflow ")))
+	}
 	for _, entry := range localCommands() {
 		if command == entry.name {
 			return entry.open(m)
