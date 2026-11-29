@@ -188,7 +188,7 @@ func TestAPIDefaultRejectsInterveningChanges(t *testing.T) {
 }
 
 func TestAPIDefaultPublicationFailures(t *testing.T) {
-	for _, fault := range []string{"short write", "rename", "pre-commit sync", "post-commit sync", "missing file created at publish"} {
+	for _, fault := range []string{"short write", "rename", "pre-commit sync", "post-commit sync", "existing file edited during staging", "missing file created at publish"} {
 		t.Run(fault, func(t *testing.T) {
 			body := preservedConfig
 			if fault == "missing file created at publish" {
@@ -213,6 +213,17 @@ func TestAPIDefaultPublicationFailures(t *testing.T) {
 						return unix.EIO
 					}
 					return unix.Fsync(fd)
+				}
+			case "existing file edited during staging":
+				want = ErrConfigConflict
+				body += "intervening: true\n"
+				publication.write = func(f *os.File, data []byte) (int, error) {
+					putConfig(t, path, body)
+					return f.Write(data)
+				}
+				publication.replace = func(int, string, bool) error {
+					t.Fatal("attempted publication after final version check should have detected an edit")
+					return nil
 				}
 			case "missing file created at publish":
 				want = ErrConfigConflict

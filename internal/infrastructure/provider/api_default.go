@@ -280,9 +280,10 @@ func (p configPublication) publishConfig(ctx context.Context, workspace string, 
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	// The home lock serializes Thras writers. For existing files, the final
-	// comparison and rename are separate syscalls: POSIX rename cannot CAS
-	// against an inode changed by an editor that ignores the lock.
+	// Ticket 02 shortcut: the home lock serializes cooperating Thras saves.
+	// Existing-file replacement is atomic, but not compare-and-swap: a
+	// writer ignoring the lock can edit between the final check and rename.
+	// Missing-file publication still uses an atomic no-replace rename.
 	err = p.replace(dir, name, current.file == nil)
 	if errors.Is(err, unix.EEXIST) {
 		return ErrConfigConflict

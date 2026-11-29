@@ -1,6 +1,6 @@
 # M9.1 — TUI startup and saved default routes
 
-**Status:** Planned / ready-for-agent · **Revision:** 1.0 · **Evidence:** Not yet collected
+**Status:** In progress · **Revision:** 1.1 · **Evidence:** [Partial offline verification](../spec/0001-go-coding-harness/ats.md#m91--tui-startup-and-saved-default-routes)
 
 [Working specification](../../.scratch/tui-startup-onboarding/spec.md) · [PRD PR-10](../spec/0001-go-coding-harness/prd.md) · [SRS SR-11](../spec/0001-go-coding-harness/srs.md#sr-11) · [FSD §7.4](../spec/0001-go-coding-harness/fsd.md#74-tui-startup-and-saved-default-routes) · [ATS acceptance](../spec/0001-go-coding-harness/ats.md#m91--tui-startup-and-saved-default-routes) · [ADR 0025](../adr/0025-separate-tui-setup-defaults-from-session-authority.md)
 
@@ -14,12 +14,12 @@
 
 ## Observable acceptance criteria
 
-All criteria below are planned, not passed. The [ATS section](../spec/0001-go-coding-harness/ats.md#m91--tui-startup-and-saved-default-routes) contains the scenario details and requirement mapping.
+No criterion is marked passed at milestone level; ticket 02 verified the direct API subset offline. The [ATS section](../spec/0001-go-coding-harness/ats.md#m91--tui-startup-and-saved-default-routes) contains the scenario details and requirement mapping.
 
 - **M9.1-AC-01 — Entry and compatibility:** real PTYs prove both entrypoints; non-TTY subprocesses fail without effects; help/subcommands and CLI JSON/JSONL remain compatible.
 - **M9.1-AC-02 — Setup before session:** missing/invalid defaults or credentials produce usable setup with a locked composer, no journal/session/writer/worktree effect and no automatic browser/catalog/inference request. Ambient API credentials alone do not select a TUI route implicitly.
 - **M9.1-AC-03 — Account lifecycle:** fake adapters prove explicit ChatGPT login, persistence/restart, cancel/error/drain/exit, provider-specific API guidance and redaction; login alone does not select/save a default.
-- **M9.1-AC-04 — Durable defaults:** initial completion saves before session open; restart reuses the exact route. Independent before/after reads prove preserving writes, safe creation, concurrent-change detection and fail-closed trust/permission/publication errors. Failed saves stay setup; a later session-open failure does not erase a successful save.
+- **M9.1-AC-04 — Durable defaults:** initial completion saves before session open; restart reuses the exact route. Independent before/after reads prove preserving writes, atomic no-clobber creation, serialization of cooperating Thras saves, change detection through the final version check and fail-closed trust/permission/publication errors. Only writers ignoring the lock can race existing-file replacement between the final check and rename. Failed saves stay setup; a later session-open failure does not erase a successful save.
 - **M9.1-AC-05 — Independent route actions:** explicit invocation flags are not persisted; later Save as default neither opens nor repins a session, and Open new session does not save. Account/default drift never silently substitutes another identity.
 - **M9.1-AC-06 — Resume, errors and authority:** shared pin/lease/recovery and direct/nested/child/command/Git approval regressions remain intact. No automatic fallback, prompt retry or inferred editing authorization follows setup or repair. Remote rejection is not treated as a remotely verified connection.
 
