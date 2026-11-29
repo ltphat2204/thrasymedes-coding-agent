@@ -4,7 +4,7 @@
 
 **Blocked by:** 02 — Complete API setup and safely save a default model route.
 
-**Status:** claimed
+**Status:** resolved
 
 **Traceability:** M9.1-AC-01/05/06; START-01/02/05/06; user stories 6, 28, 30–36, 38–40.
 
@@ -22,3 +22,9 @@
 - `TestStartupRecoveryProductionProviderRejection` runs the executable through a PTY against a loopback 401 with a raw-detail canary. It verifies one failed attempt, safe terminal and journal output, and no fallback, retry, catalog/probe, browser action, replacement journal or default write. Red first: the failed attempt had a safe diagnostic but lacked explicit recovery guidance.
 - Focused startup/resume/provider/auto-write CLI tests and `go test ./internal/...` passed offline. Existing focused tests cover ChatGPT account drift with fake adapters, API credential mismatch, human gates, durable/unknown edits, sentinel preservation, and authorization boundaries. The two new tests also passed under `go test -race` (the test harness is race-instrumented, not its separately built production subprocess).
 - Gaps: the full `go test ./...` attempt exceeded the 120-second bound; no full-suite pass is claimed. The new actual-binary wire rejection case covers a trusted custom route; it does not exercise live provider behavior or re-run every provider-specific rejection through the actual binary. No live provider activity was performed.
+
+## Answer
+
+Resolved with pinned resume unchanged and recovery made explicit. The production CLI and TUI retain the session's original endpoint, account and model after the default changes. Reopen and refusal checks leave the journal and session inventory unchanged and send no provider requests. A loopback 401 yields one safely reported failed attempt, without fallback or replay. The TUI points users to explicit route/account actions and a fresh instruction, and distinguishes local readiness from remote verification.
+
+On the integration merge, `GOPROXY=off GOSUMDB=off go test ./cmd/thras -run 'Startup|Resume|Provider|AutoWrite' -count=1` and `GOPROXY=off GOSUMDB=off go test ./internal/...` passed. Durable/unknown outcomes, gates and authorization boundaries rely on existing focused regressions, not a new end-to-end replay of every case. The production rejection evidence is limited to the trusted custom route; no full-suite or live-provider pass is claimed. Cross-slice acceptance remains with ticket 07.

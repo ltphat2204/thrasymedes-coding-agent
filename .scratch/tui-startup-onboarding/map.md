@@ -26,6 +26,8 @@ Acceptance source: [ATS M9.1](../../docs/spec/0001-go-coding-harness/ats.md#m91-
 - Persisted credentials, default model routes and session pins remain separate; no ticket authorizes live provider operations, permission changes, a release or pilot activity.
 - [01 resolved — Bare entry and pre-session setup](issues/01-open-tui-with-pre-session-setup.md#answer): Offline production PTYs verified fresh chat and side-effect-free setup for both entrypoints. The answer records the remaining line-oriented regression coverage gaps. Ticket 02 is now unblocked.
 
+- [06 resolved — Pinned resume and explicit recovery](issues/06-preserve-resume-and-explicit-provider-recovery.md#answer): Production CLI/TUI retain the original pin after default changes; a loopback rejection fails once without fallback or replay. Focused offline integration tests passed; ticket 07 owns cross-slice acceptance.
+
 ## Fog
 
 - No unapproved product questions are required to begin ticket 01. Implementation findings that would change the approved behavior must be raised explicitly rather than silently weakening the contract.
