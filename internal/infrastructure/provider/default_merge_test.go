@@ -32,8 +32,8 @@ func TestCompetingDefaultsRejectedAndReplaced(t *testing.T) {
 				workspace, _ := configFixture(t, original+string(model))
 				t.Setenv("FIXTURE_KEY", "custom-test-credential")
 				cfg, err := LoadCustomConfig(workspace)
-				if !errors.Is(err, modelroute.ErrAmbiguousDefault) {
-					t.Fatalf("loader did not reject ambiguity: %v", err)
+				if err != nil {
+					t.Fatalf("loader rejected route settings based on competing defaults: %v", err)
 				}
 				routes := cfg.SelectionConfig()
 				if _, found, err := routes.ResolveRoute("", false); !found || !errors.Is(err, modelroute.ErrAmbiguousDefault) {

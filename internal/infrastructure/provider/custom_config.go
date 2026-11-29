@@ -29,11 +29,7 @@ func LoadCustomConfig(workspace string) (*CustomConfig, error) {
 		return nil, err
 	}
 	defer tree.close()
-	config, err := decodeCustomConfig(tree.data)
-	if err == nil && (*modelroute.Config)(config).DefaultCount() > 1 {
-		return config, modelroute.ErrAmbiguousDefault
-	}
-	return config, err
+	return decodeCustomConfig(tree.data)
 }
 
 // Decode the document without evaluating the default choice so a reviewed
