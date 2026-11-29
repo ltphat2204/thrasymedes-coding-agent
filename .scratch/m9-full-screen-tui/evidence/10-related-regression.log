@@ -1,0 +1,6 @@
+ok  	thrasymedes/cmd/thras	67.355s
+ok  	thrasymedes/internal/app	2.664s
+ok  	thrasymedes/internal/infrastructure/session	2.074s
+ok  	thrasymedes/internal/infrastructure/sessionruntime	5.946s
+?   	thrasymedes/internal/presentation/tui	[no test files]
+?   	thrasymedes/internal/usecase/session	[no test files]

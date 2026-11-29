@@ -42,6 +42,9 @@ type WorkflowDependencies struct {
 	ExactWorkspace  func(string) (string, error)
 	ReadManifest    func(workspace, path string) ([]byte, error)
 	InspectWorkflow func(id, task string, identity WorkspaceIdentity) (values.Header, values.WorkflowHistory, error)
+	// InspectState returns only the last validated ticket.workflow.state receipt,
+	// not arbitrary journal access. Use cases own its private state schema.
+	InspectState    func(id string, identity WorkspaceIdentity) (values.Header, Record, error)
 	ReviewedChanges func(Journal, Workspace) ([]ReviewedChange, error)
 
 	// Session construction still attaches the later-ticket delegation extension.

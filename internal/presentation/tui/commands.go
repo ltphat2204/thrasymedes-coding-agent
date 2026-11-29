@@ -29,18 +29,28 @@ func localCommands() []localCommand {
 		{"/login", "Sign in to ChatGPT in the browser (idle only)", func(m *model) tea.Cmd { return m.login() }},
 		{"/sessions", "Browse a bounded saved-session list (idle only)", func(m *model) tea.Cmd { return m.browseSessions() }},
 		{"/provider", "Inspect account and pinned route; choose a new session (idle only)", func(m *model) tea.Cmd { return m.browseProvider() }},
+		{"/workflow", "Inspect workflow and exact commit gate; /workflow RUN_ID selects work (idle only)", func(m *model) tea.Cmd { return m.browseWorkflow() }},
 	}
 	return append(commands, inspectionCommands()...)
 }
 
 func (m *model) dispatchLocal(prompt string) tea.Cmd {
 	command := strings.TrimSpace(prompt)
-	if fields := strings.Fields(command); len(fields) > 1 && fields[0] == "/trace" {
-		if len(fields) != 2 {
-			m.screen.Append("Usage: /trace [REFERENCE] (not sent to model)")
-			return nil
+	if fields := strings.Fields(command); len(fields) > 1 {
+		switch fields[0] {
+		case "/trace":
+			if len(fields) != 2 {
+				m.screen.Append("Usage: /trace [REFERENCE] (not sent to model)")
+				return nil
+			}
+			return m.inspectTraces(fields[1])
+		case "/workflow":
+			if len(fields) != 2 {
+				m.screen.Append("Usage: /workflow [RUN_ID] (not sent to model)")
+				return nil
+			}
+			return m.browseWorkflowRun(fields[1])
 		}
-		return m.inspectTraces(fields[1])
 	}
 	for _, entry := range localCommands() {
 		if command == entry.name {

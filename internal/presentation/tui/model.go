@@ -213,6 +213,8 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case providerChosen:
 		m.selectProvider(v)
 		return m, nil
+	case workflowCommitFinished:
+		return m, m.finishWorkflowCommit(v)
 	case sessionChosen:
 		m.switchSession(v.session)
 		return m, nil

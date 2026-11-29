@@ -75,6 +75,17 @@ func CommitProposal(ctx context.Context, req CommitRequest, deps Dependencies) (
 		return gate, err
 	}
 	defer log.Close()
+	return commitProposalHeld(ctx, req, deps, workspace, info, log)
+}
+
+// commitProposalHeld is shared by CLI journal acquisition and a presentation
+// already holding the single-controller journal. Neither path bypasses Git,
+// review evidence, mutation leases, freshness or durable publication checks.
+func commitProposalHeld(ctx context.Context, req CommitRequest, deps Dependencies, workspace string, info WorkspaceIdentity, log Journal) (Gate, error) {
+	var gate Gate
+	if err := ctx.Err(); err != nil {
+		return gate, err
+	}
 	if err := deps.VerifyWorkspace(log.Metadata(), workspace, info); err != nil {
 		return gate, err
 	}
