@@ -1,0 +1,64 @@
+{
+  "version": "1.0",
+  "readiness": "blocked",
+  "candidateRevision": "2683829b83a81de39d1ba652017bdb674a6cbe9a",
+  "harnessRevision": "83e413cf4927cb17f36150ee3797198de425a046",
+  "platform": "darwin/arm64 macOS 26.6.2 (25G83)",
+  "profile": "m9-offline: custom loopback Chat Completions / m9-fixture / fixture-model; not a confirmed live identity",
+  "liveOperator": null,
+  "liveProviderProfile": null,
+  "liveAuthorization": false,
+  "m9Acceptance": "pending (both ACs)",
+  "files": [
+    {
+      "path": "/tmp/thras-m9-11-artifact.zYYC22/thras-pinned",
+      "sha256": "6941684ff88732454283ba1c476374a57870baec85bf620ba078cb34ecfdc269"
+    },
+    {
+      "path": "/tmp/thras-m9-11-artifact.zYYC22/thras-pinned-rebuilt",
+      "sha256": "6941684ff88732454283ba1c476374a57870baec85bf620ba078cb34ecfdc269"
+    },
+    {
+      "path": "/tmp/thras-m9-11-artifact.zYYC22/source.tar",
+      "sha256": "366ec84b5a584ef0f515892f8554c58768eadd3a14b81dbcb144471ae505d2f7"
+    },
+    {
+      "path": "/tmp/thras-m9-11-artifact.zYYC22/BUILD.txt",
+      "sha256": "7a6101a32512c237502eaf3f15e59e86bec8f5c8298e2b724505e858e84717c1"
+    },
+    {
+      "path": "/tmp/thras-m9-11-artifact.zYYC22/final-pinned/safety.log",
+      "sha256": "09ccbdaabc882ca5b7028284b89170b18db13171559870875be6ca5f8a6d8486"
+    },
+    {
+      "path": "/tmp/thras-m9-11-artifact.zYYC22/final-pinned/oracle-regression.log",
+      "sha256": "87353fc8c7662643bbf521d2757343b0d3fc8f006dce5cc0e262033c78ccf76d"
+    },
+    {
+      "path": "/tmp/thras-m9-11-artifact.zYYC22/harness-race-pinned.log",
+      "sha256": "169315ecf130020dd1614607b3c7d5660d7cd5212972e2daf399c7fb10a20580"
+    },
+    {
+      "path": "/tmp/thras-m9-11-artifact.zYYC22/default-harness-regression.log",
+      "sha256": "0794a41eaa3b6d890fa6b326b712e51f3920df204394da4fa6da870553f885fb"
+    },
+    {
+      "path": "/tmp/thras-m9-11-artifact.zYYC22/runner-tests.log",
+      "sha256": "4bae6747869805b89cc1b7a0dbe9659c3ae44a73eda3cbeb9b4f738daae99f2c"
+    },
+    {
+      "path": "/tmp/thras-m9-11-artifact.zYYC22/oracle-calibration/calibration.json",
+      "sha256": "600d881a2758fcda1c6e52bc2187e689d59877ac0c1641dc9ab4944f7346eb44"
+    },
+    {
+      "path": "/tmp/thras-m9-11-artifact.zYYC22/FILES.sha256",
+      "sha256": "5c19f8393bad7cc78e1a82b99bdf9c1b832bededf557434fabc30a946a63540a"
+    }
+  ],
+  "retention": {
+    "binary": "/Users/ltphat/.thras-m9-11-preflight.zYYC22/thras-pinned",
+    "archive": "/Users/ltphat/.thras-m9-11-preflight.zYYC22/preflight.tar.gz",
+    "archiveSHA256": "11c4b9da1a0e2b73edc759d48de11ea4b921e1550b50585ccc4c2b5a2980696c",
+    "note": "Archive contains raw logs, fixture snapshots, both final matching builds and source archive; original /tmp paths are execution locations, not guaranteed permanent storage."
+  }
+}

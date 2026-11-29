@@ -19,6 +19,6 @@ Use `NNNN-short-title.md` with the next unused four-digit number for new files. 
 | M6 | [Personalization, adaptive engineering workflow and Git approvals](0007-workflow-and-git-approvals.md) |
 | M7 | [Lightweight coding delegation B](0008-lightweight-delegation.md) |
 | M8 | [Level 1 internal pre-pilot benchmark and core stabilization](0009-internal-benchmark.md) — passed |
-| M9 | [Required full-screen TUI](0011-full-screen-tui.md) |
+| M9 | [Required full-screen TUI](0011-full-screen-tui.md) — offline artifact preflight blocked on human profile/isolation confirmation; internal acceptance pending |
 | M8.5 | [Level 2 small developer pilot (TUI first)](0010-developer-pilot.md) |
 | M10+ | [Explicit target C: parallel coding agents](0012-parallel-coding-agents.md) |
