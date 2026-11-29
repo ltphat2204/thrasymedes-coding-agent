@@ -21,7 +21,7 @@ func TestTUIWorkflowExactReviewDenialUsesHeldSession(t *testing.T) {
 	server, calls := workflowOfflineServer(t)
 	p := startTUI(t, c.cliFixture, server.URL, resumeTUIArgs(source))
 	p.keys("/workflow\r")
-	p.see("Workflow")
+	p.see("Workflow · r review exact pending commit")
 	p.keys("r")
 	p.see("Read full review")
 	p.keys("\x1b[F")

@@ -69,6 +69,22 @@ func startTUI(t *testing.T, c cliFixture, server string, configure ...func(*exec
 		_ = master.Close()
 		_ = slave.Close()
 		<-p.readDone
+		if os.Getenv("M9_PREFLIGHT_EVIDENCE") != "" && os.Getenv("M9_PREFLIGHT_BINARY") != "" {
+			p.mu.Lock()
+			raw := p.raw.String()
+			p.mu.Unlock()
+			file, err := os.CreateTemp(c.home, "pty-*.log")
+			if err != nil {
+				t.Error(err)
+			} else {
+				_, err = file.WriteString(raw)
+				_ = file.Close()
+				if err != nil {
+					t.Error(err)
+				}
+				t.Logf("retained production PTY: %s argv=%q", file.Name(), p.cmd.Args)
+			}
+		}
 	})
 	go func() { p.exited <- p.cmd.Wait(); close(p.processDone) }()
 	go func() {
