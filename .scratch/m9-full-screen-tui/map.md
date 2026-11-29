@@ -20,6 +20,8 @@ The [working spec](spec.md) and individually numbered [issues](issues/) define d
 
 - Tickets 05/06 were merged separately with `--no-ff`, retaining additive map/startup changes. [Combined production TUI/auto-write, core race, grant-drop tracer and boundary verification](05-06-integration-evidence.md) passes; broad vet retains eight known diagnostics in unchanged files.
 
+- [07 — provider identity and new-session route selection](issues/07-select-provider-route.md): `/provider` distinguishes active saved ChatGPT identity from the current session's non-secret pinned route. Explicit provider/endpoint + model selection creates a new shared session with per-edit approval; failed selection preserves the original invocation, while stale-account selection and mismatched resume refuse without fallback or inference. Five production PTY scenarios and repeated race verification cover route evidence, unchanged old history, broker effects/denial, leases and terminal restoration. [TDD/evidence and parallel-account integration guard handoff](07-provider-evidence.md). No live M9 acceptance claimed.
+
 ## Fog
 
 - Tickets 03/04 were merged separately and their shared run/model lifetime reviewed; [focused integration verification](03-04-integration-evidence.md) passes. Offline toolkit, streaming/review, Stop and ID-based resume evidence do not establish release-binary preflight or real-task M9 acceptance; see the remaining tickets and [milestone](../../docs/milestones/0011-full-screen-tui.md).

@@ -48,7 +48,7 @@ func entrypointWithBrowser(args []string, stdout, stderr io.Writer, transport ht
 	resources := resourceadapter.Dependencies()
 	dependencies.Guidance, dependencies.Memory, dependencies.CheckTimeout = resources.Sources, resources.Memory, resources.CheckTimeout
 	if len(args) > 0 && args[0] == "tui" {
-		return tui.Run(ctx, args[1:], stdout, stderr, transport, dependencies)
+		return tui.Run(ctx, args[1:], stdout, stderr, transport, dependencies, tui.Options{Management: provider.Management(transport, browser, dependencies)})
 	}
 	return cli.Run(ctx, args, stdout, stderr, transport, browser, github.GHAdapter{}, cli.RunOptions{
 		Session: dependencies, Resources: resources,

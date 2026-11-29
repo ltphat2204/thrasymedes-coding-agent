@@ -11,14 +11,17 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"golang.org/x/term"
 
+	management "thrasymedes/internal/usecase/provider"
 	core "thrasymedes/internal/usecase/session"
 )
 
 const usage = "Usage: thras tui [--resume SESSION_ID] [--provider openai|chatgpt | --endpoint ENDPOINT] [--model MODEL] [--workflow auto|direct] [--workspace direct|worktree] [--auto-write (fresh sessions only)]"
 
+type Options struct{ Management management.Management }
+
 // Run owns presentation lifetime; shared Open/Turn/Close remain the only agent
 // lifecycle. In particular Close must not race an active Turn.
-func Run(ctx context.Context, args []string, stdout, stderr io.Writer, transport http.RoundTripper, deps core.Dependencies) int {
+func Run(ctx context.Context, args []string, stdout, stderr io.Writer, transport http.RoundTripper, deps core.Dependencies, options Options) int {
 	flags := flag.NewFlagSet("tui", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
 	cfg := core.Config{Dependencies: deps, Transport: transport, OpenAIKey: os.Getenv("OPENAI_API_KEY"), ProjectCheck: os.Getenv("THRAS_PROJECT_CHECK")}
@@ -81,6 +84,8 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer, transport
 		m.screen.Append("Session auto-write: direct main-agent edits only. All other gates unchanged.")
 	}
 	controller = m
+	m.providers = options.Management
+	m.configureProvider(cfg)
 	m.querySessions = func() (core.SavedSessionPage, error) {
 		return core.ListSavedSessions(ctx, deps, 20)
 	}

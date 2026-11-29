@@ -10,6 +10,7 @@ import (
 
 	"thrasymedes/internal/domain/textsafe"
 	"thrasymedes/internal/usecase/agent"
+	management "thrasymedes/internal/usecase/provider"
 	core "thrasymedes/internal/usecase/session"
 )
 
@@ -34,6 +35,8 @@ type model struct {
 	pending         *approval
 	reviewFocused   bool
 	secondary       localView
+	providers       management.Management
+	openProvider    func(string, string) (*core.Session, error)
 	querySessions   func() (core.SavedSessionPage, error)
 	openSaved       func(core.SavedSession) (*core.Session, error)
 	width, height   int
@@ -196,6 +199,9 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return m, cmd
 			}
 		}
+	case providerChosen:
+		m.selectProvider(v)
+		return m, nil
 	case sessionChosen:
 		m.switchSession(v.session)
 		return m, nil

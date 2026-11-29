@@ -26,6 +26,7 @@ func localCommands() []localCommand {
 			return nil
 		}},
 		{"/sessions", "Browse a bounded saved-session list (idle only)", func(m *model) tea.Cmd { return m.browseSessions() }},
+		{"/provider", "Inspect account and pinned route; choose a new session (idle only)", func(m *model) tea.Cmd { return m.browseProvider() }},
 	}
 }
 
