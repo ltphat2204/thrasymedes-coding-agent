@@ -25,5 +25,8 @@
 | Opt into independent investigation, scoped edits, and fresh review in one workspace | [SR-08](srs.md#sr-08) | [FSD §14.4](fsd.md#144-lightweight-coding-subagents--core-b-adr-0006) | [ATS M7](ats.md#m7--lightweight-coding-delegation-b) |
 | Verify the CLI, accept the TUI internally, then start a small TUI-first pilot | SR-09, SR-10 | ATS §21; ADR 0022 | ATS M8 → M9 → M8.5 |
 | Inspect the same session and approval gates in the TUI | SR-09 | FSD §7 | ATS M9 |
+| Open the TUI directly, complete connection setup and reuse an explicit saved default (planned) | [SR-11](srs.md#sr-11) | [FSD §7.4](fsd.md#74-tui-startup-and-saved-default-routes) | [ATS M9.1](ats.md#m91--tui-startup-and-saved-default-routes) |
+
+The [startup working specification](../../../.scratch/tui-startup-onboarding/spec.md) is ready-for-agent. It updates this existing feature context rather than introducing a second product specification; implementation tickets and evidence are separate.
 
 For the accepted architectural decisions, see the [RFC decision index](rfc.md#accepted-decisions).

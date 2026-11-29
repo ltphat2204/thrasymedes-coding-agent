@@ -25,6 +25,7 @@ See the [feature index](README.md) for the product scope, requirements, architec
 - [ADR-0022](../../adr/0022-verify-tui-before-the-developer-pilot.md) · Finish M8, verify the TUI internally, then run the developer pilot
 - [ADR-0023](../../adr/0023-share-the-application-and-tool-broker-between-presentations.md) · Adopt Clean Architecture for the shared CLI and TUI core
 - [ADR-0024](../../adr/0024-scope-session-auto-write-to-direct-edits.md) · Scope session auto-write to direct edits
+- [ADR-0025](../../adr/0025-separate-tui-setup-defaults-from-session-authority.md) · Separate planned pre-session TUI setup and saved defaults from session authority
 
 The four interview decisions referenced as ADR-011 through ADR-014 in RFC v0.9 are recorded here as ADR-0003 through ADR-0006 in repository order.
 

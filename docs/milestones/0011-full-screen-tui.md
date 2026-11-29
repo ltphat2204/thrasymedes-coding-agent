@@ -1,10 +1,14 @@
 # M9 — Required full-screen TUI
 
-**Status:** Administratively closed for `v0.1.0-alpha.1` by maintainer-requested WAIVER / deferred live gate; live acceptance not demonstrated · **Revision:** 1.8
+**Status:** Administratively closed for `v0.1.0-alpha.1` by maintainer-requested WAIVER / deferred live gate; live acceptance not demonstrated · **Revision:** 1.9
 
 [ATS milestone](../spec/0001-go-coding-harness/ats.md#m9--required-full-screen-tui) · [Working spec](../../.scratch/m9-full-screen-tui/spec.md) · [ADR 0022](../adr/0022-verify-tui-before-the-developer-pilot.md) · [ADR 0024](../adr/0024-scope-session-auto-write-to-direct-edits.md)
 
 Start after [M8 CLI exit](0009-internal-benchmark.md). Actual internal acceptance—not administrative closure—opens [M8.5](0010-developer-pilot.md); external feedback is not an M9 prerequisite.
+
+## Planned post-alpha startup follow-up
+
+[M9.1 — TUI startup and saved default routes](0013-tui-startup-and-saved-default-routes.md) separately plans bare-command entry, pre-session connection setup and explicit default persistence under [ADR 0025](../adr/0025-separate-tui-setup-defaults-from-session-authority.md). Its [working specification](../../.scratch/tui-startup-onboarding/spec.md) is ready-for-agent, not implemented. Acceptance is in [ATS M9.1](../spec/0001-go-coding-harness/ats.md#m91--tui-startup-and-saved-default-routes). This follow-up does not reopen the resolved alpha tickets, claim their deferred live criteria passed or alter the waiver below.
 
 ## Administrative closure and release exception
 

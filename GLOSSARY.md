@@ -115,6 +115,13 @@ The ChatGPT account the developer has explicitly selected for plan-backed reques
 **Model route**:
 The combination of a service endpoint, provider account, and model selected for a session. The same model name on another account or endpoint is a different route.
 
+**Default model route**:
+The developer's explicitly saved model route for new sessions without an invocation override. Changing it does not change the route pinned to an existing session.
+_Avoid_: Last-used model, remembered login
+
+**Connection setup**:
+The developer's selection of a model route and provision of its local access prerequisites before starting a new session. Completing setup does not establish that the provider accepts the credentials or supports the selected model and tools.
+
 **Local input ceiling**:
 The maximum input Thrasymedes will submit on a model route whose limits are not known. It is not a claim about what the service accepts.
 
