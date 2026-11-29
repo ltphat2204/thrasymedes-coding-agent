@@ -1,267 +1,167 @@
 # Thrasymedes
 
-Thrasymedes is a local-first coding agent written in Go for macOS developers working in TypeScript and JavaScript repositories. The `thras` CLI reads workspace files, proposes edits, requests project checks, and resumes sessions without replaying actions.
+An open-source, MIT-licensed coding agent for your terminal, written in Go. `thras` helps you explore a codebase, review proposed edits, fix bugs and resume work across sessions. It is built for macOS developers, with TypeScript/JavaScript project support.
 
-## Status
+Use a full-screen TUI or a line-oriented CLI. Both share the same agent loop, provider routing, file-access rules, approvals and durable session history—not separate permission models.
 
-The M0 CLI is implemented and [verified with a scripted provider](evals/bug-04/m0-evidence.md). The [live BUG-04 trial](evals/bug-04/live-m0.md) is still required to pass M0. [M1](docs/milestones/0002-provider-management.md) adds provider management. The first slice (ChatGPT sign-in, live model listing and new sessions) is verified offline; live preview and BUG-04 acceptance are still open.
+**Alpha:** `v0.1.0-alpha.1` targets macOS on Apple Silicon (arm64). Start in a trusted, disposable workspace. M9 live TUI acceptance has **not been demonstrated**: the remaining acceptance tickets were administratively closed by a maintainer-requested waiver/deferred live gate, not passing tests. This release exception does not open the developer pilot. [Acceptance disposition](docs/milestones/0011-full-screen-tui.md).
 
-## System overview
+## What you can do
 
-- The Go agent loop streams OpenAI Responses and records private session events for inspection and resume.
-- The Tool Broker scopes file access and requires per-edit approval by default; fresh sessions may explicitly opt into direct main-agent auto-write. Project checks retain their own approval gates. [Code Mode](docs/milestones/0003-code-mode.md) uses the same broker for each nested action.
-- Approved edits record private workspace checkpoints. Optional managed Git worktrees isolate tasks on separate branches. Commit, push, and pull request workflows remain future work.
-- Context compaction and opt-in TypeScript navigation are available. The [M9 offline TUI slice](.scratch/m9-full-screen-tui/02-stream-review-evidence.md) adds streaming chat and exact action review; broader TUI views and internal live acceptance remain pending.
+- Chat with streaming progress, inspect changes before approving them, and stop active work.
+- Read workspace files, make scoped edits, inspect attributable diffs and restore matching checkpoints.
+- Resume a saved session without automatically replaying tools or inheriting auto-write consent.
+- Use ChatGPT sign-in, an OpenAI API key, or a configured OpenAI-compatible Chat Completions endpoint.
+- Inspect context and tool traces; use optional skills, memory, managed worktrees, serial ticket workflows and lightweight delegation.
+- Review separate commit and push proposals. Pull requests are a read-only handoff for manual creation, not automatically opened.
 
-Model requests will go to the configured provider. Workspace and session operations are designed to run locally.
+## Install
 
-## Repository layout
+### macOS arm64 release
 
-| Path | Purpose |
-|---|---|
-| [`cmd/thras/`](cmd/thras/) | Go entry point for the `thras` executable |
-| [`docs/spec/0001-go-coding-harness/`](docs/spec/0001-go-coding-harness/README.md) | Feature index, use cases, and RFC, PRD, SRS, SAD, FSD, and ATS |
-| [`docs/adr/`](docs/adr/) | Accepted architecture decisions |
-| [`docs/milestones/`](docs/milestones/README.md) | Delivery milestones and acceptance criteria |
-| [`evals/`](evals/) | Benchmark catalog, pinned BUG-04 fixture, and acceptance evidence |
-| [`AGENTS.md`](AGENTS.md) | Repository conventions and pointers to agent configuration |
-
-Runtime packages live under [`internal/`](internal/). The [SAD](docs/spec/0001-go-coding-harness/sad.md) describes the intended package boundaries. The [ATS](docs/spec/0001-go-coding-harness/ats.md) defines acceptance scenarios and the internal benchmark and developer pilot.
-
-## Run the CLI
-
-Requires Go 1.25 or newer. Run `go install ./cmd/thras` from this checkout and put the Go bin directory on `PATH` (`$(go env GOPATH)/bin` by default). Then, from a trusted disposable workspace with `OPENAI_API_KEY` set:
+Requires macOS on Apple Silicon, `tar`, and [GitHub CLI](https://cli.github.com/) for this download example. Release downloads require repository access until the repository is public; authenticate with `gh auth login` if needed. No Homebrew formula or installer script is provided.
 
 ```sh
-thras run --output jsonl 'Review and fix the bug'
-thras chat
-thras resume SESSION_ID
+mkdir -p thras-download && cd thras-download
+gh release download v0.1.0-alpha.1 \
+  --repo ltphat2204/thrasymedes-coding-agent \
+  --pattern 'thras_v0.1.0-alpha.1_darwin_arm64.tar.gz' \
+  --pattern 'checksums.txt'
+shasum -a 256 -c checksums.txt
+tar -xzf thras_v0.1.0-alpha.1_darwin_arm64.tar.gz
+mkdir -p "$HOME/.local/bin"
+install -m 755 thras "$HOME/.local/bin/thras"
+export PATH="$HOME/.local/bin:$PATH"
+thras --help
 ```
 
-### Full-screen TUI — streaming, exact review, Stop, resume and local commands
+Only extract/install if checksum verification succeeds. Add the `PATH` export to your shell profile to keep it across terminals. The checksum verifies downloaded bytes against the release manifest; it is not an independent code signature or a live acceptance result.
 
-`thras tui` is an explicit alternative to the line-oriented CLI. It requires a TTY on both stdin and stdout and uses the same session lifecycle, provider and Tool Broker. For example, from a trusted disposable workspace:
+The alpha binary is not Developer ID signed or notarized. If macOS blocks a downloaded copy, review and allow only this trusted executable in **System Settings → Privacy & Security**, or build from source. Do not disable Gatekeeper globally.
+
+### From source
+
+Requires Git, **Go 1.25 or newer**, and the macOS compiler toolchain (Xcode Command Line Tools) for cgo/Code Mode. Source access is required; this module uses a local module path, so install from a checkout rather than `go install github.com/...@latest`.
 
 ```sh
-thras tui --provider openai --workflow direct
-thras tui --resume SESSION_ID
+git clone https://github.com/ltphat2204/thrasymedes-coding-agent.git
+cd thrasymedes-coding-agent
+git checkout v0.1.0-alpha.1
+go install ./cmd/thras
+export PATH="$(go env GOPATH)/bin:$PATH"
+thras --help
 ```
 
-Like `chat`, submitting a prompt calls the selected provider. This is not an offline provider mode. Options in this slice are `--resume SESSION_ID`, `--provider`, `--endpoint`, `--model`, `--workflow auto|direct`, `--workspace direct|worktree`, and `--auto-write` (fresh sessions only). Project checks use the existing `THRAS_PROJECT_CHECK` configuration and permission gates.
+## Connect a provider
 
-**Optional auto-write:** start a fresh session with `thras tui --auto-write`, `thras chat --auto-write`, or `thras run --auto-write 'task'`. The shared broker authorizes only otherwise-valid direct main-agent file edits; it records session authorization rather than a human approval, retains checkpoints and durable outcomes, and shows completed before/after changes. The TUI status identifies the active edit mode. Nested Code Mode and child-session edits, restore, commands and Git retain their existing policy. The flag is not a saved default: resume (including switching to a saved session) returns to per-edit approval, and combining `--auto-write` with resume is refused. `--non-interactive` still blocks actions that need individual approval; it does not revoke an explicit auto-write grant.
+Choose one route. Inference requires network access to that provider and a model supporting the required streaming/tool protocol. Thrasymedes does not include a model or a free inference service.
 
-Resume by ID from the original workspace retains the saved provider/account/model route and exclusive session ownership; a busy session is refused, not taken over. Reopening alone starts no turn, advances no human gate, and replays no action. Missing tool results are shown as **unknown**, never assumed successful or automatically retried or rolled back: inspect the workspace before giving a fresh instruction. Conversation history is restored for the next instruction and remains readable in the CLI; a historical-transcript view is not part of this slice.
+### ChatGPT sign-in
 
-- **Enter** submits composer input only while idle; during a turn it cannot approve or enqueue another turn. Continue drafting while the turn streams.
-- **Page Up / Page Down**, **Home / End** navigate the transcript without restarting a turn. Resize reflows retained text and preserves the draft.
-- A pending action names its call ID. **Ctrl-R** explicitly focuses its exact quoted pre/postimage or command and warning. **Esc** returns to the composer. Long reviews have their own scrolling; reach the end before approval is enabled. A too-small or canceled review cannot authorize an action.
-- Only in the focused review, **y** approves and **n** denies that one request. Pasted decisions are ignored. **Tab** enters an optional reason; `y`/`n` are then ordinary text, and **Enter / Tab** returns to decision focus without deciding. Reasons are labeled **local-only**: retained in the current UI, not written to the model conversation or durable approval receipt.
-- **Ctrl-S** requests Stop for the active turn without leaving the TUI. The status stays **stopping** until shared core cleanup returns a terminal outcome; cancellation does not undo effects. Inspect the transcript, then submit a fresh instruction to continue in the same session. Stop also cancels a pending review, is harmless at idle, and preserves the composer draft.
-- **`/help`** lists implemented local commands; unknown slash commands are refused locally, not sent to the model. **Esc** closes a secondary screen and returns to the transcript.
-- **`/sessions`**, while idle, browses up to 20 saved-session summaries from a bounded scan of at most 256 candidate headers. Use **↑ / ↓** and **Enter** to select a session; selection revalidates the saved workspace/route and exclusive ownership before releasing the current session. It submits no model turn, advances no gate, and returns to per-edit approval—even when selecting the original auto-write session again. A busy target leaves the current session intact. A truncated list is not a complete archive or a globally newest-session guarantee; use `thras tui --resume ID` for another known ID.
-- **Ctrl-D / Ctrl-C**, SIGINT and SIGTERM cancel active work and wait for its terminal outcome before closing the shared session and restoring the terminal.
-
-The bounded presentation bridge coalesces adjacent transient deltas and may cap a live preview, with a visible notice and reliable complete response/terminal-text fallback. Decisions and tool/turn outcomes are not discarded under pressure. Terminal controls and bidi controls in model/tool/review text render as escaped text. CLI commands and JSON/JSONL formats are unchanged.
-
-Production-entrypoint PTY evidence and limits: [streaming/review](.scratch/m9-full-screen-tui/02-stream-review-evidence.md), [Stop](.scratch/m9-full-screen-tui/03-stop-evidence.md), [resume/no replay](.scratch/m9-full-screen-tui/04-resume-evidence.md), [shared auto-write](.scratch/m9-full-screen-tui/05-auto-write-evidence.md), [local commands/session selection](.scratch/m9-full-screen-tui/06-commands-evidence.md), and [combined auto-write/switch verification](.scratch/m9-full-screen-tui/05-06-integration-evidence.md). This is deterministic offline development evidence, **not M9 live acceptance or pilot authorization**.
-
-### ChatGPT plan preview
-
-Use a separate, explicit route for new sessions without an OpenAI API key:
+An eligible ChatGPT account/workspace and provider preview access are required; availability is controlled by OpenAI. This route does not need `OPENAI_API_KEY` and does not fall back to API billing.
 
 ```sh
 thras accounts login openai
 thras models list --provider chatgpt
-thras run --provider chatgpt --model MODEL_ID 'Explain this code'
-thras chat --provider chatgpt --model MODEL_ID
+# Replace MODEL_ID with a model slug from the catalog:
+thras tui --provider chatgpt --model MODEL_ID
 ```
 
-Choose a listable slug from the first column. Listing fetches the current catalog but does not establish tool compatibility. `thras models probe --provider chatgpt --model MODEL_ID` explicitly requests one synthetic tool call without executing it; this uses plan capacity. You can also configure a named or default `chatgpt-plan:active` route as in the [configuration example](docs/spec/0001-go-coding-harness/fsd.md#15-configuration). It always uses the active account and fixed OpenAI origin. This route requires an eligible account/workspace and OpenAI preview access. Review plan and purchased-credit settings at [ChatGPT Settings → Usage](https://chatgpt.com/settings/usage); Thrasymedes does not control those settings or fall back to the API-key route. Access is renewed on the same registration when needed. `thras resume SESSION_ID` uses the saved ChatGPT account, endpoint, and model without consulting the catalog or requiring provider/model flags.
+Sign-in opens your browser. Model listing contacts the provider but does not prove tool compatibility; an optional `thras models probe --provider chatgpt --model MODEL_ID` makes a synthetic tool-call request and consumes capacity. Check your plan and purchased-credit settings at [ChatGPT Usage](https://chatgpt.com/settings/usage). Use `thras accounts logout openai` to disconnect locally; if remote revocation is unconfirmed, disconnect the app in ChatGPT settings too.
 
-Use `thras accounts list openai` to view saved non-secret account IDs and the active registration. `thras accounts use openai --account ACCOUNT_ID` explicitly activates a saved account; only that account is used for catalogs, refresh, and requests. `thras accounts login openai --new` saves another registration without replacing the current one. `thras accounts logout openai` revokes and clears only the active account's credentials and does not activate another; if remote revocation cannot be confirmed, disconnect the app in ChatGPT Settings. To reauthorize a saved account, first activate it with `thras accounts use openai --account ACCOUNT_ID`, then run `thras accounts login openai --account ACCOUNT_ID`. A session cannot be resumed under a different account; switch manually to its original account.
+### OpenAI API key
 
-**Sign-in and privacy.** The browser flow sends you to OpenAI for sign-in and consent. Thrasymedes keeps your verified account identifier, registration, and tokens in an owner-only local credential file under `thras/` in `XDG_CONFIG_HOME` (when absolute) or your platform's user configuration directory. The store must be outside the workspace. The account token goes to OpenAI for catalog and inference; the inference request includes your instructions, relevant conversation history, and broker results, which may contain workspace content. Private local session logs retain conversation and tool events, but not login tokens. Only run model requests with workspace content you are allowed to share. See [OpenAI’s privacy policy](https://openai.com/policies/privacy-policy/) and [ChatGPT sign-in terms](https://openai.com/policies/sign-in-with-chatgpt-terms/).
-
-### Custom Chat Completions endpoints
-
-Configure trusted endpoints in `~/.config/thras/config.yaml`. The file and its containing user directories must be owned by the current user and not writable by group or others; an in-workspace file cannot authorize a destination. Use HTTPS for remote endpoints or numeric loopback HTTP for local endpoints. Set each referenced environment variable to that endpoint's credential; do not put values in YAML or reuse references or key values across distinct custom origins.
-
-```yaml
-schema: thras.config/v1
-# Optional: model: {default_route: custom-a}
-providers:
-  lab-a: {kind: openai-chat-completions, base_url: http://127.0.0.1:8000/v1}
-  lab-b: {kind: openai-chat-completions, base_url: http://127.0.0.1:8001/v1}
-accounts:
-  gateway-a: {endpoint: lab-a, credential: 'env:LAB_A_KEY'}
-  gateway-b: {endpoint: lab-b, credential: 'env:LAB_B_KEY'}
-routes:
-  custom-a: {account: gateway-a, model: vendor/coding-model}
-  custom-b: {account: gateway-b, model: vendor/coding-model}
-  coding: {account: gateway-a, model: vendor/coding-model}
-```
-
-Replace the example model IDs with models that support Chat Completions streaming and the tools you intend to use. `thras models list --endpoint lab-a` fetches that endpoint's catalog, not its tool capabilities. `thras models probe --endpoint lab-a --model vendor/coding-model` makes one opt-in inference request to verify a synthetic tool call without executing it. A successful probe is evidence for that endpoint and model, not a guarantee for other tools or models. Select the endpoint and its model explicitly with `thras run --endpoint lab-a --model vendor/coding-model 'Explain this code'` or the equivalent `thras chat` flags. An explicit model ID works even when the endpoint does not support listing.
-
-Legacy `round_robin` routes are no longer supported. Selecting one explicitly or as `model.default_route` fails before network access with migration guidance; no member is selected and old cursor files are left untouched. Existing sessions created from a former pool still resume on their pinned account, endpoint, and model when that concrete route remains configured.
-
-If custom accounts share a provider limit, give them the same non-secret `quota_scope` in their account entries. Without one, the scope is the endpoint origin and configured account; the ChatGPT plan uses one app-wide scope. HTTP 429 and recognized inference-stream limits record a local observation, not a remaining-quota estimate. The CLI persists the cooldown across invocations using the same private local state. `Retry-After` accepts seconds or an HTTP date, capped at five minutes of local cooldown, with a one-second default and at most five seconds of inline waiting. A cooling selected route fails without switching to another endpoint; direct inference and probes cannot bypass a shared cooldown either. This is not a distributed quota tracker.
-
-An API-key invocation with no explicit model and no identifiable configured default can still start if the ambient YAML is malformed. Use `--provider openai` to explicitly ignore user route configuration. A selected named or configured default route never falls back on setup, authorization, or inference failure.
-
-Run `go test ./...` from the Thrasymedes checkout to verify the CLI without live credentials. See the [M3 BUG-04 evidence](evals/bug-04/m3-evidence.md) for the scripted compaction and crash/resume gate.
-
-`run` sends one instruction. `chat` starts a session and sends one turn per non-empty stdin line; EOF exits. `resume SESSION_ID` opens an existing session and waits for a new line before calling the model. Without an ID, `resume` selects the most recently written session in your state directory. Run it from the original workspace with the same `THRAS_PROJECT_CHECK` argv (or leave it unset if originally disabled). Omit `--provider` and `--model` to reuse the session’s pinned route. OpenAI API-key sessions require the original `OPENAI_API_KEY`; the header stores only an opaque fingerprint of that key. ChatGPT plan sessions require the original signed-in registration, not the original token. Both line commands stop on a failed, cancelled, or approval-blocked turn. They write prompts and the session ID to stderr. With `--output jsonl`, stdout streams task events; `--output json` returns an array of results for `chat` and `resume`, and one result for `run`. If `chat` or `resume` reaches EOF without a non-empty instruction, JSONL prints a `session.idle` status with the real session ID and JSON returns it as the sole array entry. No turn is created and no model is called. Structured setup and log failures are `cli.error` records with a `phase`, separate from task events.
-
-### Adaptive planning
-
-When routing selects investigation, specification, or ticket planning, the CLI drafts only those phases with read-only workspace tools. An investigation-only request returns findings without starting a writer. A draft that needs a concrete decision stops for clarification. Inspect the draft with `thras gate show ID`; to revise, reject it (or let it become stale) and use `thras resume --revise-plan 'feedback' SESSION_ID`. Approve the exact fingerprint with `thras gate approve ID plan_alignment FINGERPRINT`, then resume to start the first ready ticket. Changed planning inputs require a fresh draft. Edit, QA, commit, and push approvals remain separate.
-
-### Serial ticket workflows
-
-From the workspace, pass `thras workflow run --non-interactive workflow.json` a manifest with workspace-relative ticket/spec and standards files. Omit `--non-interactive` to allow ordinary terminal prompts for edits and, in plain directories, project checks. QA still requires a separate decision. In a conventional Git checkout, each edited and QA-accepted ticket pauses at a commit proposal before the next ticket or final completion. Use `thras commit approve --session IMPLEMENTATION_ID --fingerprint FINGERPRINT` from that checkout to execute just the reviewed commit, or leave it pending. Read-only tickets and plain-directory workflows require no commit.
-
-```json
-{
-  "standards": ["AGENTS.md"],
-  "tickets": [
-    {"id": "parser", "spec": "parser.md", "acceptance": ["Parse empty input"]},
-    {"id": "cli", "depends_on": ["parser"], "spec": "cli.md", "acceptance": ["Report empty input clearly"]}
-  ]
-}
-```
-
-The runner dispatches the first ready ticket in manifest order. Each ticket has a fresh implementation session and a separate read-only review session. `WAITING_APPROVAL` (exit code `3`) prints the QA gate ID and fingerprint, alongside the workflow run ID. Inspect the gate and its referenced review before deciding:
+Set your own key in your shell, not in a prompt or committed file. API usage is billed separately from a ChatGPT subscription.
 
 ```sh
-thras gate show GATE_ID
-thras review show REVIEW_SESSION_ID
-thras gate approve GATE_ID qa FINGERPRINT  # or: thras gate reject GATE_ID qa FINGERPRINT
-thras workflow resume --non-interactive RUN_ID
+export OPENAI_API_KEY='YOUR_API_KEY'
+thras tui --provider openai --model gpt-4.1-mini
 ```
 
-Resuming without a decision does not approve anything. Rejection retains work; `thras workflow resume --correct RUN_ID` continues that ticket's implementation and requests a fresh review and QA decision. An interrupted attempt with no recorded outcome is not replayed. The next ticket receives a handoff with references and historical check receipts, not the earlier transcript or approval authority. Git-backed ticket writers are disabled until the per-ticket commit boundary is available.
+Custom endpoints, saved accounts/routes, context limits and credential-storage details are in the [CLI reference](docs/cli-reference.md#custom-chat-completions-endpoints). Routes remain pinned to a session; setup or inference failure does not silently switch providers.
 
-### Adaptive workflow selection
+## Use it
 
-New turns default to `--workflow auto`. A typo fix or an unclassified request starts with one implementation unit; routing does not call the model. Recognizable signals for scope or uncertainty can select additional phases. Posture (`focused`, `standard`, or `controlled`) is recorded separately. For example, a typo fix in a production credentials guide can still be `controlled`.
+Run from the workspace you want the agent to inspect or edit:
 
 ```sh
-thras run 'Fix typo in README'
-thras run --workflow direct 'Fix typo in production credentials guide'
-thras workflow explain
-thras workflow explain --session SESSION_ID --task TASK_ID
+thras tui                              # full-screen; stdin/stdout must be TTYs
+thras chat                             # line-oriented conversation
+thras run 'Explain the parser and suggest a fix'
+thras run --output jsonl 'Review this code'   # structured events on stdout
+thras resume SESSION_ID                # CLI; waits for a fresh instruction
+thras tui --resume SESSION_ID          # TUI; no turn starts on reopen
 ```
 
-`workflow explain` prints the saved decision as JSON from the original workspace. By default it selects the latest session (like `resume`) and its latest task; use `--session` and `--task` to inspect an earlier decision. It does not load current preferences or use a provider and works after compaction. `--workflow direct` removes only optional phases from the plan; it does not change posture, workspace mode, or broker permissions. It applies to new turns in that invocation, not to already recorded tasks.
+Add `--provider chatgpt --model MODEL_ID` or `--provider openai --model MODEL_ID` when starting a session if needed. A fresh invocation otherwise uses configured/default routing. Resume from the original workspace with the original account/credential and project-check configuration; omit provider/model overrides to reuse its saved route. Unknown outcomes require inspection, not automatic retries.
 
-An active scoped preference can request an optional phase with `workflow_phase: review` (also accepts `code-investigation`, `grill`, `spec`, `tickets`, or `qa`). Use the existing `--pref-task`, `--pref-language`, and `--pref-path` inputs where a preference requires them. Preference prose remains advisory; conflicts and scope mismatches do not route. This routing increment records the plan, but still runs the existing single-unit loop. Selected optional phases and posture are not evidence of extra execution or new approvals.
+### TUI controls
 
-All three commands can read files and propose replacements of existing regular UTF-8 files. An edit shows the workspace, target and complete quoted before/after contents on stderr. Type `yes` and press Enter to approve just that proposal. Stdin and stderr must refer to the same terminal; stdout can be redirected independently. JSONL approval events identify the request, tool and decision without the rendered review or prompt. `--non-interactive` or unavailable approval records the blocked request and exits **3** (`approval_required`), including for nested edits. Denied or stale edits leave the file unchanged and return a refusal to the model. Cancellation exits **130** and does not undo published changes.
+| Key | Action |
+|---|---|
+| Enter | Submit composer input while idle; never approves an action |
+| Page Up / Page Down, Home / End | Navigate the transcript |
+| Ctrl-R | Focus the pending action's exact review; scroll to the end before approving |
+| `y` / `n` | Approve / deny only the focused, matching review |
+| Tab | Edit an optional local-only decision reason; not a model instruction |
+| Esc | Leave review/secondary view and return to the transcript |
+| Ctrl-S | Stop the active turn; wait for cleanup to finish |
+| Ctrl-D / Ctrl-C | Cancel active work, wait for cleanup and exit |
 
-For a multi-file task, use `thras run --workflow direct --model-rounds 7 'Rename an export across packages'` to allow one extra model response for that run. The default remains six. This option is not available with delegation, chat or resume, and does not change the two-minute deadline or edit approvals.
+Local slash commands are not model prompts:
 
-### Lightweight delegation
+- `/help`, `/sessions`: command help and bounded saved-session selection.
+- `/provider`, `/login`, `/logout`: inspect/select a route for a new session and manage ChatGPT sign-in while idle.
+- `/context`, `/trace [REFERENCE]`, `/agents`: context/skills/MCP details, tool evidence and child-session status.
+- `/workflow [RUN_ID]`: workflow/ticket state and exact pending commit review. Push remains in the CLI.
 
-Use `thras run --delegate 'Inspect the parser and its tests independently, then report what you found'` to let a one-shot coding task delegate. The parent waits for up to two read-only jobs (explorers or one reviewer), or one scoped writer. A writer needs a fresh terminal approval for each edit; noninteractive runs cannot approve writes. Reviewers see pinned evidence from a completed writer under that parent, not its transcript. The writer owns the patch and its checkpoints.
+Unknown slash commands are rejected locally. Selecting a saved session or a new provider route grants no new tool authority.
 
-From the same checkout, run `thras delegate status SESSION_ID` with a parent or child ID to inspect lineage, outcomes, evidence references, and provider usage without contacting a provider. A missing usage field (or `null`) means unknown, not zero. Cost is unknown without trustworthy pricing. Children cannot be resumed; an interrupted edit without a recorded result has an unknown outcome and is never replayed automatically. Checkout leases coordinate Thrasymedes processes, not independent editors or commands. See the [M7 scripted gate](evals/m7/README.md) for reproduction and evidence.
+## Permissions and safety boundaries
 
-### Workspace review and TypeScript navigation
+**Per-edit approval is the default.** Line-oriented sessions show the exact edit and require terminal `yes`; the TUI uses focused review. `--non-interactive` cannot approve actions for you. To explicitly allow routine direct main-agent edits in a **fresh** session:
 
 ```sh
-thras git status                    # live checkout, including your changes
-thras diff --session SESSION_ID     # this session's attributable approved edits
-thras checkpoint list --session SESSION_ID
-thras undo --checkpoint CHECKPOINT_ID
-thras project                       # read-only Node metadata, not runnable checks
-thras lsp --enable-lsp references packages/app/src/index.ts 0 10
+thras tui --auto-write
+thras chat --auto-write
+thras run --auto-write 'Fix the typo'
 ```
 
-Run session-scoped commands from the original checkout. `git status` shows staged Gitlink changes but not dirt inside nested submodule checkouts; it does not run external Git filters. Undo is direct-mode only and restores one matching checkpoint; it never resets Git or updates the index. If a file differs from the recorded postimage or an operation has an unknown outcome, inspect the file manually. Resume never retries interrupted writes.
+Auto-write retains workspace scope, stale-file checks, checkpoints and durable outcomes. It does **not** authorize nested Code Mode edits, child-session edits, restores, commands, commit or push. It is not saved or inherited on resume; combining it with resume is refused. Stop cancels work but does not undo completed effects.
 
-`thras run --workspace worktree 'Fix the bug'` and `thras chat --workspace worktree` create a separate branch and checkout at the current commit. The CLI reports the retained path on stderr. `cd` there to resume or review. Use `--session SESSION_ID` with `git status`, `project`, or `lsp` there. Local dependencies, ignored files, and uncommitted changes are not copied.
+**Git workspace restrictions:** in conventional Git checkouts and managed worktrees, model-requested project checks, LSP and MCP calls are disabled from task start because their Git effects cannot be confined. Approvals or MCP grants do not override this. File reads and approved edits still work; run tests independently outside the managed task. In plain directories, checks keep their own fresh approvals. The standalone developer `thras lsp --enable-lsp ...` command is a separate explicit operation.
 
-In direct Git checkouts and managed worktrees, model-requested project checks, language servers, and MCP calls are unavailable from task start because their Git effects cannot be confined. Neither a check approval nor a reviewed MCP grant changes that. Brokered reads and approved edits still work. Run verification independently outside the managed task. Plain directories keep the usual tool rules.
+This is **not a general shell agent or an OS sandbox**. Checks in plain directories and trusted LSP/MCP servers can execute with your user privileges and access files/network. Code Mode's macOS worker has narrower isolation, not a blanket guarantee for all operations. Use only trusted projects and servers. Separate commit/push gates never follow from edit consent. See the [detailed reference](docs/cli-reference.md#workspace-review-and-typescript-navigation) before enabling optional tools.
 
-For plain-directory tasks, pass `--enable-lsp` again on each `run`, `chat`, or `resume` that needs it. The standalone developer command `thras lsp --enable-lsp` is also available in Git checkouts. Use a trusted installed `typescript-language-server` on `PATH` outside the checkout; the CLI installs nothing. The server can load the project's TypeScript toolchain and is not sandboxed. Positions are zero-based UTF-16. Standalone operations are `definition`, `references`, `hover`, `document-symbols`, `workspace-symbols`, and `diagnostics`. LSP is not available inside Code Mode. See [TS-01 and its gate evidence](evals/ts-01/README.md).
+## Privacy, cost and alpha limitations
 
-### Skills, tools and project context
+- Sessions, checkpoints and tool evidence are stored locally, outside the workspace. Conversation/tool logs may contain source code or secrets; protect them and review before sharing.
+- Prompts, selected history and broker results—including file content—are sent to your configured provider. Local-first does not mean offline/private inference. Share only content you are authorized to disclose.
+- ChatGPT tokens are stored in an owner-only local credential file; custom credentials reference environment variables. Use trusted user configuration, never a workspace file, to authorize endpoints.
+- You are responsible for provider terms, account eligibility, billing and budgets. Probes, compaction, reviewers and delegated sessions can consume capacity too. Unknown usage/cost is not zero, and local rate-limit handling is not a spending cap.
+- The alpha release targets macOS arm64. Other platforms, provider/model combinations and toolchains are not claimed validated. Code Mode depends on macOS cgo/Seatbelt verification and is withdrawn if verification fails.
+- TUI lists/views are bounded, and a complete restored historical transcript is not available in the TUI. Inspect retained evidence through the CLI when needed. Cancellation cannot guarantee cleanup of detached jobs or reverse published effects.
+- The retained offline candidate and scripted safety/rehearsal evidence are not a live TUI acceptance run. [M9-AC-01/02 remain unpassed](docs/spec/0001-go-coding-harness/ats.md#m9--required-full-screen-tui), deferred under the release exception; no pilot invitation is implied.
 
-- `thras resources explain` shows the user config and workspace-root `AGENTS.md` sources, recognized conflicts, and discovered workspace skill metadata. Conflict checks are local and deterministic: keyed declarations and literal negations are checked; arbitrary prose is not. `thras resources skill NAME [REFERENCE]` reads a selected skill or bundled reference. Pass `--skill NAME` on `run`, `chat`, or `resume` to include that skill in the session's guidance. Reading one grants no tool authority.
-- `thras mcp load NAME --stdio /absolute/server [ARGS...]` or `thras mcp load NAME --http URL` explicitly starts discovery. Review and approve the displayed configuration and tool inventory on the terminal. Use `thras mcp list` to inspect grants or `thras mcp revoke NAME` to remove one. Grants are for the selected workspace; new or changed tools require another review. Only install trusted servers: stdio servers run as your user outside the workspace sandbox, and reviewed tools can receive model-supplied arguments without another prompt.
-- Documentation fetching is off by default. Pass `--docs-host docs.example.com` (repeatable) for an invocation that needs it. The broker allows only those HTTPS hostnames, blocks local destinations and redirects, and does not send credentials. Ordinary query strings are allowed; known credentials in a URL are refused before fetching. Fetched text is untrusted evidence.
-- `thras memory add --id ID --kind fact --source PATH --text TEXT` explicitly saves a local fact tied to a workspace file. Use `memory inspect`, `memory update`, `memory review`, `memory recall`, or `memory forget` to manage it. A changed source makes the record stale until reviewed; stale records do not go to the model.
-- `thras prefs edit user|project FILE` installs a validated preference document. `thras prefs explain` reports what applies now and why. `thras prefs explain --session SESSION_ID` reads the session’s last recorded explanation, including conflicts and hard policy limits, without re-reading current preference files. For scoped preferences, pass `--pref-task`, `--pref-language`, or `--pref-path` when starting a session. Use `--pref-task-file` for an explicit temporary preference document. Preferences never change approvals.
+## Documentation and contributing
 
-See the [M5 coding fixture](evals/m5/README.md) for the deterministic acceptance gate.
+- [CLI/configuration reference](docs/cli-reference.md) — advanced commands, checks, workflows, context, tools and recovery.
+- [Feature specifications](docs/spec/0001-go-coding-harness/README.md), [architecture](docs/spec/0001-go-coding-harness/sad.md), [decisions](docs/adr/) and [glossary](GLOSSARY.md).
+- [Milestones and acceptance](docs/milestones/README.md), [evaluation fixtures](evals/), and [repository conventions](AGENTS.md).
 
-### Context budgets
+Contributions are welcome. Read `AGENTS.md`, keep changes scoped, add deterministic regression coverage, and describe behavior and safety-boundary changes. Report reproducible bugs or propose a change through the repository's available collaboration channels; do not attach credentials or unredacted session logs.
 
-`thras context --explain SESSION_ID` reads the session from its original workspace without contacting the provider. It shows the current budget, the estimated input by contributor, and any compaction checkpoints. Provider-reported token usage is recorded separately; the estimate is one token per byte of the projected input. When the exact route has no configured limits, the CLI applies a 64 KiB local input ceiling, not an inferred provider window.
-
-Add `context_limits` to the trusted user config above to opt into route-specific limits:
-
-```yaml
-context_limits:
-  - provider: openai-chat-completions
-    endpoint: "lab-a http://127.0.0.1:8000/v1"
-    account: gateway-a
-    model: vendor/coding-model
-    context_window: 128000
-    output_limit: 4096
-    soft_percent: 75
-```
-
-For custom endpoints, copy the pinned endpoint identity (name and base URL) and account from the session route. For `chatgpt`, use `https://api.openai.com/v1` and the account selected for the session. For `openai`, use that same URL and the session header’s `credential_fingerprint` as the account; never put the API key in YAML. Configured windows reserve the output allowance and 1,024 tokens for framing. The ChatGPT plan API does not accept an output-cap field; its configured allowance reserves budget locally. Correcting a limit applies when you next reopen the same route.
-
-`thras compact SESSION_ID` asks the pinned provider to replace older resolved exchanges with a summary without starting a turn. The original journal stays intact. A compaction attempt does not execute tools; later turns can use `read_evidence` to page through retained results or traces by reference.
-
-### Handoffs
+From a Go 1.25+ checkout, with cached/downloadable modules:
 
 ```sh
-thras handoff save --decisions 'Keep the current route' --next 'Add a regression test' SESSION_ID
-thras handoff show HANDOFF_ID
-thras run --handoff HANDOFF_ID 'Continue with the regression test'
+go build ./cmd/thras
+go test -vet=off ./...
+go vet ./...
+git diff --check
 ```
 
-Save after a completed turn. Use `--check RUN_ID` (repeatable) to attach selected historical check receipts. Import starts a new session in the original workspace on the original route. It carries the handoff, not the source conversation, prior approvals, or a claim that the checks still pass.
+The deterministic suite uses fixture providers and does not require live credentials. Some platform/toolchain gates need explicit prerequisites. `go vet ./...` currently has known baseline diagnostics; run it separately rather than presenting it as a passing gate ([recorded limitations](.scratch/m9-full-screen-tui/review-fixes-evidence.md)). Live provider tests/evaluations require separate explicit authorization and a declared profile/budget; they are not implied by a test command or contribution.
 
-### Alignment decisions
+## License
 
-When workflow routing selects alignment, the task stops before contacting the model. `WAITING_APPROVAL` exits with code `3` and shows the gate ID, action, and fingerprint. From the same workspace, use `thras gate show ID` to inspect it and `thras gate approve ID alignment FINGERPRINT` or `thras gate reject ID alignment FINGERPRINT` to decide. `thras resume SESSION_ID` does not decide a pending gate. After explicit approval, resume starts the pinned task at most once. A gate with a recorded start but no outcome is reported as `UNKNOWN` and is not replayed. A newly discovered sensitive edit may raise posture to `controlled` and stop at a `sensitive_edit` gate, even with `--workflow direct`. Approving that gate does not authorize any edit; the ordinary diff approval is still required.
-
-Run `thras review run --spec TICKET_FILE [--standards AGENTS.md] SESSION_ID` to review a completed work unit in a fresh, read-only session. The reviewer receives the attributable patch, spec, standards, and historical check receipts, not the implementation conversation. `thras review show REVIEW_SESSION_ID` displays the pinned inputs and separate advisory findings for spec compliance and code quality.
-
-### Separate Git publishing approvals
-
-- Local commit: `thras commit propose --session IMPLEMENTATION_ID --review REVIEW_ID --message MESSAGE`, then `thras commit approve --session IMPLEMENTATION_ID --fingerprint FINGERPRINT`. The proposal shows the candidate tree and distinguishes historical checks from a check of that exact tree.
-- Push: `thras push propose SESSION_ID BRANCH COMMIT_SESSION_ID...` pins the GitHub HTTPS origin and all outgoing commits. Use an explicit `THRAS_GITHUB_TOKEN` when authentication is required. `thras gate approve GATE_ID push FINGERPRINT` records consent; `thras push execute GATE_ID FINGERPRINT` executes only that update.
-- Pull request: `thras pr prepare --help` describes the read-only handoff for already-published branches. It prints the repository, branches, observed commit IDs, title, and body. Verify the head in GitHub and open the PR manually. The CLI does not create PRs, even from older approvals: GitHub does not expose an atomic expected-head condition.
-
-Neither publishing action follows from a local commit or from approval of the other action. See the [M6 acceptance runbook and evidence](evals/m6/README.md).
-
-### Code Mode and project checks
-
-`run`, `chat`, and `resume` automatically offer Code Mode when a macOS cgo build verifies its Seatbelt worker. The agent can batch reads, propose individually approved edits, and summarize completed same-session check logs. It cannot run shell, Git commands, or project checks from the worker. Each run is limited to 25 nested calls, 60 seconds (including approvals), and an 8 KiB model-facing result. If verification fails, the CLI explains why, withdraws Code Mode for the rest of that invocation, and keeps direct tools available. A new invocation can verify again. The worker has a soft heap target, not a hard memory quota. A stalled host filesystem operation can delay the final receipt past the worker deadline.
-
-Use `thras trace show TRACE_ID` to inspect the saved source, nested results, approvals, and any unknown outcomes without contacting the provider. Completed edits are not rolled back on failure. Resume never replays scripts; asking the agent to reuse a saved `script_id` from the same session starts a new run and requires fresh edit approvals.
-
-Model-requested project checks are available only in plain directories. New sessions discover the root npm `test`, `build`, and `lint` scripts without running them. An approval shows the exact saved script body and command. The CLI runs that pinned body with `/bin/sh` and a PATH that includes `node_modules/.bin`; it does not invoke npm's pre/post hooks, load `.npmrc`, or set npm lifecycle variables. Resume retains the saved definitions. If a definition changes, start a new session to rediscover it. Project checks run unsandboxed; approve them only in a trusted disposable workspace.
-
-To configure a **manual project check**, set `THRAS_PROJECT_CHECK` from your shell to a JSON array containing an absolute executable path followed by its fixed arguments. For example, adjust the Node path for your installation:
-
-```sh
-THRAS_PROJECT_CHECK='["/opt/homebrew/bin/node","--test"]' thras run --output jsonl 'Fix the bug and request the project check'
-```
-
-Leave the variable unset to disable the manual check. The model cannot supply command arguments, an environment, or a working directory. Every request requires fresh approval of the quoted argv and workspace. The check runs directly in that workspace without a shell wrapper, with an empty environment and stdin from `/dev/null`. If the check needs to find another executable, account for the lack of an inherited `PATH` or other environment variables.
-
-**Approve only in a trusted, disposable workspace.** The check runs with your privileges and is not OS-sandboxed. Approval covers the invocation, not a snapshot of the executable or project code. An empty environment does not prevent that code from accessing your files or the network.
-
-The session records each approval and observed check result, including the run ID, exit code or signal when available, and up to 8 KiB of combined stdout and stderr with truncation indicated. Text prints the result and quoted output; JSONL streams the structured tool result; JSON returns the task summary and session ID. A failed check or failure to start is a tool result, not necessarily a failed turn. The check has a 10-second timeout and a one-second output-drain limit. Cancellation or timeout signals the active process group, including while output is still draining after the launcher exits. It does not undo effects, or guarantee cleanup of detached jobs or jobs left behind after normal exit.
-
-Sessions are private JSONL logs under `${XDG_STATE_HOME:-$HOME/.local/state}/thras/sessions/`, outside the workspace. The log restores conversation and recorded tool results as context, not as work to execute. If a durable tool start has no result, `resume` reports an unknown outcome: inspect the workspace before giving a fresh instruction. No action or approval is replayed. A busy session or a log with an unterminated final record is refused without appending. Older logs without a session header or (for the OpenAI API-key route) a credential fingerprint cannot be resumed.
-
-The broker supports plain directories, conventional Git checkouts, and session-verified Thrasymedes worktrees. It rejects unmanaged linked checkouts, bare repositories, links, and access to Git metadata. Edit publication uses an atomic replacement that retains basic permission bits, not inode identity, ACLs or extended attributes. Keep the workspace in place; the stale-file checks detect changes made while reviewing, but replacement is not compare-and-swap against a concurrent writer. This is not an OS sandbox.
+[MIT](LICENSE) © 2026 Lê Tấn Phát. Provider services and dependencies have their own terms and licenses.

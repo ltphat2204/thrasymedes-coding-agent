@@ -1,8 +1,15 @@
 # 12 — Internal acceptance authorization handoff
 
-**Version:** 1.0 · **Disposition: BLOCKED / ready-for-human, not resolved.**
-Tickets 01–10 are resolved; 11–12 remain blocked. **M9-AC-01 and M9-AC-02
-remain pending; M9 has not passed and the pilot is not open.**
+**Version:** 1.1 · **Current disposition: resolved by maintainer-requested WAIVER / deferred live gate** for `v0.1.0-alpha.1`.
+Tickets 01–12 are resolved as tracking items; tickets 11–12 use an administrative release exception, not completed live validation. **M9 live acceptance is not demonstrated. M9-AC-01 and M9-AC-02 remain unpassed/pending validation; M9 has not passed and the pilot is not open.**
+
+## Maintainer decision and deferred validation
+
+The user explicitly requested closing the remaining tickets, delivering main, rewriting the README as a tool description/use guide and creating an alpha release. Apply that decision as **administrative closure with a waiver**, not a test result. No separate live executable/case/profile/attempt authorization was supplied; no live attempt was made by this documentation change. Missing profile/isolation confirmations remain validation debt.
+
+The historical pinned identity and offline observations below remain evidence for the original candidate only. They do not certify a later release build: before future acceptance, pin and revalidate the exact intended executable/source/trust profile, rerun affected offline evidence, establish enforceable isolation and obtain separate bounded live authorization. Both criteria still need genuine validation. No automatic retry, inference, account operation or M8.5 pilot invitation follows.
+
+The former blocked/ready-for-human handoff is retained below as history and a future operator checklist, not an active unresolved ticket. No architecture decision or runtime permission has changed.
 
 Sources: [ticket 12](issues/12-verify-internal-tui-acceptance.md),
 [ticket 11](issues/11-preflight-pinned-macos-build-offline.md),
@@ -12,7 +19,7 @@ Sources: [ticket 12](issues/12-verify-internal-tui-acceptance.md),
 [ATS M9](../../docs/spec/0001-go-coding-harness/ats.md#m9--required-full-screen-tui).
 This document is a handoff only, not permission or a live launcher.
 
-## Pinned identity and offline verification
+## Historical pinned identity and offline verification
 
 - Production source: `2683829b83a81de39d1ba652017bdb674a6cbe9a`.
   Integration inspected: `36f75d93c53a30695ab641013afc1990e7726553`.
@@ -40,7 +47,7 @@ private evaluation, pilot, candidate execution or live launcher was performed.
 
 ## Required operator inputs — neither gate is satisfied
 
-1. **Finish ticket 11 first:** record the adopting maintainer, exact executable
+1. **Complete the deferred ticket 11 validation first:** record the adopting maintainer, exact executable
    location/hash and source, intended macOS platform and staffed terminal;
    named operator; non-secret provider/protocol/endpoint/account alias and exact
    model/variant; context/output/tool/turn limits; workspace/profile flags;
@@ -50,11 +57,11 @@ private evaluation, pilot, candidate execution or live launcher was performed.
    and evaluator identity/paths; provide inert-file denial evidence that the
    runner cannot read oracle/reference/private material. Same-account directory
    separation is insufficient. Keep evaluator material/output outside model
-   context and the live workspace. Only then may ticket 11 be recorded ready.
+   context and the live workspace. Only then may the preflight be recorded ready for validation; its administrative closure does not establish readiness.
 3. **Obtain separate explicit ticket 12 authorization:** it must name the exact
    executable/hash, public BUG-04 **v1**, confirmed profile/account/model, one
    identified attempt (or explicitly bounded allowance), spend ceiling and stop
-   conditions. No such authorization exists in this conversation. This task,
+   conditions. No such authorization exists in this conversation. Administrative closure,
    historical authorizations, and a future ready preflight do not supply it.
 
 ## Scope and evidence for a future authorized operator
@@ -80,7 +87,9 @@ allowance. Preserve failed/partial attempts; no automatic retry, reference repai
 credited as model success, or pilot invitation. Record acceptance only after
 both criteria actually pass; this handoff passes neither.
 
-## Delivery boundary
+## Historical delivery boundary
+
+The following describes the original handoff work, not the later release-exception documentation change.
 
 Documentation-only work in `/tmp/thras-m9-12`, branch `m9/12-acceptance-handoff`,
 based on integration `36f75d9`. No original-checkout edits, production changes or

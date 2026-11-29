@@ -1,12 +1,14 @@
 # M9 — Full-screen TUI
 
-Status: ready-for-human
+Status: resolved
 
-Revision: 1.1 · Implementation: tickets 01–10 resolved offline; 11–12 blocked / ready-for-human. Internal acceptance pending; M9 not passed.
+Revision: 1.2 · Implementation: tickets 01–10 resolved offline; 11–12 resolved administratively by maintainer-requested **WAIVER / deferred live gate** for `v0.1.0-alpha.1`. M9 live acceptance is not demonstrated; M9-AC-01/02 remain unpassed/pending validation.
 
-[Ticket 12 authorization handoff](12-acceptance-handoff.md): ticket 11 still needs
-human profile/isolation confirmation, and ticket 12 needs separate explicit live
-executable/case/profile/attempt authorization. No live run or pilot is authorized.
+## Release disposition
+
+The user explicitly requested closing the remaining tickets, delivering main, a tool-focused README and an alpha release. This is an administrative release exception with validation debt, **not** a test pass or completion of live acceptance. The original requirements and testing decisions below remain the validation target. Historical blocked preflight evidence is preserved as history, not an active unresolved ticket.
+
+[Updated authorization handoff](12-acceptance-handoff.md): live profile/isolation confirmation is still missing, and any future live executable/case/profile/attempt needs separate bounded authorization. Revalidate the exact intended build/trust profile before acceptance; old candidate evidence does not certify a new release binary. No live run, account action or pilot invitation is authorized. See the synchronized [milestone](../../docs/milestones/0011-full-screen-tui.md#administrative-closure-and-release-exception) and [ATS](../../docs/spec/0001-go-coding-harness/ats.md#m9--required-full-screen-tui). No architecture or runtime permission change is made.
 
 ## Problem Statement
 

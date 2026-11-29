@@ -1,7 +1,14 @@
 # 11 — Intended macOS executable: offline preflight
 
-**Version:** 1.0 · **Disposition: BLOCKED / ready-for-human**, not resolved.
-**M9-AC-01 and M9-AC-02 remain pending. No live attempt or pilot authorized.**
+**Version:** 1.1 · **Current tracker disposition: resolved by maintainer-requested WAIVER / deferred live gate** for `v0.1.0-alpha.1`.
+**Historical execution disposition: BLOCKED / ready-for-human**, not ready. The original evidence below is preserved as history, not a current active-ticket status.
+**M9 live acceptance is not demonstrated. M9-AC-01 and M9-AC-02 remain unpassed/pending validation. No live attempt or pilot authorized.**
+
+## Administrative release exception
+
+The user explicitly requested closing the remaining tickets and preparing main and an alpha release. Tickets [11](issues/11-preflight-pinned-macos-build-offline.md) and [12](issues/12-verify-internal-tui-acceptance.md) are therefore resolved administratively, not by a passing acceptance test. Missing live-profile/isolation confirmation remains deferred. The blocked observations, hashes, failures and operator plan below retain their original meaning. Statements about unresolved tickets or branch confinement below describe the original preflight work, not this later documentation change.
+
+Before any future live attempt, revalidate the exact intended build/profile, establish isolation and obtain separate bounded live authorization. Neither an alpha release nor this waiver opens M8.5 or invites participants. See the [current milestone](../../docs/milestones/0011-full-screen-tui.md) and [authorization handoff](12-acceptance-handoff.md).
 
 Sources: [ticket 11](issues/11-preflight-pinned-macos-build-offline.md),
 [working spec](spec.md#testing-decisions), [ATS M9](../../docs/spec/0001-go-coding-harness/ats.md#m9--required-full-screen-tui),
@@ -172,10 +179,9 @@ changed. `git diff --check` passed.
   race-harness gates were rerun** against that exact final file. Prior logs are
   not evidence for it.
 
-## Precise human handoff / stop conditions
+## Historical human handoff / stop conditions (still required for validation)
 
-Ticket 11 cannot be resolved until these missing confirmations are recorded.
-A blocked report is the actual state; passing offline checks is insufficient.
+The original ticket 11 validation could not be completed until these missing confirmations were recorded. That validation remains incomplete despite administrative closure; passing offline checks is insufficient.
 
 1. **Adopt identity:** maintainer confirms the exact final executable hash,
    source revision, retained location and intended macOS terminal/platform. If
@@ -215,7 +221,7 @@ reconcile milestone/ATS offline state. Only separately authorized ticket 12 may
 attempt the live task and decide M9 disposition. Neither M9 criterion is passed
 by this record.
 
-## Branch disposition
+## Historical branch disposition
 
 All work is confined to `/tmp/thras-m9-11`, branch `m9/11-preflight`, and the
 external artifact locations above; the original integration checkout was not
