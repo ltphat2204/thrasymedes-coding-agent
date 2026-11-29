@@ -57,6 +57,20 @@ type cliFixture struct {
 }
 
 func newCLI(t *testing.T) cliFixture {
+	if root := os.Getenv("M9_PREFLIGHT_EVIDENCE"); root != "" && os.Getenv("M9_PREFLIGHT_BINARY") != "" {
+		base, err := os.MkdirTemp(root, strings.ReplaceAll(t.Name(), "/", "-")+"-")
+		if err != nil {
+			t.Fatal(err)
+		}
+		workspace, home := filepath.Join(base, "workspace"), filepath.Join(base, "home")
+		for _, path := range []string{workspace, home} {
+			if err := os.Mkdir(path, 0700); err != nil {
+				t.Fatal(err)
+			}
+		}
+		t.Logf("retained offline fixture: %s", base)
+		return cliFixture{t, workspace, home}
+	}
 	return cliFixture{t, t.TempDir(), t.TempDir()}
 }
 
@@ -73,6 +87,9 @@ func (c cliFixture) cmdFor(timeout time.Duration, server string, args ...string)
 		"OPENAI_API_KEY="+testKey, "OPENAI_BASE_URL=http://must-not-be-used.invalid",
 		"OPENAI_ORG_ID=must-not-be-used", "OPENAI_PROJECT_ID=must-not-be-used",
 		"OPENAI_CUSTOM_HEADERS=Authorization: Bearer must-not-be-used", "THRAS_PROJECT_CHECK=", "THRAS_TEST_LIMIT_LOG=", "THRAS_TEST_SERVER="+server)
+	if os.Getenv("M9_PREFLIGHT_BINARY") != "" {
+		configurePinnedArtifact(c.t, cmd, server, args)
+	}
 	cmd.WaitDelay = 5 * time.Second
 	return cmd
 }
@@ -92,6 +109,10 @@ type obj = map[string]any
 
 func sse(w http.ResponseWriter, kind string, fields obj) {
 	w.Header().Set("Content-Type", "text/event-stream")
+	if os.Getenv("M9_PREFLIGHT_BINARY") != "" {
+		pinnedFixtureEvent(w, kind, fields)
+		return
+	}
 	fields["type"] = kind
 	data, _ := json.Marshal(fields)
 	fmt.Fprintf(w, "event: %s\ndata: %s\n\n", kind, data)
@@ -118,7 +139,11 @@ func toolCall(id, name, arguments string) obj {
 
 func readRequest(t *testing.T, r *http.Request) string {
 	t.Helper()
-	if r.Method != http.MethodPost || r.URL.Path != "/v1/responses" || r.Header.Get("Authorization") != "Bearer "+testKey ||
+	wantPath := "/v1/responses"
+	if os.Getenv("M9_PREFLIGHT_BINARY") != "" {
+		wantPath = "/v1/chat/completions"
+	}
+	if r.Method != http.MethodPost || r.URL.Path != wantPath || r.Header.Get("Authorization") != "Bearer "+testKey ||
 		r.Header.Get("OpenAI-Organization") != "" || r.Header.Get("OpenAI-Project") != "" {
 		t.Error("expected only the configured Responses account")
 	}
@@ -128,6 +153,9 @@ func readRequest(t *testing.T, r *http.Request) string {
 	}
 	if strings.Contains(string(body), testKey) {
 		t.Error("credential in request body")
+	}
+	if os.Getenv("M9_PREFLIGHT_BINARY") != "" {
+		return pinnedFixtureRequest(t, body)
 	}
 	return string(body)
 }

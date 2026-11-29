@@ -24,7 +24,11 @@ import (
 
 func resumeTUIArgs(id string, extra ...string) func(*exec.Cmd) {
 	return func(cmd *exec.Cmd) {
-		cmd.Args = append(cmd.Args[:3], "tui", "--resume", id, "--workflow", "direct")
+		prefix := 3 // test-executable dispatcher and --
+		if os.Getenv("M9_PREFLIGHT_BINARY") != "" {
+			prefix = 1
+		}
+		cmd.Args = append(cmd.Args[:prefix], "tui", "--resume", id, "--workflow", "direct")
 		cmd.Args = append(cmd.Args, extra...)
 	}
 }

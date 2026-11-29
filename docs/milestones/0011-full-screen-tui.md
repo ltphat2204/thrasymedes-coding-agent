@@ -1,6 +1,6 @@
 # M9 — Required full-screen TUI
 
-**Status:** Planned; M8 prerequisite passed, internal TUI acceptance pending · **Revision:** 1.6
+**Status:** Implemented offline; pinned preflight blocked on human profile/isolation confirmation, internal TUI acceptance pending · **Revision:** 1.7
 
 [ATS milestone](../spec/0001-go-coding-harness/ats.md#m9--required-full-screen-tui) · [Working spec](../../.scratch/m9-full-screen-tui/spec.md) · [ADR 0022](../adr/0022-verify-tui-before-the-developer-pilot.md) · [ADR 0024](../adr/0024-scope-session-auto-write-to-direct-edits.md)
 
@@ -15,7 +15,9 @@ Start after [M8 CLI exit](0009-internal-benchmark.md). Internal acceptance opens
 
 ### Offline implementation progress
 
-[Ticket 02 evidence](../../.scratch/m9-full-screen-tui/02-stream-review-evidence.md) demonstrates production `thras tui` streaming and exact review/approve/deny through deterministic macOS PTYs, including backpressure, focus/reasons, stale/canceled refusals, resize, safe output and exit cleanup. The shared Open/Turn/Close and Tool Broker remain authoritative; optional reasons are explicitly local-only. This is offline preparatory evidence, not a change to either acceptance criterion below. Stop-and-stay, resume, auto-write and remaining views are still later tickets; no live acceptance or pilot is authorized.
+[Ticket 02 evidence](../../.scratch/m9-full-screen-tui/02-stream-review-evidence.md) demonstrates production `thras tui` streaming and exact review/approve/deny through deterministic macOS PTYs, including backpressure, focus/reasons, stale/canceled refusals, resize, safe output and exit cleanup. The shared Open/Turn/Close and Tool Broker remain authoritative; optional reasons are explicitly local-only. This historical offline preparatory evidence does not change either acceptance criterion below. Tickets 03–10 and the [review fixes](../../.scratch/m9-full-screen-tui/review-fixes-evidence.md) now cover Stop, resume, auto-write and remaining views; their temporary test executables are not evidence for a retained candidate.
+
+[Ticket 11 offline preflight](../../.scratch/m9-full-screen-tui/11-preflight-evidence.md) pins production source `2683829b83a81de39d1ba652017bdb674a6cbe9a` and Darwin/arm64 executable SHA-256 `6941684ff88732454283ba1c476374a57870baec85bf620ba078cb34ecfdc269`, reproducible across two source paths. The same executable passed 25 deterministic production CLI/TUI safety/rehearsal tests without skips, including real active Stop/process/lease cleanup, exact approval/denial, unknown/no-replay, auto-write/protected gates and independent HEAD/index checks. Public BUG-04 v1 rehearsal and separate oracle calibration passed; retained artifacts are external to Git. **Preflight is blocked**, not ready: intended live operator/provider/model/limits and enforceable runner/grader isolation are unconfirmed. Ticket 11 is `ready-for-human`, not resolved. This is not M9-AC-01 or final M9-AC-02 acceptance, live authorization, or a pilot opening; ticket 12 remains separately gated.
 
 ## Acceptance criteria
 
