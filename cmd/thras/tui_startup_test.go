@@ -3,6 +3,7 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -43,7 +44,7 @@ func TestTUIStartupProduction(t *testing.T) {
 			cmd.Path, cmd.Args = bin, append([]string{bin}, args...)
 			cmd.Env = append(cmd.Env, "PATH="+browserDir+string(os.PathListSeparator)+os.Getenv("PATH"),
 				"HTTPS_PROXY="+server.URL, "HTTP_PROXY="+server.URL, "NO_PROXY=", "ALL_PROXY="+server.URL,
-				"STARTUP_CUSTOM_KEY="+testKey)
+				"XDG_CONFIG_HOME="+filepath.Join(c.home, ".config"), "STARTUP_CUSTOM_KEY="+testKey)
 		}
 	}
 	t.Run("abandoned setup", func(t *testing.T) { startupAbandonedSetup(t, launch) })
@@ -151,6 +152,9 @@ func TestTUIStartupProduction(t *testing.T) {
 	t.Run("fresh chat", func(t *testing.T) { startupFreshChat(t, launch, server.URL) })
 	t.Run("broken defaults", func(t *testing.T) { startupBrokenDefaults(t, launch, server.URL) })
 	t.Run("non-TTY", func(t *testing.T) { startupNonTTY(t, launch) })
+	t.Run("ordinary CLI still selects the implicit API route", func(t *testing.T) {
+		startupImplicitCLI(t, launch)
+	})
 	if calls.Load() != 0 {
 		t.Errorf("startup made %d provider requests", calls.Load())
 	}
@@ -383,6 +387,52 @@ func startupNonTTY(t *testing.T, launch startupLaunch) {
 		if _, err := os.Lstat(filepath.Join(c.home, path)); !os.IsNotExist(err) {
 			t.Fatalf("non-TTY startup touched %s: %v", path, err)
 		}
+	}
+}
+
+func startupImplicitCLI(t *testing.T, launch startupLaunch) {
+	t.Helper()
+	c := newCLI(t)
+	ids := map[string]bool{}
+	for _, format := range []string{"text", "json", "jsonl"} {
+		cmd := c.cmd("")
+		launch(c, "chat", "--output", format)(cmd)
+		cmd.Stdin = strings.NewReader("\n")
+		var stderr strings.Builder
+		cmd.Stderr = &stderr
+		out, err := cmd.Output()
+		if err != nil {
+			t.Fatalf("chat %s: %v (%s)", format, err, stderr.String())
+		}
+		match := regexp.MustCompile(`[a-f0-9]{32}`).FindString(stderr.String())
+		if match == "" || ids[match] {
+			t.Fatalf("chat %s did not report a fresh session on stderr: %q", format, stderr.String())
+		}
+		ids[match] = true
+		var decoded []obj
+		switch format {
+		case "text":
+			if len(out) != 0 {
+				t.Fatalf("idle text chat wrote to stdout: %q", out)
+			}
+		case "json":
+			if err := json.Unmarshal(out, &decoded); err != nil {
+				t.Fatalf("idle JSON chat: %v", err)
+			}
+		case "jsonl":
+			decoded = records(t, string(out))
+		}
+		if format != "text" && (len(decoded) != 1 || decoded[0]["type"] != "session.idle" || decoded[0]["session_id"] != match) {
+			t.Fatalf("unexpected idle %s output: %s", format, out)
+		}
+		events, _ := c.session(match)
+		pin := events[0]["data"].(obj)
+		if len(events) != 1 || pin["provider"] != "openai" || pin["model"] != "gpt-4.1-mini" {
+			t.Fatalf("unexpected %s chat pin: %d events, provider=%v model=%v", format, len(events), pin["provider"], pin["model"])
+		}
+	}
+	if _, err := os.Lstat(filepath.Join(c.home, ".config")); !os.IsNotExist(err) {
+		t.Fatalf("implicit CLI selection persisted configuration: %v", err)
 	}
 }
 
