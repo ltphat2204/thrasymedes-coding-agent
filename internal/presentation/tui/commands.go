@@ -16,7 +16,7 @@ type localCommand struct {
 }
 
 func localCommands() []localCommand {
-	return []localCommand{
+	commands := []localCommand{
 		{"/help", "Show available local commands", func(m *model) tea.Cmd {
 			var lines []string
 			for _, command := range localCommands() {
@@ -30,10 +30,18 @@ func localCommands() []localCommand {
 		{"/sessions", "Browse a bounded saved-session list (idle only)", func(m *model) tea.Cmd { return m.browseSessions() }},
 		{"/provider", "Inspect account and pinned route; choose a new session (idle only)", func(m *model) tea.Cmd { return m.browseProvider() }},
 	}
+	return append(commands, inspectionCommands()...)
 }
 
 func (m *model) dispatchLocal(prompt string) tea.Cmd {
 	command := strings.TrimSpace(prompt)
+	if fields := strings.Fields(command); len(fields) > 1 && fields[0] == "/trace" {
+		if len(fields) != 2 {
+			m.screen.Append("Usage: /trace [REFERENCE] (not sent to model)")
+			return nil
+		}
+		return m.inspectTraces(fields[1])
+	}
 	for _, entry := range localCommands() {
 		if command == entry.name {
 			return entry.open(m)

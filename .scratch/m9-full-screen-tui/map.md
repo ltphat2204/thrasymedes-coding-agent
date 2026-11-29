@@ -24,6 +24,8 @@ The [working spec](spec.md) and individually numbered [issues](issues/) define d
 
 - [08 — ChatGPT login/logout](issues/08-login-and-logout.md): asynchronous existing-browser sign-in and identity-bound confirmed logout. Expected identity is checked under the credential mutation flock, not just in a UI precheck; forced swap is refused before remote/local effects. Cancellation stays busy until adapter drain; prompt/session guards and exit join preserve the controller. Deterministic production PTYs, three-repeat account race, CLI credential race, boundary guards and targeted vet pass. [Evidence, recovery/TDD traces, 07/10 combination notes and limits](08-accounts-evidence.md). No live account operation or M9 acceptance claimed.
 
+- [09 — read-only inspection](issues/09-inspect-context-traces-and-child-sessions.md): `/context`, `/trace [REFERENCE]` and `/agents` consume shared projections, never presentation journal parsing. Context/trace retain held ownership and serialize with turns; bounded child prefix snapshots distinguish active controllers, recorded outcomes and unknown evidence. Detail/identity pages and journal reads have explicit bounds; Esc returns to transcript. [TDD, deterministic production PTY/shared-query evidence, race gates and limits](09-inspection-evidence.md). No live M9 acceptance claimed.
+
 ## Fog
 
 - Tickets 03/04 were merged separately and their shared run/model lifetime reviewed; [focused integration verification](03-04-integration-evidence.md) passes. Offline toolkit, streaming/review, Stop and ID-based resume evidence do not establish release-binary preflight or real-task M9 acceptance; see the remaining tickets and [milestone](../../docs/milestones/0011-full-screen-tui.md).

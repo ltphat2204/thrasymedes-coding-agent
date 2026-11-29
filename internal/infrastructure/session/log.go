@@ -254,7 +254,13 @@ func (l *Log) NextTaskID() string { return l.eventID(l.seq + 1) }
 func (l *Log) eventID(seq uint64) string { return l.ID + ":" + strconv.FormatUint(seq, 10) }
 
 func (l *Log) load(allowIncompleteTail bool) error {
-	reader := bufio.NewReaderSize(l.file, maxRecord)
+	return l.loadFrom(l.file, allowIncompleteTail)
+}
+
+// loadFrom permits read-only projections to freeze and bound an active prefix.
+// The same envelope/header validation is retained for bounded readers.
+func (l *Log) loadFrom(source io.Reader, allowIncompleteTail bool) error {
+	reader := bufio.NewReaderSize(source, maxRecord)
 	for {
 		line, err := reader.ReadSlice('\n')
 		if err == io.EOF {
