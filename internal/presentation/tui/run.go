@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"golang.org/x/term"
@@ -42,15 +43,19 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer, transport
 		}
 		return 2
 	}
+	emptyRouteFlag := false
 	flags.Visit(func(f *flag.Flag) {
-		if f.Name == "model" {
+		switch f.Name {
+		case "model":
 			cfg.ExplicitModel = true
-		}
-		if f.Name == "resume" {
+			fallthrough
+		case "provider", "endpoint":
+			emptyRouteFlag = emptyRouteFlag || strings.TrimSpace(f.Value.String()) == ""
+		case "resume":
 			cfg.Resume = true
 		}
 	})
-	if cfg.Resume && cfg.SessionID == "" {
+	if emptyRouteFlag || (cfg.Resume && cfg.SessionID == "") {
 		fmt.Fprintln(stderr, usage)
 		return 2
 	}
@@ -59,20 +64,17 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer, transport
 		fmt.Fprintln(stderr, "thras tui requires a TTY on stdin and stdout; use the line-oriented CLI: thras chat or thras run --output jsonl")
 		return 2
 	}
-	s, err := core.Open(ctx, cfg)
-	if err != nil {
-		fmt.Fprintln(stderr, safeText(err.Error()))
-		return 1
-	}
-	var controller *model
-	defer func() {
-		if controller != nil {
-			controller.session.Close()
-		} else {
-			s.Close()
+	var s *core.Session
+	var setup core.StartupAssessment
+	var err error
+	if cfg.Resume {
+		s, err = core.Open(ctx, cfg)
+	} else {
+		setup, err = core.AssessStartup(ctx, cfg)
+		if err == nil && setup.Ready {
+			s, err = core.OpenStartup(ctx, cfg)
 		}
-	}()
-	unknown, err := s.UnknownOutcomes()
+	}
 	if err != nil {
 		fmt.Fprintln(stderr, safeText(err.Error()))
 		return 1
@@ -83,11 +85,49 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer, transport
 	defer closeUI()
 	m := newModel(ctx, lifetime, s)
 	m.providers = options.Management
+	if s == nil {
+		m.setup = newSetupView(setup.Reason, func(route, model string) (core.StartupAssessment, error) {
+			draft := core.Config{Dependencies: deps, OpenAIKey: cfg.OpenAIKey, Model: model, ExplicitModel: true}
+			if endpoint, custom := strings.CutPrefix(route, "endpoint:"); custom {
+				draft.Endpoint = endpoint
+			} else {
+				draft.Provider = route
+			}
+			return core.AssessStartup(ctx, draft)
+		})
+	} else {
+		defer func() { m.session.Close() }()
+		if err := m.configureSession(cfg); err != nil {
+			fmt.Fprintln(stderr, safeText(err.Error()))
+			return 1
+		}
+	}
+	m.terminalSize = func() (int, int, error) { return term.GetSize(int(out.Fd())) }
+	p := tea.NewProgram(m, tea.WithInput(os.Stdin), tea.WithOutput(stdout), tea.WithAltScreen(), tea.WithoutSignalHandler())
+	_, err = p.Run()
+	m.cancelTurn()
+	m.cancelAccount()
+	// On terminal I/O failure there may no longer be a UI consumer. Release
+	// bridge producers, then join the worker before closing shared resources.
+	closeUI()
+	m.work.Wait()
+	if err != nil {
+		fmt.Fprintln(stderr, safeText(err.Error()))
+		return 1
+	}
+	return 0
+}
+
+func (m *model) configureSession(cfg core.Config) error {
+	unknown, err := m.session.UnknownOutcomes()
+	if err != nil {
+		return err
+	}
 	if cfg.AutoWrite {
 		m.screen.Append("Session auto-write: direct main-agent edits only. All other gates unchanged.")
 	}
-	controller = m
 	m.configureProvider(cfg)
+	deps, transport, ctx := cfg.Dependencies, cfg.Transport, m.ctx
 	m.querySessions = func() (core.SavedSessionPage, error) {
 		return core.ListSavedSessions(ctx, deps, 20)
 	}
@@ -103,18 +143,5 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer, transport
 		notice = "Resumed locally; waiting for a fresh instruction. No action will be replayed."
 	}
 	m.presentSession("Session: ", notice, unknown)
-	m.terminalSize = func() (int, int, error) { return term.GetSize(int(out.Fd())) }
-	p := tea.NewProgram(m, tea.WithInput(os.Stdin), tea.WithOutput(stdout), tea.WithAltScreen(), tea.WithoutSignalHandler())
-	_, err = p.Run()
-	m.cancelTurn()
-	m.cancelAccount()
-	// On terminal I/O failure there may no longer be a UI consumer. Release
-	// bridge producers, then join the worker before closing shared resources.
-	closeUI()
-	m.work.Wait()
-	if err != nil {
-		fmt.Fprintln(stderr, safeText(err.Error()))
-		return 1
-	}
-	return 0
+	return nil
 }

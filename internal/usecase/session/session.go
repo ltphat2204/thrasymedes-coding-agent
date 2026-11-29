@@ -41,6 +41,7 @@ type Config struct {
 	Hooks                                     agent.Hooks
 	Saved                                     *session.Header
 	ReviewSource                              *session.Header
+	requireStartupRoute                       bool
 }
 
 type Session struct {
@@ -73,6 +74,16 @@ func (s *Session) EditMode() string {
 	return "per-edit approval"
 }
 
+func validateExecutionModes(cfg Config) error {
+	if cfg.WorkspaceMode != "" && cfg.WorkspaceMode != session.WorkspaceDirect && cfg.WorkspaceMode != session.WorkspaceWorktree {
+		return errors.New("--workspace must be direct or worktree")
+	}
+	if cfg.WorkflowMode != "" && cfg.WorkflowMode != "auto" && cfg.WorkflowMode != "direct" {
+		return errors.New("--workflow must be auto or direct")
+	}
+	return nil
+}
+
 func Open(ctx context.Context, cfg Config) (*Session, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -83,11 +94,8 @@ func Open(ctx context.Context, cfg Config) (*Session, error) {
 	if cfg.Delegate && (cfg.Resume || cfg.WorkflowSource != nil || cfg.TicketWorkflowOwner != "" || cfg.ReviewSource != nil) {
 		return nil, errors.New("delegation requires a fresh one-shot task")
 	}
-	if cfg.WorkspaceMode != "" && cfg.WorkspaceMode != session.WorkspaceDirect && cfg.WorkspaceMode != session.WorkspaceWorktree {
-		return nil, errors.New("--workspace must be direct or worktree")
-	}
-	if cfg.WorkflowMode != "" && cfg.WorkflowMode != "auto" && cfg.WorkflowMode != "direct" {
-		return nil, errors.New("--workflow must be auto or direct")
+	if err := validateExecutionModes(cfg); err != nil {
+		return nil, err
 	}
 	if cfg.ModelResponseLimit != 0 && (cfg.ModelResponseLimit != 7 || cfg.WorkflowMode != "direct" || cfg.Delegate || cfg.Resume || cfg.WorkflowSource != nil || cfg.TicketWorkflowOwner != "" || cfg.ReviewSource != nil) {
 		return nil, errors.New("the seven-response budget requires a fresh non-delegated direct task")

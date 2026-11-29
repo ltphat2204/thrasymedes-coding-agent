@@ -23,6 +23,10 @@ var (
 	credentialName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 )
 
+// ErrCredentialUnavailable distinguishes an otherwise selected route with an
+// unavailable local credential from an invalid explicit route selection.
+var ErrCredentialUnavailable = errors.New("custom credential is missing or invalid; set the account's configured environment variable")
+
 type Endpoint struct {
 	Kind        string `yaml:"kind"`
 	BaseURL     string `yaml:"base_url"`
@@ -200,7 +204,7 @@ func (c *Config) loadAccount(name string) (Route, error) {
 	}
 	key := c.Credentials[variable]
 	if key == "" || len(key) > 4096 || strings.IndexFunc(key, func(r rune) bool { return r < '!' || r > '~' }) >= 0 {
-		return Route{}, errors.New("custom credential is missing or invalid; set the account's configured environment variable")
+		return Route{}, ErrCredentialUnavailable
 	}
 	if textsafe.ContainsSecret(name, key) || textsafe.ContainsSecret(account.Endpoint, key) || textsafe.ContainsSecret(base, key) {
 		return Route{}, errors.New("custom route must not contain credential material")

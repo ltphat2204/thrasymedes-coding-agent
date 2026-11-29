@@ -1,0 +1,116 @@
+package tui
+
+import (
+	"strings"
+
+	"github.com/charmbracelet/bubbles/textinput"
+	"github.com/charmbracelet/bubbles/viewport"
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/x/ansi"
+	core "thrasymedes/internal/usecase/session"
+)
+
+// setupView owns only a disposable route draft; Enter checks local metadata,
+// never opens a session. There is no composer or credential-entry control.
+type setupView struct {
+	viewport               viewport.Model
+	input                  textinput.Model
+	initial, reason, route string
+	selected               core.PinnedModelRoute
+	assess                 func(route, model string) (core.StartupAssessment, error)
+}
+
+func newSetupView(reason string, assess func(string, string) (core.StartupAssessment, error)) *setupView {
+	v := &setupView{viewport: viewport.New(80, 20), input: textinput.New(), initial: reason, reason: reason, assess: assess}
+	v.input.CharLimit = 256
+	v.reset()
+	return v
+}
+
+func (v *setupView) reset() {
+	v.route, v.reason = "", v.initial
+	v.selected = core.PinnedModelRoute{}
+	v.input.Reset()
+	v.input.Prompt = "Route > "
+	v.input.Focus()
+	v.refresh()
+}
+
+func (v *setupView) refresh() {
+	content := safeText(v.reason) + "\n" +
+		"Choose openai, chatgpt, or endpoint:NAME, then a Model ID.\n" +
+		"Use configured credentials; do not enter secrets. Draft only; nothing is saved."
+	if v.route != "" {
+		content += "\nDraft route: " + safeText(v.route)
+	}
+	if v.selected.Model != "" {
+		content += "\nDraft model: " + safeText(v.selected.Model)
+	}
+	if v.selected.Account != "" {
+		content += "\nLocal account: " + safeText(v.selected.Account)
+	}
+	v.viewport.SetContent(ansi.Hardwrap(content, v.viewport.Width, true))
+}
+
+func (v *setupView) Update(msg tea.Msg) tea.Cmd {
+	switch key := msg.(type) {
+	case tea.WindowSizeMsg:
+		v.viewport.Width, v.viewport.Height = max(1, key.Width), max(1, key.Height-4)
+		v.input.Width = max(1, key.Width-12)
+		v.refresh()
+	case tea.KeyMsg:
+		switch key.Type {
+		case tea.KeyEsc:
+			v.reset()
+		case tea.KeyPgUp, tea.KeyPgDown:
+			var cmd tea.Cmd
+			v.viewport, cmd = v.viewport.Update(msg)
+			return cmd
+		case tea.KeyEnter:
+			value := strings.TrimSpace(v.input.Value())
+			if v.selected.Model != "" || value == "" {
+				return nil
+			}
+			if v.route == "" {
+				if value != "openai" && value != "chatgpt" && !(strings.HasPrefix(value, "endpoint:") && len(value) > len("endpoint:")) {
+					v.reason = "Invalid route; choose openai, chatgpt, or endpoint:NAME."
+				} else {
+					v.route = value
+					v.reason = v.initial
+					v.input.Prompt = "Model ID > "
+				}
+			} else {
+				assessment, err := v.assess(v.route, value)
+				switch {
+				case err != nil:
+					v.reason = err.Error()
+				case assessment.Ready:
+					v.selected = assessment.Route
+					v.reason = "Local prerequisites ready; remote access and tool compatibility not checked."
+				default:
+					v.reason = assessment.Reason
+				}
+			}
+			v.input.Reset()
+			v.refresh()
+		default:
+			if v.selected.Model == "" {
+				var cmd tea.Cmd
+				v.input, cmd = v.input.Update(msg)
+				return cmd
+			}
+		}
+	}
+	return nil
+}
+
+func (v *setupView) View() string {
+	draft := "Draft checked · Esc reset"
+	if v.selected.Model == "" {
+		draft = v.input.View()
+	}
+	width := v.viewport.Width
+	return ansi.Truncate("Connection setup", width, "") + "\n" + v.viewport.View() + "\n" +
+		ansi.Truncate(draft, width, "") + "\n" + ansi.Truncate("Composer disabled", width, "") + "\n" +
+		ansi.Truncate("setup · Ctrl-D exit · Esc reset · PgUp/PgDn scroll", width, "")
+}

@@ -30,8 +30,8 @@ func resolveRoute(cfg Config, workspace string) (resolvedRoute, error) {
 	switch cfg.Provider {
 	case "", "openai":
 		key := strings.TrimSpace(cfg.OpenAIKey)
-		if key == "" {
-			return resolvedRoute{}, errors.New("set OPENAI_API_KEY to use the OpenAI Responses provider")
+		if key == "" && (!cfg.requireStartupRoute || validModel.MatchString(cfg.Model)) {
+			return resolvedRoute{}, errOpenAIKeyRequired
 		}
 		if !validModel.MatchString(cfg.Model) || strings.Contains(cfg.Model, key) {
 			return resolvedRoute{}, errors.New("invalid OpenAI model ID; specify a supported Responses model with --model")
