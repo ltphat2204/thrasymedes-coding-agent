@@ -34,6 +34,8 @@ Acceptance source: [ATS M9.1](../../docs/spec/0001-go-coding-harness/ats.md#m91-
 
 - [06 resolved — Pinned resume and explicit recovery](issues/06-preserve-resume-and-explicit-provider-recovery.md#answer): Production CLI/TUI retain the original pin after default changes; a loopback rejection fails once without fallback or replay. Focused offline integration tests passed; ticket 07 owns cross-slice acceptance.
 
+- [07 resolved — Integrated verification and guidance](issues/07-verify-integrated-startup-and-update-guidance.md#answer): Reconciled offline acceptance evidence and updated source-build guidance. Focused production non-TTY and ordinary CLI regressions passed on the merge; see the answer for scope and limits.
+
 ## Fog
 
 - No unapproved product questions are required to begin ticket 01. Implementation findings that would change the approved behavior must be raised explicitly rather than silently weakening the contract.

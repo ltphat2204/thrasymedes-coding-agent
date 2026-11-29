@@ -4,7 +4,7 @@
 
 **Blocked by:** 05 — Separate Save as default from Open new session; 06 — Preserve pinned resume and explicit provider recovery.
 
-**Status:** claimed
+**Status:** resolved
 
 **Traceability:** M9.1-AC-01 through M9.1-AC-06; START-01 through START-06; user stories 1–40, especially 40.
 
@@ -16,6 +16,12 @@
 - [x] Update installation/usage/reference guidance for bare `thras`, missing-credential setup, remembered ChatGPT access, environment-only API/custom credentials, saving defaults, explicit invocation choices and pinned resume. Explain failures and explicit repair without promising automatic retry or a remotely verified model.
 - [x] Record executable/revision/platform, scenarios actually run, independent effects and failure review against all six acceptance criteria. Synchronize the planned follow-up milestone and acceptance evidence without rewriting the historical alpha waiver or claiming live M9 acceptance.
 - [x] No real login, provider catalog/probe/inference, private evaluation, new release or pilot invitation is part of this ticket. Temporary test-executable evidence must not be presented as verification of a different retained release binary.
+
+## Answer
+
+Merged `12bf7c1` with `--no-ff` at `b15e586`. On that integration checkout, the production `non-TTY` and `ordinary CLI still selects the implicit API route` subtests passed (package: 7.643s), covering the non-TTY entrypoint and ordinary `chat` text/JSON/JSONL compatibility. Command: `GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local go test ./cmd/thras -run '^TestTUIStartupProduction$/(^ordinary_CLI_still_selects_the_implicit_API_route$|^non-TTY$)' -count=1 -timeout=35s -v`.
+
+The cross-slice evidence and updated usage guidance are recorded below. The broader results are prior evidence at the stated revisions, not a full-suite pass on the merge. No live activity or release-artifact verification was performed. Final review remains pending.
 
 ## Offline reconciliation for the merger
 
