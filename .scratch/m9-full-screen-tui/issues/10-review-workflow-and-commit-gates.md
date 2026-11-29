@@ -38,3 +38,15 @@ Ticket 08's parallel `accountAction` field is not in this base: merger must add
 its exclusion to both workflow view/effect guards and verify the overlap with a
 production-PTY regression. Full integration suite remains for the merger; no
 live inference/account/private evaluation or M9 acceptance is claimed.
+
+## Integration review follow-up
+
+SPEC P2 exposed an input-bound gap in the earlier “bounded” projection claim:
+workflow views reopened uncapped raw journals even for the held session. The
+review fix reuses held evidence and frozen, 4 MiB-capped reads for other selected
+runs/implementations, with explicit unavailable errors. STANDARDS P3 also removes
+duplicated session presentation setup and its safety/identity-notice drift.
+[Finding dispositions, red/green API and production-PTY regressions, focused race,
+600s full-suite pass, boundaries and limits](../review-fixes-evidence.md).
+Proposal mutation validation remains unchanged. This follow-up does not supply
+independent review approval or live M9 acceptance; tickets 11/12 remain separate.

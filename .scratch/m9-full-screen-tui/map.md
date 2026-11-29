@@ -30,6 +30,8 @@ The [working spec](spec.md) and individually numbered [issues](issues/) define d
 
 - Tickets 07–10 were merged separately with `--no-ff`, preserving all additive commands, management composition, inspection and workflow ports. Both provider and workflow browse/effect guards now exclude pending account work, including cancellation drain. [Combined integration evidence](07-10-integration-evidence.md) records the red/green production-PTY overlap regression, full suite, combined race, five-repeat account-drain race, boundaries, unchanged eight default-vet diagnostics and passing restricted vet. No live inference/account/private evaluation or M9 acceptance; worktrees retained.
 
+- Integration review SPEC P2 / STANDARDS P3: held-session workflow inspection now reuses loaded evidence; other workflow/implementation journals use frozen 4 MiB-capped reads with explicit refusal. Startup, saved selection and provider selection share one small presentation setup for pinned identity/mode/workspace/capability and safety notices. [Red/green shared-API and production-PTY evidence, focused race, 600s full-suite pass, boundaries, and limitations](review-fixes-evidence.md). These are offline review fixes only, not independent signoff or live M9 acceptance.
+
 ## Fog
 
 - Tickets 03/04 were merged separately and their shared run/model lifetime reviewed; [focused integration verification](03-04-integration-evidence.md) passes. Offline toolkit, streaming/review, Stop and ID-based resume evidence do not establish release-binary preflight or real-task M9 acceptance; see the remaining tickets and [milestone](../../docs/milestones/0011-full-screen-tui.md).

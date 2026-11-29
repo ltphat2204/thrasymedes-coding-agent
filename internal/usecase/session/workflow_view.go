@@ -23,6 +23,15 @@ type WorkflowSnapshot struct {
 type WorkflowTicketStatus struct{ ID, Status, Implementation, Review string }
 type WorkflowGateStatus struct{ ID, Kind, Status string }
 
+// WorkflowInspection contains only the routing/state/gate receipts needed by a
+// local workflow view. It confers no append ownership or mutation authority.
+type WorkflowInspection struct {
+	Header  values.Header
+	History values.WorkflowHistory
+	State   Record
+	Gates   []Gate
+}
+
 func (s *Session) InspectWorkflow() (WorkflowSnapshot, error) { return s.InspectWorkflowID("") }
 
 // InspectWorkflowID reads the selected work in this workspace. An explicit run
@@ -34,53 +43,56 @@ func (s *Session) InspectWorkflowID(id string) (WorkflowSnapshot, error) {
 		id = s.ID()
 	}
 	workspace := s.WorkspacePath()
-	history, err := ExplainWorkflow(workspace, id, "", s.deps)
-	if err != nil {
-		return WorkflowSnapshot{}, err
-	}
 	info, err := s.deps.InspectWorkspace(workspace)
 	if err != nil {
 		return WorkflowSnapshot{}, err
 	}
-	var record Record
-	var gates []Gate
-	if id == s.ID() {
-		record, _ = s.Log.LastRecord(ticketStateRecord)
-		gates, err = s.Log.Gates()
-	} else {
-		if s.deps.Workflow.InspectState == nil {
-			return WorkflowSnapshot{}, errors.New("workflow state inspection unavailable")
-		}
-		var header values.Header
-		header, record, err = s.deps.Workflow.InspectState(id, info)
-		if err == nil {
-			err = s.deps.VerifyWorkspace(header, workspace, info)
-		}
-		if err == nil {
-			_, gates, err = s.deps.Git.InspectGates(id, info)
-		}
-	}
+	selected, err := s.workflowInspection(id, info)
 	if err != nil {
 		return WorkflowSnapshot{}, err
 	}
-	view, err := workflowSnapshot(history, gates, record)
+	view, err := workflowSnapshot(selected.History, selected.Gates, selected.State)
 	if err != nil {
 		return view, err
 	}
 	if view.CommitSession != id {
-		header, childGates, err := s.deps.Git.InspectGates(view.CommitSession, info)
+		child, err := s.workflowInspection(view.CommitSession, info)
 		if err != nil {
 			return view, err
 		}
-		if err := s.deps.VerifyWorkspace(header, workspace, info); err != nil {
-			return view, err
-		}
-		if header.TicketWorkflowOwner != id {
+		if child.Header.TicketWorkflowOwner != id {
 			return view, errors.New("ticket implementation belongs to a different workflow")
 		}
-		view.Commit = latestCommitGate(childGates)
+		view.Commit = latestCommitGate(child.Gates)
 	}
 	return view, nil
+}
+
+func (s *Session) workflowInspection(id string, info WorkspaceIdentity) (WorkflowInspection, error) {
+	if id == s.ID() {
+		snapshot, err := inspectionView(s.Log)
+		if err != nil {
+			return WorkflowInspection{}, err
+		}
+		if err := s.deps.VerifyWorkspace(snapshot.Header, s.WorkspacePath(), info); err != nil {
+			return WorkflowInspection{}, err
+		}
+		history, err := snapshot.WorkflowHistory(id, "")
+		if err != nil {
+			return WorkflowInspection{}, err
+		}
+		state, _ := s.Log.LastRecord(ticketStateRecord)
+		gates, err := s.Log.Gates()
+		return WorkflowInspection{Header: snapshot.Header, History: history, State: state, Gates: gates}, err
+	}
+	if s.deps.Workflow.InspectSnapshot == nil {
+		return WorkflowInspection{}, errors.New("workflow inspection unavailable")
+	}
+	selected, err := s.deps.Workflow.InspectSnapshot(id, info)
+	if err == nil {
+		err = s.deps.VerifyWorkspace(selected.Header, s.WorkspacePath(), info)
+	}
+	return selected, err
 }
 
 func workflowSnapshot(history values.WorkflowHistory, gates []Gate, record Record) (WorkflowSnapshot, error) {

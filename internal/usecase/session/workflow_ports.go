@@ -44,7 +44,10 @@ type WorkflowDependencies struct {
 	InspectWorkflow func(id, task string, identity WorkspaceIdentity) (values.Header, values.WorkflowHistory, error)
 	// InspectState returns only the last validated ticket.workflow.state receipt,
 	// not arbitrary journal access. Use cases own its private state schema.
-	InspectState    func(id string, identity WorkspaceIdentity) (values.Header, Record, error)
+	InspectState func(id string, identity WorkspaceIdentity) (values.Header, Record, error)
+	// InspectSnapshot is a frozen read-only prefix, capped at 4 MiB per journal.
+	// A workflow view opens at most the selected run and its active implementation.
+	InspectSnapshot func(id string, identity WorkspaceIdentity) (WorkflowInspection, error)
 	ReviewedChanges func(Journal, Workspace) ([]ReviewedChange, error)
 
 	// Session construction still attaches the later-ticket delegation extension.

@@ -27,6 +27,13 @@ func WorkflowDependencies() core.WorkflowDependencies {
 		ExactWorkspace: CanonicalExactWorkspace,
 		ReadManifest:   readManifest,
 		InspectState:   inspectWorkflowState,
+		InspectSnapshot: func(id string, selected core.WorkspaceIdentity) (core.WorkflowInspection, error) {
+			info, err := identityInfo(selected)
+			if err != nil {
+				return core.WorkflowInspection{}, err
+			}
+			return session.InspectWorkflowSnapshot(id, info)
+		},
 		InspectWorkflow: func(id, task string, selected core.WorkspaceIdentity) (values.Header, values.WorkflowHistory, error) {
 			info, err := identityInfo(selected)
 			if err != nil {
