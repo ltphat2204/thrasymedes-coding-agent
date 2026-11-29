@@ -73,7 +73,7 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer, transport
 	} else {
 		setup, err = core.AssessStartup(ctx, cfg)
 		if err == nil && setup.Ready {
-			s, err = core.OpenStartup(ctx, cfg)
+			s, err = core.OpenAssessedStartup(ctx, cfg, setup.Route)
 		}
 	}
 	if err != nil {

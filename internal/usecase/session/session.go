@@ -42,6 +42,7 @@ type Config struct {
 	Saved                                     *session.Header
 	ReviewSource                              *session.Header
 	requireStartupRoute                       bool
+	assessedStartupRoute                      *PinnedModelRoute
 	pinDirectAPI                              bool
 	customSetupPin                            *modelroute.CustomDefault
 	startupPlanAccount                        string
@@ -178,6 +179,12 @@ func Open(ctx context.Context, cfg Config) (*Session, error) {
 	if cfg.ReviewSource != nil {
 		selected = cfg.ReviewSource
 	}
+	if cfg.assessedStartupRoute != nil && selected == nil && cfg.WorkspaceMode == session.WorkspaceWorktree {
+		// Reject known drift before even provisioning a managed workspace.
+		if _, err := resolveOpenRoute(cfg, workspace); err != nil {
+			return nil, err
+		}
+	}
 	if selected == nil && cfg.WorkspaceMode == session.WorkspaceWorktree {
 		managed, cleanup, err := s.deps.CreateWorktree(ctx, workspace)
 		if err != nil {
@@ -191,7 +198,7 @@ func Open(ctx context.Context, cfg Config) (*Session, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	route, err := resolveRoute(cfg, workspace)
+	route, err := resolveOpenRoute(cfg, workspace)
 	if err != nil {
 		return nil, err
 	}

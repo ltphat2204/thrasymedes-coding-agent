@@ -53,6 +53,10 @@ func AssessStartup(ctx context.Context, cfg Config) (StartupAssessment, error) {
 	if textsafe.ContainsSecret(workspace, route.secrets...) {
 		return StartupAssessment{}, errors.New("workspace path contains private credential data; choose a different workspace")
 	}
+	return StartupAssessment{Ready: true, Route: startupRouteIdentity(cfg, route)}, nil
+}
+
+func startupRouteIdentity(cfg Config, route resolvedRoute) PinnedModelRoute {
 	model := route.model
 	if model == "" {
 		model = cfg.Model
@@ -60,9 +64,20 @@ func AssessStartup(ctx context.Context, cfg Config) (StartupAssessment, error) {
 	if route.provider == "openai" {
 		route.endpoint, route.account = modelroute.APIEndpoint, modelroute.APIAccount
 	}
-	return StartupAssessment{Ready: true, Route: PinnedModelRoute{
-		Provider: route.provider, Endpoint: route.endpoint, Account: route.account, Model: model,
-	}}, nil
+	return PinnedModelRoute{Provider: route.provider, Endpoint: route.endpoint, Account: route.account, Model: model}
+}
+
+func resolveOpenRoute(cfg Config, workspace string) (resolvedRoute, error) {
+	route, err := resolveRoute(cfg, workspace)
+	if err != nil || cfg.assessedStartupRoute == nil {
+		return route, err
+	}
+	identity := startupRouteIdentity(cfg, route)
+	if identity != *cfg.assessedStartupRoute {
+		return resolvedRoute{}, errors.New("startup route changed after assessment; restart and review the route again")
+	}
+	route.endpoint, route.account = identity.Endpoint, identity.Account
+	return route, nil
 }
 
 // SaveDefaultRoute is bound to the exact trusted configuration read for review.
@@ -99,6 +114,16 @@ func OpenCompletedAPISetup(ctx context.Context, cfg Config, pin PinnedModelRoute
 	}
 	cfg.Provider, cfg.Endpoint, cfg.Model = pin.Provider, "", pin.Model
 	cfg.ExplicitModel, cfg.pinDirectAPI, cfg.AutoWrite = true, true, false
+	return OpenStartup(ctx, cfg)
+}
+
+// OpenAssessedStartup refuses to create a session if local resolution no
+// longer selects the exact identity returned by assessment.
+func OpenAssessedStartup(ctx context.Context, cfg Config, pin PinnedModelRoute) (*Session, error) {
+	if cfg.Resume || pin.Provider == "" {
+		return nil, errors.New("invalid assessed startup route")
+	}
+	cfg.assessedStartupRoute = &pin
 	return OpenStartup(ctx, cfg)
 }
 
