@@ -1,6 +1,6 @@
 # Thrasymedes CLI reference
 
-**Version:** 0.1 · **Status:** Alpha reference for `v0.1.0-alpha.1`.
+**Version:** 0.1 · **Status:** Source reference with post-alpha M9.1 startup guidance. The `v0.1.0-alpha.1` release does not include M9.1; use explicit `thras tui` and configure the provider before launching that tag.
 
 Moved from the former repository README; historical milestone-progress claims have been removed or superseded. See the [README](../README.md) for installation and a quick start. Commands below describe implemented interfaces, not a claim that every live provider/platform combination has passed acceptance.
 
@@ -22,12 +22,19 @@ thras resume SESSION_ID
 
 ### Full-screen TUI — streaming, exact review, Stop, resume and local commands
 
-`thras tui` is an explicit alternative to the line-oriented CLI. It requires a TTY on both stdin and stdout and uses the same session lifecycle, provider and Tool Broker. For example, from a trusted disposable workspace:
+On an M9.1 source build, zero-argument `thras` and explicit `thras tui` both open the full-screen TUI. Both require a TTY on stdin and stdout; use `thras chat` or `thras run --output jsonl` without a TTY. Use `thras tui` when supplying TUI flags; root help and explicit subcommands are unchanged. For example, from a trusted disposable workspace:
 
 ```sh
-thras tui --provider openai --workflow direct
+thras
+thras tui --provider openai --model gpt-4.1-mini --workflow direct
 thras tui --resume SESSION_ID
 ```
+
+A locally usable saved default opens a **fresh** session, never an implicit resume. Missing or invalid defaults and missing prerequisites lead to **Connection setup**, with no session or usable composer. An ambient `OPENAI_API_KEY` is not a saved TUI choice; ordinary line-oriented commands retain their implicit API route when no route is selected or saved. Explicit route flags apply only to the current invocation.
+
+Choose an account and model, then **Complete setup** saves that default before opening chat. Only an explicit ChatGPT login opens the browser; sign-in is retained in the private store, independently of the default. Choose an existing trusted account for custom routes and supply its credential variable in the shell. API/custom setup accepts no key text. If login is canceled, wait for it to finish before trying again. If configuration changed during review, reload/reselect the route. A failed save leaves setup without a session; a successful save followed by failed session open leaves the default saved, without an automatic retry.
+
+Local readiness does not establish remote authentication, model access or tool compatibility. Setup does not automatically fetch the catalog or send probes or inference. If access is rejected, repair the original account explicitly or select a new route for a new session. After inspecting the failed attempt, submit a fresh instruction yourself; there is no hidden route switch or prompt resubmission.
 
 Like `chat`, submitting a prompt calls the selected provider. This is not an offline provider mode. Supported options are `--resume SESSION_ID`, `--provider`, `--endpoint`, `--model`, `--workflow auto|direct`, `--workspace direct|worktree`, and `--auto-write` (fresh sessions only). Project checks use the existing `THRAS_PROJECT_CHECK` configuration and permission gates.
 
@@ -42,7 +49,7 @@ Resume by ID from the original workspace retains the saved provider/account/mode
 - **Ctrl-S** requests Stop for the active turn without leaving the TUI. The status stays **stopping** until shared core cleanup returns a terminal outcome; cancellation does not undo effects. Inspect the transcript, then submit a fresh instruction to continue in the same session. Stop also cancels a pending review, is harmless at idle, and preserves the composer draft.
 - **`/help`** lists implemented local commands; unknown slash commands are refused locally, not sent to the model. **Esc** closes a secondary screen and returns to the transcript.
 - **`/sessions`**, while idle, browses up to 20 saved-session summaries from a bounded scan of at most 256 candidate headers. Use **↑ / ↓** and **Enter** to select a session; selection revalidates the saved workspace/route and exclusive ownership before releasing the current session. It submits no model turn, advances no gate, and returns to per-edit approval—even when selecting the original auto-write session again. A busy target leaves the current session intact. A truncated list is not a complete archive or a globally newest-session guarantee; use `thras tui --resume ID` for another known ID.
-- **`/provider`** inspects the active ChatGPT identity and pinned route; explicit provider/endpoint and model selection opens a new session in per-edit mode, never silently reroutes the saved one. **`/login`** opens browser sign-in; **`/logout`** confirms disconnection of the active ChatGPT account and distinguishes local disconnection from confirmed remote revocation. These commands require idle state.
+- **`/provider`** inspects the active ChatGPT identity and pinned route. Choose **Save as default** to affect future TUI and ordinary CLI sessions without opening or repinning one, or **Open new session** to use the selection without saving it. A session opened from setup or route switching uses per-edit approval; route actions confer no editing, command or Git authority. **`/login`** opens browser sign-in; **`/logout`** confirms disconnection of the active ChatGPT account and distinguishes local disconnection from confirmed remote revocation. These commands require idle state.
 - **`/context`**, **`/trace [REFERENCE]`**, and **`/agents`** show bounded context/skills/MCP information, retained tool evidence and child-session status. **`/workflow [RUN_ID]`** inspects workflow/ticket state and can review and decide an exact pending commit proposal while idle. It does not continue the runner or grant push authority; use the CLI for push.
 - **Ctrl-D / Ctrl-C**, SIGINT and SIGTERM cancel active work and wait for its terminal outcome before closing the shared session and restoring the terminal.
 
