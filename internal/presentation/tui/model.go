@@ -40,7 +40,7 @@ type model struct {
 	reviewFocused   bool
 	secondary       localView
 	providers       management.Management
-	openProvider    func(string, string) (*core.Session, error)
+	providerConfig  core.Config
 	accountAction   *accountAction
 	querySessions   func() (core.SavedSessionPage, error)
 	openSaved       func(core.SavedSession) (*core.Session, error)
@@ -125,7 +125,9 @@ func (m *model) exit() tea.Cmd {
 	m.cancelAccount()
 	if m.cancelSetup != nil {
 		m.cancelSetup()
-		m.setup.pending = "Waiting for setup operation before exit…"
+		if m.setup != nil {
+			m.setup.pending = "Waiting for setup operation before exit…"
+		}
 		return nil
 	}
 	if !m.active && m.accountAction == nil {
@@ -154,6 +156,8 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch v := msg.(type) {
 	case exitRequested:
 		return m, m.exit()
+	case providerFinished:
+		return m, m.finishProvider(v)
 	case accountFinished:
 		return m, m.finishAccount(v)
 	case logoutConsent:
@@ -185,7 +189,7 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.stop()
 			return m, nil
 		}
-		if m.closing || m.stopping {
+		if m.closing || m.stopping || m.cancelSetup != nil {
 			return m, nil
 		}
 		if m.secondary != nil {
@@ -193,6 +197,9 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.cancelAccount()
 				m.secondary = nil
 				return m, nil
+			}
+			if provider, ok := m.secondary.(*providerView); ok {
+				return m, m.providerKey(provider, v)
 			}
 			return m, m.secondary.Update(msg)
 		}
@@ -230,15 +237,17 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return m, cmd
 			}
 		}
-	case providerChosen:
-		m.selectProvider(v)
-		return m, nil
 	case workflowCommitFinished:
 		return m, m.finishWorkflowCommit(v)
 	case sessionChosen:
-		m.switchSession(v.session)
+		if m.secondary == v.view && m.cancelSetup == nil {
+			m.switchSession(v.session)
+		}
 		return m, nil
 	case Submitted:
+		if _, selecting := m.secondary.(*providerView); selecting || m.cancelSetup != nil {
+			return m, nil
+		}
 		if strings.HasPrefix(strings.TrimSpace(string(v)), "/") {
 			return m, m.dispatchLocal(string(v))
 		} else if m.accountAction != nil {

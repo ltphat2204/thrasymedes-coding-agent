@@ -27,7 +27,13 @@ func ReviewChatGPTSetup(ctx context.Context, cfg Config, pin PinnedModelRoute) (
 	if err != nil {
 		return nil, err
 	}
-	return func(ctx context.Context) error { return save(ctx, route) }, nil
+	return func(ctx context.Context) error {
+		assessment, err := AssessStartup(ctx, cfg)
+		if err != nil || !assessment.Ready || assessment.Route != pin {
+			return errors.New("reviewed ChatGPT account is no longer locally ready; reselect the account and model")
+		}
+		return save(ctx, route)
+	}, nil
 }
 
 func OpenCompletedChatGPTSetup(ctx context.Context, cfg Config, pin PinnedModelRoute) (*Session, error) {
