@@ -4,7 +4,7 @@
 
 **Blocked by:** 02 — Complete API setup and safely save a default model route.
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 **Traceability:** M9.1-AC-01/05/06; START-01/02/05/06; user stories 6, 28, 30–36, 38–40.
 
