@@ -149,15 +149,9 @@ func Dependencies() core.Dependencies {
 			cfg, err := provider.LoadCustomConfig(workspace)
 			return customRoutes{cfg.SelectionConfig()}, err
 		},
-		ReadDefaultRoute: func(workspace string) (core.SaveDefaultRoute, error) {
-			save, err := provider.ReadAPIDefault(workspace)
-			return save, err
-		},
-		ReadCustomDefault: provider.ReadCustomDefault,
-		ReadPlanDefault: func(workspace string) (core.SavePlanDefault, error) {
-			save, err := provider.ReadPlanDefault(workspace)
-			return save, err
-		},
+		ReadDefaultRoute:    provider.ReadAPIDefault,
+		ReadCustomDefault:   provider.ReadCustomDefault,
+		ReadPlanDefault:     provider.ReadPlanDefault,
 		InvalidCustomConfig: provider.ErrInvalidCustomConfig,
 		LoadPlanConnection:  func(workspace string) (core.PlanConnection, error) { return provider.LoadChatGPTConnection(workspace) },
 		PreparePlanConnection: func(ctx context.Context, workspace, account string, transport http.RoundTripper) (core.PlanConnection, error) {

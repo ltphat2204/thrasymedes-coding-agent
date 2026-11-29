@@ -7,9 +7,7 @@ import (
 	"thrasymedes/internal/domain/modelroute"
 )
 
-type SavePlanDefault func(context.Context, modelroute.ChatGPTDefault) error
-
-func ReviewChatGPTSetup(ctx context.Context, cfg Config, pin PinnedModelRoute) (func(context.Context) error, error) {
+func reviewChatGPTSetup(ctx context.Context, cfg Config, pin PinnedModelRoute) (func(context.Context) error, error) {
 	route := chatGPTSetupDefault(pin)
 	if pin.Provider != "chatgpt" || !route.Valid() || cfg.Dependencies.ReadPlanDefault == nil {
 		return nil, errors.New("could not review ChatGPT default")
@@ -36,7 +34,7 @@ func ReviewChatGPTSetup(ctx context.Context, cfg Config, pin PinnedModelRoute) (
 	}, nil
 }
 
-func OpenCompletedChatGPTSetup(ctx context.Context, cfg Config, pin PinnedModelRoute) (*Session, error) {
+func openCompletedChatGPTSetup(ctx context.Context, cfg Config, pin PinnedModelRoute) (*Session, error) {
 	if pin.Provider != "chatgpt" || !chatGPTSetupDefault(pin).Valid() || cfg.Resume {
 		return nil, errors.New("invalid reviewed ChatGPT setup route")
 	}

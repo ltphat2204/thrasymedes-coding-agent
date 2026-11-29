@@ -80,12 +80,9 @@ func resolveOpenRoute(cfg Config, workspace string) (resolvedRoute, error) {
 	return route, nil
 }
 
-// SaveDefaultRoute is bound to the exact trusted configuration read for review.
-type SaveDefaultRoute func(context.Context, modelroute.APIDefault) error
-
-// ReviewAPISetup returns a completion action bound to the reviewed route and
+// reviewAPISetup returns a completion action bound to the reviewed route and
 // configuration version. It never transfers invocation editing grants.
-func ReviewAPISetup(ctx context.Context, cfg Config, pin PinnedModelRoute) (func(context.Context) error, error) {
+func reviewAPISetup(ctx context.Context, cfg Config, pin PinnedModelRoute) (func(context.Context) error, error) {
 	cfg.Provider, cfg.Model, cfg.ExplicitModel = "openai", pin.Model, true
 	assessment, err := AssessStartup(ctx, cfg)
 	if err != nil || !assessment.Ready || assessment.Route != pin {
@@ -104,10 +101,10 @@ func ReviewAPISetup(ctx context.Context, cfg Config, pin PinnedModelRoute) (func
 	}, nil
 }
 
-// OpenCompletedAPISetup opens only the explicitly reviewed API route, after
+// openCompletedAPISetup opens only the explicitly reviewed API route, after
 // the caller has confirmed successful publication. A later default edit does
 // not redirect this startup. Setup never supplies editing authority.
-func OpenCompletedAPISetup(ctx context.Context, cfg Config, pin PinnedModelRoute) (*Session, error) {
+func openCompletedAPISetup(ctx context.Context, cfg Config, pin PinnedModelRoute) (*Session, error) {
 	route := modelroute.APIDefault{Endpoint: pin.Endpoint, Account: pin.Account, Model: pin.Model}
 	if pin.Provider != "openai" || !route.Valid() || cfg.Resume {
 		return nil, errors.New("invalid reviewed OpenAI setup route")

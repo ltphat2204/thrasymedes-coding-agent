@@ -2,9 +2,27 @@ package session
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 )
+
+type setupPlanAccount string
+
+func (a setupPlanAccount) AccountID() string { return string(a) }
+func (setupPlanAccount) RequirePlan() error  { return nil }
+func (setupPlanAccount) Secrets() []string   { return nil }
+
+func TestReviewSetupRefusesChangedPlanAccount(t *testing.T) {
+	cfg := Config{Dependencies: Dependencies{
+		CanonicalWorkspace: func(string) (string, error) { return "/workspace", nil },
+		LoadPlanConnection: func(string) (PlanConnection, error) { return setupPlanAccount("active-other"), nil },
+	}}
+	review, err := ReviewSetup(context.Background(), cfg, SetupSelection{Route: "chatgpt", Model: "chosen-model", ExpectedPlanAccount: "confirmed-account"})
+	if !errors.Is(err, ErrSetupAccountChanged) || review.Ready || review.Save != nil {
+		t.Fatalf("review permitted a different active account: %+v, %v", review, err)
+	}
+}
 
 type startupRoutes struct {
 	CustomRoutes

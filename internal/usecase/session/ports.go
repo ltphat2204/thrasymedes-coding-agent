@@ -116,9 +116,9 @@ type Dependencies struct {
 	Memory                  resources.MemoryReader
 	CheckTimeout            time.Duration
 	LoadCustomRoutes        func(string) (CustomRoutes, error)
-	ReadDefaultRoute        func(string) (SaveDefaultRoute, error)
+	ReadDefaultRoute        func(string) (func(context.Context, modelroute.APIDefault) error, error)
 	ReadCustomDefault       func(string, modelroute.CustomDefault, string) (func(context.Context) error, error)
-	ReadPlanDefault         func(string) (SavePlanDefault, error)
+	ReadPlanDefault         func(string) (func(context.Context, modelroute.ChatGPTDefault) error, error)
 	InvalidCustomConfig     error
 	LoadPlanConnection      func(string) (PlanConnection, error)
 	PreparePlanConnection   func(context.Context, string, string, http.RoundTripper) (PlanConnection, error)
