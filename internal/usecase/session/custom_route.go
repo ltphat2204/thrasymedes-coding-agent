@@ -27,11 +27,14 @@ func resolveCustomRoute(cfg Config, workspace string) (resolvedRoute, bool, erro
 	if err != nil {
 		// An unreadable or untrusted file is not the same as malformed
 		// ambient data. Never ignore errors for an identifiable selection.
-		if errors.Is(err, cfg.Dependencies.InvalidCustomConfig) && config.DefaultRoute() == "" &&
+		if !cfg.requireStartupRoute && errors.Is(err, cfg.Dependencies.InvalidCustomConfig) && config.DefaultRoute() == "" &&
 			!cfg.ExplicitModel && strings.TrimSpace(cfg.OpenAIKey) != "" {
 			return resolvedRoute{}, false, nil
 		}
 		return resolvedRoute{}, true, err
+	}
+	if cfg.requireStartupRoute && !cfg.ExplicitModel && config.DefaultRoute() == "" {
+		return resolvedRoute{}, true, errNoStartupDefault
 	}
 	selection, found, err := config.ResolveRoute(cfg.Model, cfg.ExplicitModel)
 	if err != nil || !found {

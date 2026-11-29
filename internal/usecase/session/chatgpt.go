@@ -20,13 +20,13 @@ func resolveChatGPT(cfg Config, workspace string) (resolvedRoute, error) {
 	}
 	conn, err := cfg.Dependencies.LoadPlanConnection(workspace)
 	if err != nil {
-		return resolvedRoute{}, err
+		return resolvedRoute{}, routePrerequisiteError{err}
 	}
 	if cfg.Saved != nil && cfg.Saved.Account != conn.AccountID() {
 		return resolvedRoute{}, fmt.Errorf("session belongs to a different ChatGPT account; switch manually to the original account with thras accounts use openai --account %s, then resume again (reauthorize with thras accounts login openai --account %s if needed)", cfg.Saved.Account, cfg.Saved.Account)
 	}
 	if err := conn.RequirePlan(); err != nil {
-		return resolvedRoute{}, err
+		return resolvedRoute{}, routePrerequisiteError{err}
 	}
 	secrets := conn.Secrets()
 	if textsafe.ContainsSecret(cfg.Model, secrets...) {

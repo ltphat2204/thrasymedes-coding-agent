@@ -114,7 +114,7 @@ func startTUI(t *testing.T, c cliFixture, server string, configure ...func(*exec
 		}
 	}()
 	p.await("initial layout", func(screen, raw string) bool {
-		return strings.Contains(screen, "idle") && strings.Contains(raw, "\x1b[?1049h")
+		return (strings.Contains(screen, "idle") || strings.Contains(screen, "Connection setup")) && strings.Contains(raw, "\x1b[?1049h")
 	})
 	active, err := term.GetState(int(master.Fd()))
 	if err != nil {

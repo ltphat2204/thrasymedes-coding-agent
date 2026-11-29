@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately).
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 **Traceability:** M9.1-AC-01/02; START-01/02; user stories 1–11, 33–34, 36–37.
 

@@ -25,6 +25,7 @@ type exitRequested struct{}
 
 type model struct {
 	screen          Screen
+	setup           *setupView
 	session         *core.Session
 	ctx             context.Context
 	bridge          bridge
@@ -130,6 +131,18 @@ func (m *model) exit() tea.Cmd {
 	return nil
 }
 func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	if m.setup != nil {
+		if key, ok := msg.(tea.KeyMsg); ok && (key.Type == tea.KeyCtrlD || key.Type == tea.KeyCtrlC) {
+			return m, m.exit()
+		}
+		if _, ok := msg.(exitRequested); ok {
+			return m, m.exit()
+		}
+		if size, ok := msg.(tea.WindowSizeMsg); ok {
+			m.width, m.height = size.Width, size.Height
+		}
+		return m, m.setup.Update(msg)
+	}
 	switch v := msg.(type) {
 	case exitRequested:
 		return m, m.exit()
@@ -310,6 +323,9 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, cmd
 }
 func (m *model) View() string {
+	if m.setup != nil {
+		return m.setup.View()
+	}
 	if m.pending != nil && m.reviewFocused && !m.closing {
 		return m.pending.view()
 	}
