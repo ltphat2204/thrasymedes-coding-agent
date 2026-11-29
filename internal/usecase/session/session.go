@@ -7,9 +7,9 @@ import (
 
 	"errors"
 	"net/http"
-	"regexp"
 	"time"
 
+	"thrasymedes/internal/domain/modelroute"
 	"thrasymedes/internal/domain/textsafe"
 	"thrasymedes/internal/domain/workflow"
 
@@ -18,7 +18,7 @@ import (
 	"thrasymedes/internal/usecase/resources"
 )
 
-var validModel = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}$`)
+var validModel = modelroute.DirectModel
 
 type Config struct {
 	Dependencies                              Dependencies
@@ -42,6 +42,7 @@ type Config struct {
 	Saved                                     *session.Header
 	ReviewSource                              *session.Header
 	requireStartupRoute                       bool
+	pinDirectAPI                              bool
 }
 
 type Session struct {

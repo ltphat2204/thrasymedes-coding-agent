@@ -26,6 +26,9 @@ type exitRequested struct{}
 type model struct {
 	screen          Screen
 	setup           *setupView
+	setupConfig     core.Config
+	setupCandidate  *core.Session
+	cancelSetup     context.CancelFunc
 	session         *core.Session
 	ctx             context.Context
 	bridge          bridge
@@ -120,6 +123,11 @@ func (m *model) exit() tea.Cmd {
 	m.closing = true
 	m.stop()
 	m.cancelAccount()
+	if m.cancelSetup != nil {
+		m.cancelSetup()
+		m.setup.pending = "Waiting for setup operation before exit…"
+		return nil
+	}
 	if !m.active && m.accountAction == nil {
 		return tea.Quit
 	}
@@ -141,7 +149,7 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if size, ok := msg.(tea.WindowSizeMsg); ok {
 			m.width, m.height = size.Width, size.Height
 		}
-		return m, m.setup.Update(msg)
+		return m, m.updateSetup(msg)
 	}
 	switch v := msg.(type) {
 	case exitRequested:

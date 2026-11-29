@@ -149,6 +149,10 @@ func Dependencies() core.Dependencies {
 			cfg, err := provider.LoadCustomConfig(workspace)
 			return customRoutes{cfg.SelectionConfig()}, err
 		},
+		ReadDefaultRoute: func(workspace string) (core.SaveDefaultRoute, error) {
+			save, err := provider.ReadAPIDefault(workspace)
+			return save, err
+		},
 		InvalidCustomConfig: provider.ErrInvalidCustomConfig,
 		LoadPlanConnection:  func(workspace string) (core.PlanConnection, error) { return provider.LoadChatGPTConnection(workspace) },
 		PreparePlanConnection: func(ctx context.Context, workspace, account string, transport http.RoundTripper) (core.PlanConnection, error) {
@@ -168,11 +172,8 @@ func Dependencies() core.Dependencies {
 // maps its selected values and binds only the concrete transport constructor.
 type customRoutes struct{ config *modelroute.Config }
 
-func (c customRoutes) DefaultRoute() string {
-	if c.config == nil {
-		return ""
-	}
-	return c.config.Model.DefaultRoute
+func (c customRoutes) HasDefaultRoute() bool {
+	return c.config != nil && (c.config.Model.OpenAIDefault != nil || c.config.Model.DefaultRoute != "")
 }
 func binding(route modelroute.Route) core.RouteBinding {
 	return core.RouteBinding{Endpoint: route.EndpointIdentity(), Account: route.Account, Model: route.Model, Secret: route.Credential, NewModel: func(workspace string, transport http.RoundTripper) agent.Provider {
@@ -181,7 +182,7 @@ func binding(route modelroute.Route) core.RouteBinding {
 }
 func (c customRoutes) ResolveRoute(model string, explicit bool) (core.RouteSelection, bool, error) {
 	selection, found, err := c.config.ResolveRoute(model, explicit)
-	return core.RouteSelection{PlanModel: selection.PlanModel, Route: binding(selection.Route)}, found, err
+	return core.RouteSelection{PlanModel: selection.PlanModel, APIModel: selection.APIModel, Route: binding(selection.Route)}, found, err
 }
 func (c customRoutes) ResolveEndpointRoute(endpoint, model string) (core.RouteBinding, error) {
 	route, err := c.config.ResolveEndpointRoute(endpoint, model)

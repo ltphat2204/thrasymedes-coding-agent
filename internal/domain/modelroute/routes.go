@@ -20,6 +20,7 @@ const ChatGPTEndpoint = "https://api.openai.com/v1"
 var (
 	Name           = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$`)
 	Model          = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,255}$`)
+	DirectModel    = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}$`)
 	credentialName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 )
 
@@ -56,10 +57,26 @@ type ContextLimit struct {
 	OutputLimit   int    `yaml:"output_limit"`
 	SoftPercent   int    `yaml:"soft_percent"`
 }
+
+// APIDefault is the non-secret binding for the built-in Responses route.
+const APIEndpoint = "https://api.openai.com/v1"
+const APIAccount = "env:OPENAI_API_KEY"
+
+type APIDefault struct {
+	Endpoint string `yaml:"endpoint"`
+	Account  string `yaml:"account"`
+	Model    string `yaml:"model"`
+}
+
+func (r APIDefault) Valid() bool {
+	return r.Endpoint == APIEndpoint && r.Account == APIAccount && DirectModel.MatchString(r.Model)
+}
+
 type Config struct {
 	Schema string `yaml:"schema"`
 	Model  struct {
-		DefaultRoute string `yaml:"default_route"`
+		DefaultRoute  string      `yaml:"default_route"`
+		OpenAIDefault *APIDefault `yaml:"openai_default"`
 	} `yaml:"model"`
 	Providers     map[string]Endpoint `yaml:"providers"`
 	Accounts      map[string]Account  `yaml:"accounts"`
@@ -80,12 +97,19 @@ func (r Route) EndpointIdentity() string { return r.Endpoint + " " + r.BaseURL }
 type Selection struct {
 	Route     Route
 	PlanModel string
+	APIModel  string
 }
 
 // ResolveRoute returns found even for invalid configured selections: there is
 // no fallback to an unrelated provider after the developer selected a route.
 func (c *Config) ResolveRoute(alias string, explicit bool) (Selection, bool, error) {
 	if !explicit {
+		if api := c.Model.OpenAIDefault; api != nil {
+			if c.Model.DefaultRoute != "" || !api.Valid() {
+				return Selection{}, true, errors.New("configured OpenAI default is invalid or conflicts with default_route")
+			}
+			return Selection{APIModel: api.Model}, true, nil
+		}
 		alias = c.Model.DefaultRoute
 		if alias == "" {
 			return Selection{}, false, nil

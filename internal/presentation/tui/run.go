@@ -95,9 +95,14 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer, transport
 			}
 			return core.AssessStartup(ctx, draft)
 		})
+		m.setup.review = func(pin core.PinnedModelRoute) (func(context.Context) error, error) {
+			return core.ReviewAPISetup(ctx, cfg, pin)
+		}
+		m.setupConfig = core.Config{Dependencies: deps, Transport: transport, OpenAIKey: cfg.OpenAIKey,
+			ProjectCheck: cfg.ProjectCheck, WorkflowMode: cfg.WorkflowMode, WorkspaceMode: cfg.WorkspaceMode, Workspace: cfg.Workspace}
 	} else {
-		defer func() { m.session.Close() }()
 		if err := m.configureSession(cfg); err != nil {
+			m.session.Close()
 			fmt.Fprintln(stderr, safeText(err.Error()))
 			return 1
 		}
@@ -107,10 +112,19 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer, transport
 	_, err = p.Run()
 	m.cancelTurn()
 	m.cancelAccount()
+	if m.cancelSetup != nil {
+		m.cancelSetup()
+	}
 	// On terminal I/O failure there may no longer be a UI consumer. Release
 	// bridge producers, then join the worker before closing shared resources.
 	closeUI()
 	m.work.Wait()
+	if m.setupCandidate != nil {
+		m.setupCandidate.Close()
+	}
+	if m.session != nil {
+		m.session.Close()
+	}
 	if err != nil {
 		fmt.Fprintln(stderr, safeText(err.Error()))
 		return 1

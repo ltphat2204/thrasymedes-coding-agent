@@ -1,28 +1,36 @@
 package tui
 
 import (
+	"context"
 	"strings"
 
 	"github.com/charmbracelet/bubbles/textinput"
 	"github.com/charmbracelet/bubbles/viewport"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
+	"thrasymedes/internal/domain/modelroute"
 	core "thrasymedes/internal/usecase/session"
 )
 
-// setupView owns only a disposable route draft; Enter checks local metadata,
-// never opens a session. There is no composer or credential-entry control.
+// setupView owns the non-secret draft and its reviewed completion action.
+// There is no composer or credential-entry control.
 type setupView struct {
 	viewport               viewport.Model
 	input                  textinput.Model
 	initial, reason, route string
 	selected               core.PinnedModelRoute
 	assess                 func(route, model string) (core.StartupAssessment, error)
+	review                 func(core.PinnedModelRoute) (func(context.Context) error, error)
+	save                   func(context.Context) error
+	accountConfirmed       bool
+	pending                string
 }
 
 func newSetupView(reason string, assess func(string, string) (core.StartupAssessment, error)) *setupView {
 	v := &setupView{viewport: viewport.New(80, 20), input: textinput.New(), initial: reason, reason: reason, assess: assess}
 	v.input.CharLimit = 256
+	// Never echo accidental credential pastes into the terminal transcript.
+	v.input.EchoMode = textinput.EchoNone
 	v.reset()
 	return v
 }
@@ -30,6 +38,8 @@ func newSetupView(reason string, assess func(string, string) (core.StartupAssess
 func (v *setupView) reset() {
 	v.route, v.reason = "", v.initial
 	v.selected = core.PinnedModelRoute{}
+	v.accountConfirmed = false
+	v.save = nil
 	v.input.Reset()
 	v.input.Prompt = "Route > "
 	v.input.Focus()
@@ -39,7 +49,7 @@ func (v *setupView) reset() {
 func (v *setupView) refresh() {
 	content := safeText(v.reason) + "\n" +
 		"Choose openai, chatgpt, or endpoint:NAME, then a Model ID.\n" +
-		"Use configured credentials; do not enter secrets. Draft only; nothing is saved."
+		"Use configured credentials; do not enter secrets. Draft input is not echoed."
 	if v.route != "" {
 		content += "\nDraft route: " + safeText(v.route)
 	}
@@ -61,12 +71,23 @@ func (v *setupView) Update(msg tea.Msg) tea.Cmd {
 	case tea.KeyMsg:
 		switch key.Type {
 		case tea.KeyEsc:
-			v.reset()
+			if v.pending == "" {
+				v.reset()
+			}
 		case tea.KeyPgUp, tea.KeyPgDown:
 			var cmd tea.Cmd
 			v.viewport, cmd = v.viewport.Update(msg)
 			return cmd
 		case tea.KeyEnter:
+			if v.pending != "" {
+				return nil
+			}
+			if v.route == "openai" && !v.accountConfirmed {
+				v.accountConfirmed = true
+				v.input.Prompt = "Model ID > "
+				v.refresh()
+				return nil
+			}
 			value := strings.TrimSpace(v.input.Value())
 			if v.selected.Model != "" || value == "" {
 				return nil
@@ -78,6 +99,9 @@ func (v *setupView) Update(msg tea.Msg) tea.Cmd {
 					v.route = value
 					v.reason = v.initial
 					v.input.Prompt = "Model ID > "
+					if value == "openai" {
+						v.input.Prompt = "Account > " + modelroute.APIAccount + " (Enter to select)"
+					}
 				}
 			} else {
 				assessment, err := v.assess(v.route, value)
@@ -87,6 +111,12 @@ func (v *setupView) Update(msg tea.Msg) tea.Cmd {
 				case assessment.Ready:
 					v.selected = assessment.Route
 					v.reason = "Local prerequisites ready; remote access and tool compatibility not checked."
+					if v.route == "openai" && v.review != nil {
+						v.save, err = v.review(v.selected)
+						if err != nil {
+							v.reason = err.Error()
+						}
+					}
 				default:
 					v.reason = assessment.Reason
 				}
@@ -94,7 +124,7 @@ func (v *setupView) Update(msg tea.Msg) tea.Cmd {
 			v.input.Reset()
 			v.refresh()
 		default:
-			if v.selected.Model == "" {
+			if v.pending == "" && v.selected.Model == "" && (v.route != "openai" || v.accountConfirmed) {
 				var cmd tea.Cmd
 				v.input, cmd = v.input.Update(msg)
 				return cmd
@@ -108,6 +138,12 @@ func (v *setupView) View() string {
 	draft := "Draft checked · Esc reset"
 	if v.selected.Model == "" {
 		draft = v.input.View()
+	}
+	if v.save != nil {
+		draft = "Enter: Complete setup · Esc reset"
+	}
+	if v.pending != "" {
+		draft = v.pending
 	}
 	width := v.viewport.Width
 	return ansi.Truncate("Connection setup", width, "") + "\n" + v.viewport.View() + "\n" +
