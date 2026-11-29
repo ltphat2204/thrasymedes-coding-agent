@@ -1,8 +1,12 @@
 # M9 — Full-screen TUI
 
-Status: ready-for-agent
+Status: ready-for-human
 
-Revision: 1.0 · Implementation: planned
+Revision: 1.1 · Implementation: tickets 01–10 resolved offline; 11–12 blocked / ready-for-human. Internal acceptance pending; M9 not passed.
+
+[Ticket 12 authorization handoff](12-acceptance-handoff.md): ticket 11 still needs
+human profile/isolation confirmation, and ticket 12 needs separate explicit live
+executable/case/profile/attempt authorization. No live run or pilot is authorized.
 
 ## Problem Statement
 
