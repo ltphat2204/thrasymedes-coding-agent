@@ -19,6 +19,26 @@ if [[ $(uname -s) != Darwin || $evidence != /* ]]; then
   exit 1
 fi
 root=$(cd "$(dirname "$0")/../.." && pwd -P)
+# Resolve existing symlink ancestors before interpreting .. or missing children.
+# Only ENOENT is tolerated; permissions, dangling links and loops fail closed.
+evidence=$(node - "$evidence" <<'NODE'
+const { lstatSync, realpathSync } = require('node:fs');
+const { join } = require('node:path');
+let destination = '/';
+for (const part of process.argv[2].split('/')) {
+  if (!part || part === '.') continue;
+  const next = `${destination}/${part}`;
+  try { lstatSync(next); }
+  catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+    destination = join(destination, part);
+    continue;
+  }
+  destination = realpathSync.native(next);
+}
+process.stdout.write(destination);
+NODE
+)
 case "$evidence/" in "$root/"*) echo 'evidence must stay outside the source workspace' >&2; exit 1;; esac
 mkdir -p "$evidence/fixtures"
 cd "$root"

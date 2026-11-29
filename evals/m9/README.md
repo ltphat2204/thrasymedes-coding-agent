@@ -11,11 +11,15 @@ Run on the intended macOS host with an already built, retained executable:
 bash evals/m9/preflight.sh /absolute/path/to/thras EXACT_SHA256 /external/evidence/directory
 ```
 
-The runner fails before execution on a missing/mismatched identity, forbids an
-in-source evidence directory, disables Go module downloads, runs the bounded
-production-process safety selection, rejects required skips, and rehashes the
-candidate afterward. Do not run the entire Go suite with `M9_PREFLIGHT_*` set:
-the wire-fixture adapter deliberately supports only the selected scenarios.
+The runner fails before execution on a missing/mismatched identity, canonicalizes
+the evidence destination before creating artifacts, and forbids an in-source
+evidence directory (including `..`, symlink ancestors and nonexistent children).
+It uses the existing Node runtime's native filesystem resolution; only missing
+components are tolerated. Permission errors, dangling links and symlink loops
+fail closed. It disables Go module downloads, runs the bounded production-process
+safety selection, rejects required skips, and rehashes the candidate afterward.
+Do not run the entire Go suite with `M9_PREFLIGHT_*` set: the wire-fixture adapter
+deliberately supports only the selected scenarios.
 Ordinary tests remain unchanged when those variables are absent.
 
 `cmd/thras/pinned_preflight_test.go` substitutes the **process**, not the app or
@@ -56,3 +60,36 @@ go test ./cmd/thras -run '^TestPinnedArtifact' -count=1
 Keep raw artifacts outside Git. Publish only non-secret identities, hashes,
 results, scope, limitations and operator handoff. No historical test binary or
 historical M8 live result is evidence for the supplied executable.
+
+## Supplemental Standards P3 — final integration verification
+
+The clean integration at `36f75d9` received the docs-only ticket 12 handoff
+`fa574997` by a no-fast-forward merge (`541efa0`). The supplemental runner fix
+was then verified at the existing shell-runner seam, in disposable fixture
+checkouts: absolute `..`, an external symlink into source, and that symlink with
+a nonexistent child all reproduced artifact creation **before** the fix. A
+second red/green check covers an unsearchable directory followed by `..`, so
+normalization cannot erase a permission error. All four now refuse before any
+artifact or test launch. Node reports **7 selftests passed, no skips**.
+
+The final bounded preflight passed **25 top-level production-process tests**
+(31.196s, no skips) and **7 public-oracle regressions**, using the unchanged
+retained candidate `/Users/ltphat/.thras-m9-11-preflight.zYYC22/thras-pinned`,
+SHA-256 `6941684ff88732454283ba1c476374a57870baec85bf620ba078cb34ecfdc269`,
+verified before and after execution. The focused `^TestPinnedArtifact` tests
+also passed. No production source/module diff from `2683829`, rebuild or repin.
+
+Raw evidence remains outside Git at
+`/Users/ltphat/.thras-m9-final-review.oGu7U8/`: `runner-selftests-final.log`,
+`pinned-identity-tests.log`, `preflight-final.log`, and `pinned-offline-final/`.
+The successful destination itself used an external symlink plus
+`missing/../pinned-offline-final`, exercising valid external canonicalization.
+Final safety-log SHA-256:
+`a5a7bb025e2e2680c015217c96b3c834feb3851a48016e5e91480e548b3b97dd`;
+final oracle-regression-log SHA-256:
+`7fcc41ffae409733170c5f4eced245327b15b15be61bd147550aac373b4013a9`.
+`run.txt` records merge HEAD `541efa0`; `runner-sources.sha256` pins the working
+runner/test contents committed with this note. Earlier successful logs remain
+separate. No live/account/private evaluation was performed; no retained evidence,
+branches or worktrees were deleted. Tickets 11–12 remain blocked and M9
+acceptance/pilot remain unauthorized.
