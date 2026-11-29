@@ -51,6 +51,7 @@ func (m *model) browseProvider() tea.Cmd {
 		"Pinned endpoint: " + safeText(pinned.Endpoint),
 		"Pinned model: " + safeText(pinned.Model),
 		"Local saved identity only; no live catalog, refresh or inference.",
+		"Remote authentication, model access and tool compatibility not verified.",
 		"Explicit choice creates a NEW session; never rewrites this session.",
 		"New sessions require per-edit approval (no inherited auto-write).",
 		"Route: chatgpt, openai, or endpoint:NAME. Enter then type Model ID.",
