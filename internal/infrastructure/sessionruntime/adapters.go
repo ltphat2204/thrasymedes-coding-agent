@@ -136,7 +136,7 @@ func Dependencies() core.Dependencies {
 			return session.ReadHandoff(id, info)
 		},
 		LoadContextLimits: func(workspace string) ([]core.ContextLimit, error) {
-			cfg, err := provider.LoadCustomConfig(workspace)
+			cfg, err := loadSessionConfig(workspace)
 			var result []core.ContextLimit
 			if cfg != nil {
 				for _, limit := range cfg.ContextLimits {
@@ -146,13 +146,14 @@ func Dependencies() core.Dependencies {
 			return result, err
 		},
 		LoadCustomRoutes: func(workspace string) (core.CustomRoutes, error) {
-			cfg, err := provider.LoadCustomConfig(workspace)
+			cfg, err := loadSessionConfig(workspace)
 			return customRoutes{cfg.SelectionConfig()}, err
 		},
 		ReadDefaultRoute: func(workspace string) (core.SaveDefaultRoute, error) {
 			save, err := provider.ReadAPIDefault(workspace)
 			return save, err
 		},
+		ReadCustomDefault: provider.ReadCustomDefault,
 		ReadPlanDefault: func(workspace string) (core.SavePlanDefault, error) {
 			save, err := provider.ReadPlanDefault(workspace)
 			return save, err
@@ -172,12 +173,22 @@ func Dependencies() core.Dependencies {
 	}
 }
 
+// Ambiguity blocks default resolution, not explicit selections, pinned
+// resumes or access to the unrelated settings needed by those paths.
+func loadSessionConfig(workspace string) (*provider.CustomConfig, error) {
+	cfg, err := provider.LoadCustomConfig(workspace)
+	if errors.Is(err, modelroute.ErrAmbiguousDefault) {
+		err = nil
+	}
+	return cfg, err
+}
+
 // Pure alias/account/pinned selection is owned by modelroute. This adapter
 // maps its selected values and binds only the concrete transport constructor.
 type customRoutes struct{ config *modelroute.Config }
 
 func (c customRoutes) HasDefaultRoute() bool {
-	return c.config != nil && (c.config.Model.OpenAIDefault != nil || c.config.Model.ChatGPTDefault != nil || c.config.Model.DefaultRoute != "")
+	return c.config != nil && c.config.DefaultCount() != 0
 }
 func binding(route modelroute.Route) core.RouteBinding {
 	return core.RouteBinding{Endpoint: route.EndpointIdentity(), Account: route.Account, Model: route.Model, Secret: route.Credential, NewModel: func(workspace string, transport http.RoundTripper) agent.Provider {
@@ -195,6 +206,11 @@ func (c customRoutes) ResolveEndpointRoute(endpoint, model string) (core.RouteBi
 func (c customRoutes) ResolvePinnedRoute(account, endpoint, model string) (core.RouteBinding, error) {
 	route, err := c.config.ResolvePinnedRoute(account, endpoint, model)
 	return binding(route), err
+}
+
+func (c customRoutes) CustomSetupEndpoints() []string { return c.config.CustomSetupEndpoints() }
+func (c customRoutes) CustomSetupAccount(endpoint string) (modelroute.CustomSetupChoice, error) {
+	return c.config.CustomSetupAccount(endpoint)
 }
 
 func IdentityNumbers(info os.FileInfo) (device, inode uint64, err error) {

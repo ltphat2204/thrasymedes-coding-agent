@@ -72,12 +72,21 @@ func (r APIDefault) Valid() bool {
 	return r.Endpoint == APIEndpoint && r.Account == APIAccount && DirectModel.MatchString(r.Model)
 }
 
+// CustomDefault binds a trusted account, canonical endpoint identity and model.
+// It does not provision an account or authorize an endpoint.
+type CustomDefault struct {
+	Endpoint string `yaml:"endpoint"`
+	Account  string `yaml:"account"`
+	Model    string `yaml:"model"`
+}
+
 type Config struct {
 	Schema string `yaml:"schema"`
 	Model  struct {
 		DefaultRoute   string          `yaml:"default_route"`
 		OpenAIDefault  *APIDefault     `yaml:"openai_default"`
 		ChatGPTDefault *ChatGPTDefault `yaml:"chatgpt_default"`
+		CustomDefault  *CustomDefault  `yaml:"custom_default"`
 	} `yaml:"model"`
 	Providers     map[string]Endpoint `yaml:"providers"`
 	Accounts      map[string]Account  `yaml:"accounts"`
@@ -102,21 +111,40 @@ type Selection struct {
 	APIModel    string
 }
 
+var ErrAmbiguousDefault = errors.New("user configuration has competing model defaults; configure only one")
+
+func (c *Config) DefaultCount() int {
+	count := 0
+	for _, set := range []bool{c.Model.DefaultRoute != "", c.Model.OpenAIDefault != nil, c.Model.ChatGPTDefault != nil, c.Model.CustomDefault != nil} {
+		if set {
+			count++
+		}
+	}
+	return count
+}
+
 // ResolveRoute returns found even for invalid configured selections: there is
 // no fallback to an unrelated provider after the developer selected a route.
 func (c *Config) ResolveRoute(alias string, explicit bool) (Selection, bool, error) {
 	if !explicit {
+		if c.DefaultCount() > 1 {
+			return Selection{}, true, ErrAmbiguousDefault
+		}
 		if plan := c.Model.ChatGPTDefault; plan != nil {
-			if c.Model.DefaultRoute != "" || c.Model.OpenAIDefault != nil || !plan.Valid() {
-				return Selection{}, true, errors.New("configured ChatGPT default is invalid or conflicts with another default")
+			if !plan.Valid() {
+				return Selection{}, true, errors.New("configured ChatGPT default is invalid")
 			}
 			return Selection{PlanModel: plan.Model, PlanAccount: plan.Account}, true, nil
 		}
 		if api := c.Model.OpenAIDefault; api != nil {
-			if c.Model.DefaultRoute != "" || !api.Valid() {
-				return Selection{}, true, errors.New("configured OpenAI default is invalid or conflicts with default_route")
+			if !api.Valid() {
+				return Selection{}, true, errors.New("configured OpenAI default is invalid")
 			}
 			return Selection{APIModel: api.Model}, true, nil
+		}
+		if custom := c.Model.CustomDefault; custom != nil {
+			route, err := c.ResolvePinnedRoute(custom.Account, custom.Endpoint, custom.Model)
+			return Selection{Route: route}, true, err
 		}
 		alias = c.Model.DefaultRoute
 		if alias == "" {
@@ -172,20 +200,28 @@ func (c *Config) ResolveEndpointRoute(endpoint, model string) (Route, error) {
 	return route.WithModel(model)
 }
 func (c *Config) CatalogRoute(endpoint string) (Route, error) {
+	account, err := c.endpointAccount(endpoint)
+	if err != nil {
+		return Route{}, err
+	}
+	return c.resolveAccount(account)
+}
+
+func (c *Config) endpointAccount(endpoint string) (string, error) {
 	var account string
 	for name, entry := range c.Accounts {
 		if entry.Endpoint != endpoint || entry.Disabled {
 			continue
 		}
 		if account != "" {
-			return Route{}, errors.New("custom endpoint model catalog is ambiguous; configure one enabled account for the endpoint")
+			return "", errors.New("custom endpoint model catalog is ambiguous; configure one enabled account for the endpoint")
 		}
 		account = name
 	}
 	if account == "" {
-		return Route{}, errors.New("no enabled custom account configured for this endpoint")
+		return "", errors.New("no enabled custom account configured for this endpoint")
 	}
-	return c.resolveAccount(account)
+	return account, nil
 }
 func (r Route) WithModel(model string) (Route, error) {
 	if !Model.MatchString(model) || textsafe.ContainsSecret(model, r.Credential) {

@@ -37,7 +37,10 @@ func (m *model) updateSetup(msg tea.Msg) tea.Cmd {
 		cfg, selected := m.setupConfig, v.selected
 		m.runSetup(func(ctx context.Context) tea.Msg {
 			open := core.OpenCompletedAPISetup
-			if selected.Provider == "chatgpt" {
+			switch selected.Provider {
+			case core.CustomKind:
+				open = core.OpenCompletedCustomSetup
+			case "chatgpt":
 				open = core.OpenCompletedChatGPTSetup
 			}
 			candidate, err := open(ctx, cfg, selected)
