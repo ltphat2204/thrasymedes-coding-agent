@@ -47,7 +47,6 @@ type model struct {
 
 func newModel(ctx, lifetime context.Context, s *core.Session) *model {
 	m := &model{screen: NewScreen("idle · Ctrl-D exit · PgUp/PgDn scroll"), session: s, ctx: ctx, bridge: newBridge(lifetime), cancelTurn: func() {}}
-	m.screen.Append("Session: " + safeText(s.ID()))
 	return m
 }
 func (m *model) Init() tea.Cmd {

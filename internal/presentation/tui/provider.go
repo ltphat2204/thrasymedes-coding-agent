@@ -1,7 +1,6 @@
 package tui
 
 import (
-	"os"
 	"strings"
 
 	"github.com/charmbracelet/bubbles/textinput"
@@ -151,21 +150,6 @@ func (m *model) selectProvider(choice providerChosen) {
 	m.session = candidate
 	m.secondary = nil
 	m.screen = NewScreen("idle · Ctrl-D exit · /help commands")
-	m.screen.SetMode(candidate.EditMode())
 	m.screen, _ = m.screen.Update(tea.WindowSizeMsg{Width: m.width, Height: m.height})
-	m.screen.Append("New session: " + safeText(candidate.ID()))
-	pinned := candidate.PinnedRoute()
-	m.screen.Append("Route: " + safeText(pinned.Provider+" · "+pinned.Endpoint+" · "+pinned.Account+" · "+pinned.Model))
-	m.screen.Append("Workspace: " + safeText(candidate.WorkspacePath()))
-	m.screen.Append("Selected route pinned to this NEW session; waiting for a fresh instruction.")
-	executable, codeErr := os.Executable()
-	if codeErr == nil {
-		codeErr = candidate.VerifyCodeMode(m.ctx, executable)
-	}
-	if codeErr != nil {
-		m.screen.Append("Code Mode unavailable; direct tools remain available: " + safeText(codeErr.Error()))
-	}
-	if candidate.GitBacked() {
-		m.screen.Append("Git boundary: model-requested project checks, language servers and MCP are unavailable; verify independently.")
-	}
+	m.presentSession("New session: ", "Selected route pinned to this NEW session; waiting for a fresh instruction.", nil)
 }

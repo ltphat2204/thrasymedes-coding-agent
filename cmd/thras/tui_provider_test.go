@@ -159,6 +159,7 @@ func TestTUIProviderSelectionCreatesPinnedSessionWithoutInheritingAutoWrite(t *t
 	}
 	c.content("selected.txt", "original\n")
 	resumed := startTUI(t, c, server.URL, providerTUIArgs("tui", "--resume", selected, "--workflow", "direct"))
+	resumed.seeFlow("Route: chatgpt · https://api.openai.com/v1 · " + account + " · chosen-plan-model")
 	resumed.keys("/provider\r")
 	resumed.see("chosen-plan-model")
 	resumed.seeFlow("Pinned session account: " + account)

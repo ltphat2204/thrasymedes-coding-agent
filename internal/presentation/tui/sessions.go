@@ -2,7 +2,6 @@ package tui
 
 import (
 	"fmt"
-	"os"
 	"strings"
 
 	"github.com/charmbracelet/bubbles/viewport"
@@ -117,34 +116,6 @@ func (m *model) switchSession(saved core.SavedSession) {
 	m.session.Close()
 	m.session = candidate
 	m.screen = NewScreen("idle · Ctrl-D exit · /help commands")
-	m.screen.SetMode(candidate.EditMode())
 	m.screen, _ = m.screen.Update(tea.WindowSizeMsg{Width: m.width, Height: m.height})
-	m.screen.Append("Session: " + safeText(candidate.ID()))
-	provider, endpoint, model := candidate.Route()
-	m.screen.Append("Route: " + safeText(provider+" · "+endpoint+" · "+model))
-	m.screen.Append("Workspace: " + safeText(candidate.WorkspacePath()))
-	m.screen.Append("Resumed locally; waiting for a fresh instruction. No action will be replayed.")
-	for _, action := range unknown {
-		text := fmt.Sprintf("Unknown tool outcome: %q (start %s) has no recorded result.", action.Name, action.ID)
-		if action.Path != "" {
-			text += fmt.Sprintf(" Affected path: %q.", action.Path)
-		}
-		m.screen.Append(safeText(text))
-	}
-	if len(unknown) > 0 {
-		m.screen.Append("Inspect the workspace before giving a fresh instruction. No retry or rollback will run automatically.")
-	}
-	executable, codeErr := os.Executable()
-	if codeErr == nil {
-		codeErr = candidate.VerifyCodeMode(m.ctx, executable)
-	}
-	if codeErr != nil {
-		m.screen.Append("Code Mode unavailable; direct tools remain available: " + safeText(codeErr.Error()))
-	}
-	if candidate.GitBacked() {
-		m.screen.Append("Git boundary: model-requested project checks, language servers and MCP are unavailable; verify independently.")
-	}
-	if candidate.WorkspaceMode() == "worktree" {
-		m.screen.Append("Managed worktree: " + safeText(candidate.WorkspacePath()))
-	}
+	m.presentSession("Session: ", "Resumed locally; waiting for a fresh instruction. No action will be replayed.", unknown)
 }
