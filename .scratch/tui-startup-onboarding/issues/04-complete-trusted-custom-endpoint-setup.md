@@ -4,7 +4,7 @@
 
 **Blocked by:** 02 — Complete API setup and safely save a default model route.
 
-**Status:** ready-for-agent
+**Status:** claimed — `feat/tui-startup-04`
 
 **Traceability:** M9.1-AC-02/03/04/05; START-02/03/04; user stories 10, 16–18, 22–28, 33–34, 36.
 

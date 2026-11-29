@@ -12,6 +12,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"golang.org/x/term"
 
+	"thrasymedes/internal/domain/modelroute"
 	management "thrasymedes/internal/usecase/provider"
 	core "thrasymedes/internal/usecase/session"
 )
@@ -98,6 +99,16 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer, transport
 		m.setup.review = func(pin core.PinnedModelRoute) (func(context.Context) error, error) {
 			return core.ReviewAPISetup(ctx, cfg, pin)
 		}
+		m.setup.custom = customSetup{
+			endpoints: func() []string { return core.CustomSetupEndpoints(cfg) },
+			inspect: func(endpoint string) (modelroute.CustomSetupChoice, error) {
+				return core.CustomSetupAccount(cfg, endpoint)
+			},
+			review: func(pin core.PinnedModelRoute, credentialRef string) (func(context.Context) error, error) {
+				return core.ReviewCustomSetup(cfg, pin, credentialRef)
+			},
+		}
+		m.setup.refresh()
 		m.setupConfig = core.Config{Dependencies: deps, Transport: transport, OpenAIKey: cfg.OpenAIKey,
 			ProjectCheck: cfg.ProjectCheck, WorkflowMode: cfg.WorkflowMode, WorkspaceMode: cfg.WorkspaceMode, Workspace: cfg.Workspace}
 	} else {

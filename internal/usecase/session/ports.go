@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	domain "thrasymedes/internal/domain"
+	"thrasymedes/internal/domain/modelroute"
 	values "thrasymedes/internal/domain/session"
 	"thrasymedes/internal/usecase/agent"
 	"thrasymedes/internal/usecase/resources"
@@ -82,6 +83,8 @@ type CustomRoutes interface {
 	ResolveRoute(string, bool) (RouteSelection, bool, error)
 	ResolveEndpointRoute(string, string) (RouteBinding, error)
 	ResolvePinnedRoute(string, string, string) (RouteBinding, error)
+	CustomSetupEndpoints() []string
+	CustomSetupAccount(string) (modelroute.CustomSetupChoice, error)
 }
 type PlanConnection interface {
 	AccountID() string
@@ -113,6 +116,7 @@ type Dependencies struct {
 	CheckTimeout            time.Duration
 	LoadCustomRoutes        func(string) (CustomRoutes, error)
 	ReadDefaultRoute        func(string) (SaveDefaultRoute, error)
+	ReadCustomDefault       func(string, modelroute.CustomDefault, string) (func(context.Context) error, error)
 	InvalidCustomConfig     error
 	LoadPlanConnection      func(string) (PlanConnection, error)
 	PreparePlanConnection   func(context.Context, string, string, http.RoundTripper) (PlanConnection, error)

@@ -61,7 +61,7 @@ func (c *CustomConfig) SelectionConfig() *modelroute.Config {
 		return &modelroute.Config{}
 	}
 	config := modelroute.Config(*c)
-	config.Credentials = make(map[string]string)
+	config.Credentials = map[string]string{"OPENAI_API_KEY": os.Getenv("OPENAI_API_KEY")}
 	for _, account := range c.Accounts {
 		if variable, ok := strings.CutPrefix(account.Credential, "env:"); ok {
 			config.Credentials[variable] = os.Getenv(variable)

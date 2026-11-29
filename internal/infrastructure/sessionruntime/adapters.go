@@ -153,6 +153,7 @@ func Dependencies() core.Dependencies {
 			save, err := provider.ReadAPIDefault(workspace)
 			return save, err
 		},
+		ReadCustomDefault:   provider.ReadCustomDefault,
 		InvalidCustomConfig: provider.ErrInvalidCustomConfig,
 		LoadPlanConnection:  func(workspace string) (core.PlanConnection, error) { return provider.LoadChatGPTConnection(workspace) },
 		PreparePlanConnection: func(ctx context.Context, workspace, account string, transport http.RoundTripper) (core.PlanConnection, error) {
@@ -173,7 +174,7 @@ func Dependencies() core.Dependencies {
 type customRoutes struct{ config *modelroute.Config }
 
 func (c customRoutes) HasDefaultRoute() bool {
-	return c.config != nil && (c.config.Model.OpenAIDefault != nil || c.config.Model.DefaultRoute != "")
+	return c.config != nil && (c.config.Model.OpenAIDefault != nil || c.config.Model.CustomDefault != nil || c.config.Model.DefaultRoute != "")
 }
 func binding(route modelroute.Route) core.RouteBinding {
 	return core.RouteBinding{Endpoint: route.EndpointIdentity(), Account: route.Account, Model: route.Model, Secret: route.Credential, NewModel: func(workspace string, transport http.RoundTripper) agent.Provider {
@@ -191,6 +192,11 @@ func (c customRoutes) ResolveEndpointRoute(endpoint, model string) (core.RouteBi
 func (c customRoutes) ResolvePinnedRoute(account, endpoint, model string) (core.RouteBinding, error) {
 	route, err := c.config.ResolvePinnedRoute(account, endpoint, model)
 	return binding(route), err
+}
+
+func (c customRoutes) CustomSetupEndpoints() []string { return c.config.CustomSetupEndpoints() }
+func (c customRoutes) CustomSetupAccount(endpoint string) (modelroute.CustomSetupChoice, error) {
+	return c.config.CustomSetupAccount(endpoint)
 }
 
 func IdentityNumbers(info os.FileInfo) (device, inode uint64, err error) {

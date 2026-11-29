@@ -24,6 +24,7 @@ type setupView struct {
 	save                   func(context.Context) error
 	accountConfirmed       bool
 	pending                string
+	custom                 customSetup
 }
 
 func newSetupView(reason string, assess func(string, string) (core.StartupAssessment, error)) *setupView {
@@ -39,6 +40,7 @@ func (v *setupView) reset() {
 	v.route, v.reason = "", v.initial
 	v.selected = core.PinnedModelRoute{}
 	v.accountConfirmed = false
+	v.custom.choice = modelroute.CustomSetupChoice{}
 	v.save = nil
 	v.input.Reset()
 	v.input.Prompt = "Route > "
@@ -49,7 +51,7 @@ func (v *setupView) reset() {
 func (v *setupView) refresh() {
 	content := safeText(v.reason) + "\n" +
 		"Choose openai, chatgpt, or endpoint:NAME, then a Model ID.\n" +
-		"Use configured credentials; do not enter secrets. Draft input is not echoed."
+		"Use configured credentials; do not enter secrets. Draft input is not echoed." + v.customChoices()
 	if v.route != "" {
 		content += "\nDraft route: " + safeText(v.route)
 	}
@@ -60,6 +62,10 @@ func (v *setupView) refresh() {
 		content += "\nLocal account: " + safeText(v.selected.Account)
 	}
 	v.viewport.SetContent(ansi.Hardwrap(content, v.viewport.Width, true))
+}
+
+func (v *setupView) needsAccountConfirmation() bool {
+	return !v.accountConfirmed && (v.route == "openai" || strings.HasPrefix(v.route, "endpoint:"))
 }
 
 func (v *setupView) Update(msg tea.Msg) tea.Cmd {
@@ -82,7 +88,7 @@ func (v *setupView) Update(msg tea.Msg) tea.Cmd {
 			if v.pending != "" {
 				return nil
 			}
-			if v.route == "openai" && !v.accountConfirmed {
+			if v.needsAccountConfirmation() {
 				v.accountConfirmed = true
 				v.input.Prompt = "Model ID > "
 				v.refresh()
@@ -95,6 +101,8 @@ func (v *setupView) Update(msg tea.Msg) tea.Cmd {
 			if v.route == "" {
 				if value != "openai" && value != "chatgpt" && !(strings.HasPrefix(value, "endpoint:") && len(value) > len("endpoint:")) {
 					v.reason = "Invalid route; choose openai, chatgpt, or endpoint:NAME."
+				} else if endpoint, custom := strings.CutPrefix(value, "endpoint:"); custom && v.custom.inspect != nil {
+					v.chooseCustom(value, endpoint)
 				} else {
 					v.route = value
 					v.reason = v.initial
@@ -103,6 +111,8 @@ func (v *setupView) Update(msg tea.Msg) tea.Cmd {
 						v.input.Prompt = "Account > " + modelroute.APIAccount + " (Enter to select)"
 					}
 				}
+			} else if strings.HasPrefix(v.route, "endpoint:") && v.custom.review != nil {
+				v.reviewCustom(value)
 			} else {
 				assessment, err := v.assess(v.route, value)
 				switch {
@@ -124,7 +134,7 @@ func (v *setupView) Update(msg tea.Msg) tea.Cmd {
 			v.input.Reset()
 			v.refresh()
 		default:
-			if v.pending == "" && v.selected.Model == "" && (v.route != "openai" || v.accountConfirmed) {
+			if v.pending == "" && v.selected.Model == "" && !v.needsAccountConfirmation() {
 				var cmd tea.Cmd
 				v.input, cmd = v.input.Update(msg)
 				return cmd

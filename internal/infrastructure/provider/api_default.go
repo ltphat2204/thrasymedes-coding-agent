@@ -82,6 +82,10 @@ func validAPICredential(key, model string) bool {
 }
 
 func apiDefaultDocument(original []byte, route modelroute.APIDefault) ([]byte, error) {
+	return defaultRouteDocument(original, "openai_default", route)
+}
+
+func defaultRouteDocument(original []byte, binding string, route any) ([]byte, error) {
 	if original == nil {
 		original = []byte("schema: thras.config/v1\n")
 	}
@@ -105,7 +109,7 @@ func apiDefaultDocument(original []byte, route modelroute.APIDefault) ([]byte, e
 		index = len(root.Content) - 2
 	}
 	model := root.Content[index+1]
-	for _, key := range []string{"default_route", "openai_default"} {
+	for _, key := range []string{"default_route", "openai_default", "custom_default"} {
 		i, ok := configField(model, key)
 		if !ok {
 			return nil, errPreserveConfig
@@ -121,7 +125,7 @@ func apiDefaultDocument(original []byte, route modelroute.APIDefault) ([]byte, e
 	if value.Encode(route) != nil {
 		return nil, errPreserveConfig
 	}
-	model.Content = append(model.Content, scalarKey("openai_default"), &value)
+	model.Content = append(model.Content, scalarKey(binding), &value)
 	data, err := yaml.Marshal(&doc)
 	if err != nil || len(data) > maxConfigBytes {
 		return nil, errPreserveConfig

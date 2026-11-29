@@ -72,11 +72,20 @@ func (r APIDefault) Valid() bool {
 	return r.Endpoint == APIEndpoint && r.Account == APIAccount && DirectModel.MatchString(r.Model)
 }
 
+// CustomDefault binds a trusted account, canonical endpoint identity and model.
+// It does not provision an account or authorize an endpoint.
+type CustomDefault struct {
+	Endpoint string `yaml:"endpoint"`
+	Account  string `yaml:"account"`
+	Model    string `yaml:"model"`
+}
+
 type Config struct {
 	Schema string `yaml:"schema"`
 	Model  struct {
-		DefaultRoute  string      `yaml:"default_route"`
-		OpenAIDefault *APIDefault `yaml:"openai_default"`
+		DefaultRoute  string         `yaml:"default_route"`
+		OpenAIDefault *APIDefault    `yaml:"openai_default"`
+		CustomDefault *CustomDefault `yaml:"custom_default"`
 	} `yaml:"model"`
 	Providers     map[string]Endpoint `yaml:"providers"`
 	Accounts      map[string]Account  `yaml:"accounts"`
@@ -105,10 +114,17 @@ type Selection struct {
 func (c *Config) ResolveRoute(alias string, explicit bool) (Selection, bool, error) {
 	if !explicit {
 		if api := c.Model.OpenAIDefault; api != nil {
-			if c.Model.DefaultRoute != "" || !api.Valid() {
+			if c.Model.DefaultRoute != "" || c.Model.CustomDefault != nil || !api.Valid() {
 				return Selection{}, true, errors.New("configured OpenAI default is invalid or conflicts with default_route")
 			}
 			return Selection{APIModel: api.Model}, true, nil
+		}
+		if custom := c.Model.CustomDefault; custom != nil {
+			if c.Model.DefaultRoute != "" {
+				return Selection{}, true, errors.New("configured custom default conflicts with default_route")
+			}
+			route, err := c.ResolvePinnedRoute(custom.Account, custom.Endpoint, custom.Model)
+			return Selection{Route: route}, true, err
 		}
 		alias = c.Model.DefaultRoute
 		if alias == "" {
@@ -164,20 +180,28 @@ func (c *Config) ResolveEndpointRoute(endpoint, model string) (Route, error) {
 	return route.WithModel(model)
 }
 func (c *Config) CatalogRoute(endpoint string) (Route, error) {
+	account, err := c.endpointAccount(endpoint)
+	if err != nil {
+		return Route{}, err
+	}
+	return c.resolveAccount(account)
+}
+
+func (c *Config) endpointAccount(endpoint string) (string, error) {
 	var account string
 	for name, entry := range c.Accounts {
 		if entry.Endpoint != endpoint || entry.Disabled {
 			continue
 		}
 		if account != "" {
-			return Route{}, errors.New("custom endpoint model catalog is ambiguous; configure one enabled account for the endpoint")
+			return "", errors.New("custom endpoint model catalog is ambiguous; configure one enabled account for the endpoint")
 		}
 		account = name
 	}
 	if account == "" {
-		return Route{}, errors.New("no enabled custom account configured for this endpoint")
+		return "", errors.New("no enabled custom account configured for this endpoint")
 	}
-	return c.resolveAccount(account)
+	return account, nil
 }
 func (r Route) WithModel(model string) (Route, error) {
 	if !Model.MatchString(model) || textsafe.ContainsSecret(model, r.Credential) {

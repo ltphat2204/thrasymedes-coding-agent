@@ -28,7 +28,11 @@ func (m *model) updateSetup(msg tea.Msg) tea.Cmd {
 		v.pending = "Default saved · opening fresh session…"
 		cfg, selected := m.setupConfig, v.selected
 		m.runSetup(func(ctx context.Context) tea.Msg {
-			candidate, err := core.OpenCompletedAPISetup(ctx, cfg, selected)
+			open := core.OpenCompletedAPISetup
+			if selected.Provider == core.CustomKind {
+				open = core.OpenCompletedCustomSetup
+			}
+			candidate, err := open(ctx, cfg, selected)
 			m.setupCandidate = candidate
 			return setupOpened{err}
 		})

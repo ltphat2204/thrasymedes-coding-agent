@@ -21,6 +21,9 @@ func resolveCustomRoute(cfg Config, workspace string) (resolvedRoute, bool, erro
 		if err != nil {
 			return resolvedRoute{}, true, err
 		}
+		if pin := cfg.customSetupPin; pin != nil && (route.Endpoint != pin.Endpoint || route.Account != pin.Account || route.Model != pin.Model) {
+			return resolvedRoute{}, true, errors.New("custom endpoint or account changed; reselect the route")
+		}
 		return bindCustomRoute(route, workspace, cfg.Transport), true, nil
 	}
 	config, err := cfg.Dependencies.LoadCustomRoutes(workspace)
