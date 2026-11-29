@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strings"
 
+	"thrasymedes/internal/domain/modelroute"
 	"thrasymedes/internal/usecase/agent"
 )
 
@@ -36,8 +37,14 @@ func resolveRoute(cfg Config, workspace string) (resolvedRoute, error) {
 		if !validModel.MatchString(cfg.Model) || strings.Contains(cfg.Model, key) {
 			return resolvedRoute{}, errors.New("invalid OpenAI model ID; specify a supported Responses model with --model")
 		}
+		var endpoint, account string
+		// Existing implicit and explicit invocations retain their historical
+		// fingerprint-only format; saved API defaults pin the complete binding.
+		if cfg.pinDirectAPI || (cfg.Resume && cfg.Saved != nil && (cfg.Saved.Endpoint != "" || cfg.Saved.Account != "")) {
+			endpoint, account = modelroute.APIEndpoint, modelroute.APIAccount
+		}
 		return resolvedRoute{
-			provider: "openai", secrets: []string{key},
+			provider: "openai", endpoint: endpoint, account: account, secrets: []string{key},
 			credentialFingerprint: fmt.Sprintf("%x", sha256.Sum256([]byte("thras/openai/credential/v1\x00"+key))),
 			newModel:              func(model string) agent.Provider { return cfg.Dependencies.NewOpenAI(model, key, cfg.Transport) },
 		}, nil

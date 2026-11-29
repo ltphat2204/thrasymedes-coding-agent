@@ -74,10 +74,11 @@ type RouteBinding struct {
 }
 type RouteSelection struct {
 	PlanModel string
+	APIModel  string
 	Route     RouteBinding
 }
 type CustomRoutes interface {
-	DefaultRoute() string
+	HasDefaultRoute() bool
 	ResolveRoute(string, bool) (RouteSelection, bool, error)
 	ResolveEndpointRoute(string, string) (RouteBinding, error)
 	ResolvePinnedRoute(string, string, string) (RouteBinding, error)
@@ -111,6 +112,7 @@ type Dependencies struct {
 	Memory                  resources.MemoryReader
 	CheckTimeout            time.Duration
 	LoadCustomRoutes        func(string) (CustomRoutes, error)
+	ReadDefaultRoute        func(string) (SaveDefaultRoute, error)
 	InvalidCustomConfig     error
 	LoadPlanConnection      func(string) (PlanConnection, error)
 	PreparePlanConnection   func(context.Context, string, string, http.RoundTripper) (PlanConnection, error)

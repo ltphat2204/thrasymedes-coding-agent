@@ -4,7 +4,7 @@
 
 **Blocked by:** 01 — Open the TUI with pre-session connection setup.
 
-**Status:** ready-for-agent
+**Status:** claimed (`feat/tui-startup-02`)
 
 **Traceability:** M9.1-AC-02/04/05; START-02/04/05; user stories 10–11, 16, 18, 22–28, 38–39.
 
@@ -15,3 +15,9 @@
 - [ ] Focused adapter tests prove atomic/durable publication, expected-version conflict detection, competing saves and missing-file creation races. A conflict requires explicit reload/reselection, not silent overwrite or retry. Reject malformed/oversize documents, unsafe symlink/hardlink/file/ancestor changes, untrusted ownership, permissions and write/publication failures without corrupting other settings.
 - [ ] Drive a bounded subset of save failures through the production PTY: stay in setup, show safe actionable failure, report no success and create no session. If save succeeds but session open fails, retain the saved default and report the distinct open failure without rollback, false chat readiness or automatic retry.
 - [ ] Disable duplicate Complete submissions and conflicting operations while saving/opening. Setup/default persistence conveys no edit, command or Git authority and stores no auto-write preference; existing shared authorization remains authoritative.
+
+## Implementation notes (offline)
+
+- Direct API setup selects the fixed Responses endpoint and `env:OPENAI_API_KEY` account, then reviews the model before **Complete setup**. The adapter replaces only the default binding (`model.openai_default`), leaving existing aliases and unrelated settings in place. CLI and TUI use the same resolver.
+- Verification uses the production executable in real PTYs, plus filesystem adapter tests for preservation, version conflicts, competing saves, unsafe destinations, and publication failures. Explicit CLI turns in tests use a loopback fixture, not a provider.
+- Concurrency limit: the home-directory lock serializes Thras saves, and missing-file publication cannot replace a competing creation. Existing-file publication rechecks the file and ancestors immediately before rename, but an external writer ignoring the lock can still race that final check/rename. A post-rename sync failure is reported as uncertain durability and does not open chat.

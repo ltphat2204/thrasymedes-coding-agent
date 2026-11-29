@@ -47,12 +47,203 @@ func TestTUIStartupProduction(t *testing.T) {
 		}
 	}
 	t.Run("abandoned setup", func(t *testing.T) { startupAbandonedSetup(t, launch) })
+	t.Run("complete API setup", func(t *testing.T) {
+		c := newCLI(t)
+		p := startTUI(t, c, "", launch(c))
+		p.see("Connection setup")
+		draftStartupAPI(p)
+		assertSetupHasNoResources(t, c)
+		p.keys("\r")
+		p.see("Session:")
+		path := filepath.Join(c.home, ".config", "thras", "config.yaml")
+		data, err := os.ReadFile(path)
+		if err != nil || !strings.Contains(string(data), "offline-api-model") || strings.Contains(string(data), testKey) {
+			t.Fatal("missing or unsafe saved route", err)
+		}
+		p.keys("\x04")
+		p.restored(0)
+		for _, args := range [][]string{nil, {"tui"}} {
+			p := startTUI(t, c, "", launch(c, args...))
+			p.see("Session:")
+			p.resize(100, 26)
+			screen := p.see("offline-api-model")
+			id := regexp.MustCompile(`Session: ([a-f0-9]{32})`).FindStringSubmatch(screen)[1]
+			p.see("per-edit approval")
+			p.keys("\x04")
+			p.restored(0)
+			events, _ := c.session(id)
+			pin := events[0]["data"].(obj)
+			if len(events) != 1 || pin["provider"] != "openai" || pin["endpoint"] != "https://api.openai.com/v1" || pin["account"] != "env:OPENAI_API_KEY" || pin["model"] != "offline-api-model" {
+				t.Fatal("unexpected API session pin or extra events")
+			}
+		}
+		startupAPISharedCLI(t, c)
+	})
+	t.Run("API config conflict", func(t *testing.T) { startupAPIConflict(t, launch) })
+	t.Run("API untrusted destination", func(t *testing.T) {
+		c := newCLI(t)
+		dir := filepath.Join(c.home, ".config", "thras")
+		if err := os.MkdirAll(dir, 0700); err != nil {
+			t.Fatal(err)
+		}
+		path := filepath.Join(dir, "config.yaml")
+		const original = "schema: thras.config/v1\n"
+		target := filepath.Join(c.home, "original")
+		if err := os.WriteFile(target, []byte(original), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(target, path); err != nil {
+			t.Fatal(err)
+		}
+		p := startTUI(t, c, "", launch(c))
+		p.see("Connection setup")
+		p.keys("openai\r")
+		p.see("Account >")
+		p.keys("\r")
+		p.see("Model ID")
+		p.keys("offline-api-model\r\r")
+		p.seeFlow("could not read trusted user config")
+		p.see("Composer disabled")
+		p.keys("\x04")
+		p.restored(0)
+		if data, err := os.ReadFile(target); err != nil || string(data) != original {
+			t.Fatal("unsafe destination changed the target", err)
+		}
+		if _, err := os.Lstat(filepath.Join(c.home, "state")); !os.IsNotExist(err) {
+			t.Fatal("unsafe destination opened a session", err)
+		}
+	})
+	t.Run("API cancel pending save", func(t *testing.T) {
+		c := newCLI(t)
+		home, err := os.Open(c.home)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer home.Close()
+		if err := unix.Flock(int(home.Fd()), unix.LOCK_EX|unix.LOCK_NB); err != nil {
+			t.Fatal(err)
+		}
+		p := startTUI(t, c, "", launch(c))
+		p.see("Connection setup")
+		draftStartupAPI(p)
+		p.keys("\r\r\x1b")
+		p.see("Saving default route")
+		p.keys("\x04")
+		p.restored(0)
+		assertSetupHasNoResources(t, c)
+	})
+	t.Run("API saved before open failure", func(t *testing.T) { startupAPIOpenFailure(t, launch) })
+	t.Run("API missing credential", func(t *testing.T) {
+		c := newCLI(t)
+		p := startTUI(t, c, "", launch(c), func(cmd *exec.Cmd) { cmd.Env = append(cmd.Env, "OPENAI_API_KEY=") })
+		p.see("Connection setup")
+		p.keys("openai\r")
+		p.see("Account >")
+		p.keys("\r")
+		p.see("Model ID")
+		p.keys("offline-api-model\r")
+		p.seeFlow("set OPENAI_API_KEY")
+		p.keys("\x04")
+		p.restored(0)
+		assertSetupHasNoResources(t, c)
+	})
 	t.Run("fresh chat", func(t *testing.T) { startupFreshChat(t, launch, server.URL) })
 	t.Run("broken defaults", func(t *testing.T) { startupBrokenDefaults(t, launch, server.URL) })
 	t.Run("non-TTY", func(t *testing.T) { startupNonTTY(t, launch) })
 	if calls.Load() != 0 {
 		t.Errorf("startup made %d provider requests", calls.Load())
 	}
+}
+
+func startupAPISharedCLI(t *testing.T, c cliFixture) {
+	var calls atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		want := "offline-api-model"
+		if calls.Add(1) == 2 {
+			want = "invocation-only"
+		}
+		if body := readRequest(t, r); !strings.Contains(body, `"model":"`+want+`"`) {
+			t.Errorf("shared CLI selected the wrong model; wanted %s", want)
+		}
+		answer(w, "scripted API answer", nil)
+	}))
+	defer server.Close()
+	for _, flags := range [][]string{nil, {"--model", "invocation-only"}, nil} {
+		args := append([]string{"run", "--output", "jsonl"}, flags...)
+		out, err := c.cmd(server.URL, append(args, "offline test instruction")...).Output()
+		if err != nil || !strings.Contains(string(out), "scripted API answer") || len(records(t, string(out))) == 0 {
+			t.Fatal("shared CLI could not use API default or override in JSONL mode", err)
+		}
+	}
+	if calls.Load() != 3 {
+		t.Fatal("unexpected number of explicit CLI calls")
+	}
+}
+
+func startupAPIConflict(t *testing.T, launch startupLaunch) {
+	c := newCLI(t)
+	p := startTUI(t, c, "", launch(c))
+	p.see("Connection setup")
+	draftStartupAPI(p)
+	path := filepath.Join(c.home, ".config", "thras", "config.yaml")
+	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+		t.Fatal(err)
+	}
+	const intervening = "schema: thras.config/v1\nindependent: true\n"
+	if err := os.WriteFile(path, []byte(intervening), 0600); err != nil {
+		t.Fatal(err)
+	}
+	p.keys("\r")
+	p.seeFlow("user configuration changed")
+	p.see("Composer disabled")
+	p.keys("\r\r")
+	if _, err := os.Lstat(filepath.Join(c.home, "state")); !os.IsNotExist(err) {
+		t.Fatalf("save conflict opened a session: %v", err)
+	}
+	if data, err := os.ReadFile(path); err != nil || string(data) != intervening {
+		t.Fatal("save conflict overwrote another writer", err)
+	}
+	p.keys("\x1b")
+	p.see("Route >")
+	draftStartupAPI(p)
+	p.keys("\r")
+	p.see("Session:")
+	p.keys("\x04")
+	p.restored(0)
+	if data, err := os.ReadFile(path); err != nil || !strings.Contains(string(data), "independent: true") {
+		t.Fatal("explicit reselection failed to preserve intervening settings", err)
+	}
+}
+
+func startupAPIOpenFailure(t *testing.T, launch startupLaunch) {
+	c := newCLI(t)
+	// Prevent the shared session lifecycle from creating its journal. The
+	// configuration destination is independent of the state directory.
+	state := filepath.Join(c.home, "state")
+	if err := os.WriteFile(state, []byte("not a directory"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	p := startTUI(t, c, "", launch(c, "tui", "--auto-write"))
+	p.see("Connection setup")
+	draftStartupAPI(p)
+	p.keys("\r\r")
+	p.seeFlow("Default saved, but the fresh session could not be opened")
+	p.see("Composer disabled")
+	p.keys("\x04")
+	p.restored(0)
+	path := filepath.Join(c.home, ".config", "thras", "config.yaml")
+	if data, err := os.ReadFile(path); err != nil || !strings.Contains(string(data), "openai_default:") || strings.Contains(string(data), "auto-write") {
+		t.Fatal("failed open lost the saved default or persisted authority", err)
+	}
+}
+
+func draftStartupAPI(p *terminal) {
+	p.keys("openai\r")
+	p.see("Account >")
+	p.keys("\r")
+	p.see("Model ID")
+	p.keys("offline-api-model\r")
+	p.see("Complete setup")
 }
 
 type startupLaunch func(cliFixture, ...string) func(*exec.Cmd)
@@ -84,10 +275,12 @@ func startupAbandonedSetup(t *testing.T, launch startupLaunch) {
 			p.seeFlow("No saved default model route")
 			p.resize(90, 28)
 			p.keys("openai\r")
+			p.see("Account >")
+			p.keys("\r")
 			p.see("Model ID")
 			p.keys("offline-model\r")
 			p.seeFlow("Local prerequisites ready; remote access and tool compatibility not checked")
-			p.keys("this is not a prompt\r")
+			p.keys("this is not a prompt")
 			// A completed draft still has no session resources while the process is alive.
 			assertSetupHasNoResources(t, c)
 			if entry == "bare" {

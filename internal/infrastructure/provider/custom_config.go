@@ -5,7 +5,6 @@ import (
 	"errors"
 	"io"
 	"os"
-	"path/filepath"
 	"strings"
 	"syscall"
 
@@ -22,70 +21,20 @@ var customModel = modelroute.Model
 type CustomConfig modelroute.Config
 type ContextLimit = modelroute.ContextLimit
 
+var errUntrustedConfig = errors.New("could not read trusted user config ~/.config/thras/config.yaml; check ownership, permissions and file type")
+
 func LoadCustomConfig(workspace string) (*CustomConfig, error) {
-	unreadable := errors.New("could not read trusted user config ~/.config/thras/config.yaml")
-	home, err := os.UserHomeDir()
-	if err != nil || !filepath.IsAbs(home) {
-		return nil, unreadable
-	}
-	if workspace == "" {
-		workspace, err = os.Getwd()
-		if err != nil {
-			return nil, unreadable
-		}
-	}
-	if !outsideWorkspace(filepath.Join(home, ".config", "thras"), workspace) {
-		return nil, unreadable
-	}
-	home, err = filepath.EvalSymlinks(home)
-	if err != nil || !outsideWorkspace(filepath.Join(home, ".config", "thras"), workspace) {
-		return nil, unreadable
-	}
-	root, err := os.OpenRoot(home)
+	tree, err := readConfigTree(workspace)
 	if err != nil {
-		return nil, unreadable
+		return nil, err
 	}
-	defer root.Close()
-	if info, err := root.Stat("."); err != nil || !trustedConfigOwner(info) {
-		return nil, unreadable
-	}
-	for _, name := range []string{".config", "thras"} {
-		info, err := root.Lstat(name)
-		if errors.Is(err, os.ErrNotExist) {
-			return &CustomConfig{}, nil
-		}
-		if err != nil || !info.IsDir() || !trustedConfigOwner(info) {
-			return nil, unreadable
-		}
-		next, err := root.OpenRoot(name)
-		if err != nil {
-			return nil, unreadable
-		}
-		defer next.Close()
-		if opened, err := next.Stat("."); err != nil || !os.SameFile(info, opened) {
-			return nil, unreadable
-		}
-		root = next
-	}
-	info, err := root.Lstat("config.yaml")
-	if errors.Is(err, os.ErrNotExist) {
+	defer tree.close()
+	return decodeCustomConfig(tree.data)
+}
+
+func decodeCustomConfig(data []byte) (*CustomConfig, error) {
+	if data == nil {
 		return &CustomConfig{}, nil
-	}
-	if err != nil || !trustedConfigFile(info) {
-		return nil, unreadable
-	}
-	file, err := root.OpenFile("config.yaml", os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
-	if err != nil {
-		return nil, unreadable
-	}
-	defer file.Close()
-	if opened, err := file.Stat(); err != nil || !os.SameFile(info, opened) || !trustedConfigFile(opened) {
-		return nil, unreadable
-	}
-	const maxConfigBytes = 128 << 10
-	data, err := io.ReadAll(io.LimitReader(file, maxConfigBytes+1))
-	if err != nil || len(data) > maxConfigBytes {
-		return nil, unreadable
 	}
 	decoder := yaml.NewDecoder(bytes.NewReader(data))
 	var config CustomConfig

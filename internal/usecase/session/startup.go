@@ -57,9 +57,49 @@ func AssessStartup(ctx context.Context, cfg Config) (StartupAssessment, error) {
 	if model == "" {
 		model = cfg.Model
 	}
+	if route.provider == "openai" {
+		route.endpoint, route.account = modelroute.APIEndpoint, modelroute.APIAccount
+	}
 	return StartupAssessment{Ready: true, Route: PinnedModelRoute{
 		Provider: route.provider, Endpoint: route.endpoint, Account: route.account, Model: model,
 	}}, nil
+}
+
+// SaveDefaultRoute is bound to the exact trusted configuration read for review.
+type SaveDefaultRoute func(context.Context, modelroute.APIDefault) error
+
+// ReviewAPISetup returns a completion action bound to the reviewed route and
+// configuration version. It never transfers invocation editing grants.
+func ReviewAPISetup(ctx context.Context, cfg Config, pin PinnedModelRoute) (func(context.Context) error, error) {
+	cfg.Provider, cfg.Model, cfg.ExplicitModel = "openai", pin.Model, true
+	assessment, err := AssessStartup(ctx, cfg)
+	if err != nil || !assessment.Ready || assessment.Route != pin {
+		return nil, errors.New("OpenAI route is not locally ready; reselect the account and model")
+	}
+	workspace, err := cfg.Dependencies.CanonicalWorkspace(cfg.Workspace)
+	if err != nil || cfg.Dependencies.ReadDefaultRoute == nil {
+		return nil, errors.New("could not review trusted user configuration")
+	}
+	save, err := cfg.Dependencies.ReadDefaultRoute(workspace)
+	if err != nil {
+		return nil, err
+	}
+	return func(ctx context.Context) error {
+		return save(ctx, modelroute.APIDefault{Endpoint: pin.Endpoint, Account: pin.Account, Model: pin.Model})
+	}, nil
+}
+
+// OpenCompletedAPISetup opens only the explicitly reviewed API route, after
+// the caller has confirmed successful publication. A later default edit does
+// not redirect this startup. Setup never supplies editing authority.
+func OpenCompletedAPISetup(ctx context.Context, cfg Config, pin PinnedModelRoute) (*Session, error) {
+	route := modelroute.APIDefault{Endpoint: pin.Endpoint, Account: pin.Account, Model: pin.Model}
+	if pin.Provider != "openai" || !route.Valid() || cfg.Resume {
+		return nil, errors.New("invalid reviewed OpenAI setup route")
+	}
+	cfg.Provider, cfg.Endpoint, cfg.Model = pin.Provider, "", pin.Model
+	cfg.ExplicitModel, cfg.pinDirectAPI, cfg.AutoWrite = true, true, false
+	return OpenStartup(ctx, cfg)
 }
 
 // OpenStartup revalidates the route using the fresh-session lifecycle. If the
