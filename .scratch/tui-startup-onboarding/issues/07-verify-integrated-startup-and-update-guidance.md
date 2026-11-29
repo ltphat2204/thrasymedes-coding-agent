@@ -4,7 +4,7 @@
 
 **Blocked by:** 05 — Separate Save as default from Open new session; 06 — Preserve pinned resume and explicit provider recovery.
 
-**Status:** ready-for-agent
+**Status:** claimed
 
 **Traceability:** M9.1-AC-01 through M9.1-AC-06; START-01 through START-06; user stories 1–40, especially 40.
 
