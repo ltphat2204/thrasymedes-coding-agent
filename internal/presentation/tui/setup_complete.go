@@ -75,9 +75,16 @@ func (m *model) updateSetup(msg tea.Msg) tea.Cmd {
 				m.startSetupLogin()
 				return nil
 			}
-			if msg.Type == tea.KeyEsc && v.planLoginPending {
-				m.cancelSetup()
-				v.pending = "ChatGPT sign-in cancellation pending · waiting for outcome"
+			if v.planLoginPending {
+				switch msg.Type {
+				case tea.KeyEsc:
+					m.cancelSetup()
+					v.pending = "ChatGPT sign-in cancellation pending · waiting for outcome"
+				case tea.KeyEnter, tea.KeyF2:
+					v.pending = "ChatGPT sign-in pending · input ignored; wait for outcome or exit"
+				default:
+					return v.Update(msg)
+				}
 				return nil
 			}
 		}

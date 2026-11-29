@@ -63,10 +63,15 @@ func TestStartupChatGPTLoginDrainsBeforeRestoringTerminal(t *testing.T) {
 			p.see("F2: Login")
 			p.keys("\x1bOQ")
 			wait(started)
-			p.keys("\x1b")
-			wait(draining)
-			p.see("ChatGPT sign-in cancellation pending")
-			p.keys("\x1bOQopenai\r\r/sessions\r")
+			if exit == "escape returns to setup" {
+				p.keys("\x1b")
+				wait(draining)
+				p.see("ChatGPT sign-in cancellation pending")
+				p.keys("\r")
+			} else {
+				p.keys("\x1bOQ")
+			}
+			p.see("input ignored")
 			p.see("Composer disabled")
 			if exit == "escape returns to setup" {
 				unblock()
@@ -79,6 +84,7 @@ func TestStartupChatGPTLoginDrainsBeforeRestoringTerminal(t *testing.T) {
 				} else if err := p.cmd.Process.Signal(syscall.SIGTERM); err != nil {
 					t.Fatal(err)
 				}
+				wait(draining)
 				p.see("Waiting for setup operation before exit")
 				select {
 				case <-p.processDone:
