@@ -30,6 +30,8 @@ Acceptance source: [ATS M9.1](../../docs/spec/0001-go-coding-harness/ats.md#m91-
 
 - [04 resolved — Trusted custom endpoint setup](issues/04-complete-trusted-custom-endpoint-setup.md#answer): Offline production PTYs verified explicit trusted route selection, repair of competing defaults, exact restart pin, and ordinary CLI reuse. Both route-specific setup prerequisites for ticket 05 are now resolved.
 
+- [05 resolved — Separate save and session actions](issues/05-separate-save-default-and-open-session.md#answer): Focused offline production PTYs verified independent save/open effects and shared CLI defaults. See the answer for evidence limits; ticket 07 owns cross-slice acceptance.
+
 - [06 resolved — Pinned resume and explicit recovery](issues/06-preserve-resume-and-explicit-provider-recovery.md#answer): Production CLI/TUI retain the original pin after default changes; a loopback rejection fails once without fallback or replay. Focused offline integration tests passed; ticket 07 owns cross-slice acceptance.
 
 ## Fog
