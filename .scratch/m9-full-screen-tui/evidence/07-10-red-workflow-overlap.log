@@ -1,0 +1,33 @@
+=== RUN   TestTUIAccountPendingCannotSwitchRouteSessionOrResolveWorkflow
+    tui_accounts_integration_test.go:86: timed out: /workflow is available only while idle
+        screen:
+        Workflow · r review exact pending commit                                         
+        Session: f6aa75176311503a357920f2fd5ff3a6                                        
+        Workflow status: recorded                                                        
+                                                                                         
+        Profile (recorded selection, not execution evidence):                            
+        {                                                                                
+          "schema": "thras.workflow-decision/v1",                                        
+          "selection_version": "deterministic/v1",                                       
+          "phases": [                                                                    
+            {                                                                            
+              "phase": "implement",                                                      
+              "optional": false                                                          
+            }                                                                            
+          ],                                                                             
+          "posture": "standard",                                                         
+          "reasons": [                                                                   
+            "no focused or controlled signal; standard posture",                         
+            "no optional phases selected; start with one implementation unit"            
+          ],                                                                             
+          "preference_inputs": []                                                        
+        }                                                                                
+                                                                                         
+        Tickets (up to 100):                                                             
+        Esc return to transcript · PgUp/PgDn scroll                                      
+        
+        raw tail: "hile idle; Stop and wait for the terminal outcome be\r\nfore switching.                                                                  \r\n\n\n\n\n\n\n\n\n\n\n\n\x1b[24;H\x1b[HWorkflow · r review exact pending commit\x1b[K\r\nSession: f6aa75176311503a357920f2fd5ff3a6                                        \r\nWorkflow status: recorded                                                        \r\n                                                                                 \r\nProfile (recorded selection, not execution evidence):                            \r\n{                                                                                \r\n  \"schema\": \"thras.workflow-decision/v1\",                                        \r\n  \"selection_version\": \"deterministic/v1\",                                       \r\n  \"phases\": [                                                                    \r\n    {                                                                            \r\n      \"phase\": \"implement\",                                                      \r\n      \"optional\": false                                                          \r\n    }                                                                            \r\n  ],                                                                             \r\n  \"posture\": \"standard\",                                                         \r\n  \"reasons\": [                                                                   \r\n    \"no focused or controlled signal; standard posture\",                         \r\n    \"no optional phases selected; start with one implementation unit\"            \r\n  ],                                                                             \r\n  \"preference_inputs\": []                                                        \r\n}                                                                                \r\n\nTickets (up to 100):                                                             \r\nEsc return to transcript · PgUp/PgDn scroll\x1b[K\x1b[24;H"
+--- FAIL: TestTUIAccountPendingCannotSwitchRouteSessionOrResolveWorkflow (6.63s)
+FAIL
+FAIL	thrasymedes/cmd/thras	7.450s
+FAIL

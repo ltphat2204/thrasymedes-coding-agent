@@ -25,7 +25,7 @@ type providerView struct {
 }
 
 func (m *model) browseProvider() tea.Cmd {
-	if m.active || m.closing {
+	if m.active || m.closing || m.accountAction != nil {
 		m.screen.Append("/provider is available only while idle; Stop and wait for the terminal outcome before selecting a route.")
 		return nil
 	}
@@ -122,7 +122,7 @@ func (m *model) configureProvider(cfg core.Config) {
 }
 
 func (m *model) selectProvider(choice providerChosen) {
-	if m.active || m.closing || m.pending != nil || m.secondary != choice.view || m.openProvider == nil {
+	if m.active || m.closing || m.pending != nil || m.accountAction != nil || m.secondary != choice.view || m.openProvider == nil {
 		return
 	}
 	m.work.Wait()

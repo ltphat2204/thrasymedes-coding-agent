@@ -1,0 +1,8 @@
+=== RUN   TestTUIAccountPendingCannotSwitchRouteSessionOrResolveWorkflow
+--- PASS: TestTUIAccountPendingCannotSwitchRouteSessionOrResolveWorkflow (1.90s)
+=== RUN   TestTUIAccountPendingCannotSwitchRouteSessionOrResolveWorkflow
+--- PASS: TestTUIAccountPendingCannotSwitchRouteSessionOrResolveWorkflow (1.88s)
+=== RUN   TestTUIAccountPendingCannotSwitchRouteSessionOrResolveWorkflow
+--- PASS: TestTUIAccountPendingCannotSwitchRouteSessionOrResolveWorkflow (1.91s)
+PASS
+ok  	thrasymedes/cmd/thras	6.412s

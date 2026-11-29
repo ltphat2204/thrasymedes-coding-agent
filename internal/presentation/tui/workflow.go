@@ -17,7 +17,7 @@ import (
 func (m *model) browseWorkflow() tea.Cmd { return m.browseWorkflowRun("") }
 
 func (m *model) browseWorkflowRun(id string) tea.Cmd {
-	if m.active || m.closing || m.pending != nil {
+	if m.active || m.closing || m.pending != nil || m.accountAction != nil {
 		m.screen.Append("/workflow is available only while idle; Stop and wait for the terminal outcome.")
 		return nil
 	}
@@ -135,7 +135,7 @@ type workflowCommitFinished struct {
 }
 
 func (m *model) resolveWorkflowCommit(runID string, reviewed core.Gate, approved bool) {
-	if m.active || m.closing || m.pending != nil {
+	if m.active || m.closing || m.pending != nil || m.accountAction != nil {
 		return
 	}
 	ctx, cancel := context.WithCancel(m.ctx)

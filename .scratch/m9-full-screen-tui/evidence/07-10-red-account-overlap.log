@@ -1,0 +1,33 @@
+=== RUN   TestTUIAccountPendingCannotSwitchRouteSessionOrResolveWorkflow
+    tui_accounts_integration_test.go:82: timed out: /provider is available only while idle
+        screen:
+        Provider route                                                                   
+        Active saved ChatGPT account: none                                               
+        Pinned session account: none (not ChatGPT)                                       
+        Pinned provider: openai                                                          
+        Pinned endpoint:                                                                 
+        Pinned model: gpt-4.1-mini                                                       
+        Local saved identity only; no live catalog, refresh or inference.                
+        Explicit choice creates a NEW session; never rewrites this session.              
+        New sessions require per-edit approval (no inherited auto-write).                
+        Route: chatgpt, openai, or endpoint:NAME. Enter then type Model ID.              
+                                                                                         
+        Route >                                                                          
+                                                                                         
+                                                                                         
+                                                                                         
+                                                                                         
+                                                                                         
+                                                                                         
+                                                                                         
+                                                                                         
+                                                                                         
+                                                                                         
+                                                                                         
+        Esc return to transcript · PgUp/PgDn scroll                                      
+        
+        raw tail: "     \r\n                                                                                 \r\n                                                                                 \r\n                                                                                 \r\n                                                                                 \r\n                                                                                 \r\n                                                                                 \r\n                                                                                 \r\n                                                                                 \r\n                                                                                 \r\n                                                                                 \r\n>                                                                                \r\nper-edit approval · account cancellation pending · waiting for outcome\x1b[K\x1b[24;H\x1b[HProvider route\x1b[K\r\nActive saved ChatGPT account: none                                               \r\nPinned session account: none (not ChatGPT)                                       \r\nPinned provider: openai                                                          \r\nPinned endpoint:                                                                 \r\nPinned model: gpt-4.1-mini                                                       \r\nLocal saved identity only; no live catalog, refresh or inference.                \r\nExplicit choice creates a NEW session; never rewrites this session.              \r\nNew sessions require per-edit approval (no inherited auto-write).                \r\nRoute: chatgpt, openai, or endpoint:NAME. Enter then type Model ID.              \r\n\nRoute >                                                                          \r\n\n\n\n\n\n\n\n\n\n\n                                                                                 \r\nEsc return to transcript · PgUp/PgDn scroll\x1b[K\x1b[24;H"
+--- FAIL: TestTUIAccountPendingCannotSwitchRouteSessionOrResolveWorkflow (6.62s)
+FAIL
+FAIL	thrasymedes/cmd/thras	7.415s
+FAIL
