@@ -1,6 +1,6 @@
 # M9.1 — TUI startup and saved default routes
 
-**Status:** In progress · **Revision:** 1.1 · **Evidence:** [Partial offline verification](../spec/0001-go-coding-harness/ats.md#m91--tui-startup-and-saved-default-routes)
+**Status:** In progress; merger review pending · **Revision:** 1.2 · **Evidence:** [Integrated offline verification](../spec/0001-go-coding-harness/ats.md#m91--tui-startup-and-saved-default-routes)
 
 [Working specification](../../.scratch/tui-startup-onboarding/spec.md) · [PRD PR-10](../spec/0001-go-coding-harness/prd.md) · [SRS SR-11](../spec/0001-go-coding-harness/srs.md#sr-11) · [FSD §7.4](../spec/0001-go-coding-harness/fsd.md#74-tui-startup-and-saved-default-routes) · [ATS acceptance](../spec/0001-go-coding-harness/ats.md#m91--tui-startup-and-saved-default-routes) · [ADR 0025](../adr/0025-separate-tui-setup-defaults-from-session-authority.md)
 
@@ -14,7 +14,7 @@
 
 ## Observable acceptance criteria
 
-No criterion is marked passed at milestone level; ticket 02 verified the direct API subset offline. The [ATS section](../spec/0001-go-coding-harness/ats.md#m91--tui-startup-and-saved-default-routes) contains the scenario details and requirement mapping.
+No criterion is marked passed at milestone level. [Ticket 07](../../.scratch/tui-startup-onboarding/issues/07-verify-integrated-startup-and-update-guidance.md#offline-reconciliation-for-the-merger) reconciles the integrated offline matrix and coverage limits across all six criteria; it includes temporary production binaries, fake account/browser adapters, independent store and process checks, and separate authorization regressions. The [ATS section](../spec/0001-go-coding-harness/ats.md#m91--tui-startup-and-saved-default-routes) contains the scenario details and requirement mapping.
 
 - **M9.1-AC-01 — Entry and compatibility:** real PTYs prove both entrypoints; non-TTY subprocesses fail without effects; help/subcommands and CLI JSON/JSONL remain compatible.
 - **M9.1-AC-02 — Setup before session:** missing/invalid defaults or credentials produce usable setup with a locked composer, no journal/session/writer/worktree effect and no automatic browser/catalog/inference request. Ambient API credentials alone do not select a TUI route implicitly.

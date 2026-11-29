@@ -1,6 +1,6 @@
 # ATS-0001 — Thrasymedes acceptance test specification
 
-**Status:** Draft · **Revision:** 0.33
+**Status:** Draft · **Revision:** 0.34
 
 Source requirements are in the [SRS](srs.md) and expected behavior is in the [FSD](fsd.md). Section numbers from RFC-0001 v0.9 are retained for traceability. The cases and phase gates below describe planned evidence.
 
@@ -169,7 +169,7 @@ This supports [ADR 0023](../../adr/0023-share-the-application-and-tool-broker-be
 
 ### M9.1 — TUI startup and saved default routes
 
-**Status: In progress; partial offline evidence, no milestone pass.** This follow-up to the alpha TUI is separate from the historical M9 waiver and does not replace M9-AC-01/02 or open the pilot. [Milestone](../../milestones/0013-tui-startup-and-saved-default-routes.md) · [Working specification](../../../.scratch/tui-startup-onboarding/spec.md) · [PR-10](prd.md) · [SR-11](srs.md#sr-11) · [ADR 0025](../../adr/0025-separate-tui-setup-defaults-from-session-authority.md).
+**Status: In progress; integrated offline evidence pending merger review, no milestone pass.** This follow-up to the alpha TUI is separate from the historical M9 waiver and does not replace M9-AC-01/02 or open the pilot. [Milestone](../../milestones/0013-tui-startup-and-saved-default-routes.md) · [Working specification](../../../.scratch/tui-startup-onboarding/spec.md) · [PR-10](prd.md) · [SR-11](srs.md#sr-11) · [ADR 0025](../../adr/0025-separate-tui-setup-defaults-from-session-authority.md).
 
 The user-confirmed primary seam is the production executable through a real PTY using deterministic provider wire responses and fake account/browser adapters at the existing management seam. Verify actual configuration/credential metadata, session inventory, resource ownership and request counters independently of the screen. Only timing-sensitive filesystem races/permission/publication failures use focused adapter tests; exercise a bounded selection of these failures through setup too. Non-TTY cases use ordinary subprocesses. Tests require no real login, catalog, paid probe, live inference or private evaluation.
 
@@ -184,7 +184,7 @@ The user-confirmed primary seam is the production executable through a real PTY 
 
 **Ticket 02 evidence (direct API subset of AC-02/04/05):** On macOS arm64 (Go 1.25.5), production PTYs built from the integration of `a1ba4e9` verified restart pins, conflict and trust refusals without session creation, and persistence after session-open failure, with zero automatic provider requests. Focused adapter tests verified staging-time edit detection, competing saves and no-clobber creation at rename. See [ticket 02](../../../.scratch/tui-startup-onboarding/issues/02-complete-api-setup-and-save-default.md) for commands/results and limits; ChatGPT, custom and integrated milestone acceptance remain open.
 
-When implementation is verified, record the actual executable/revision/platform, selected scenarios and observed store/process effects. Passing deterministic startup checks is not a retained-release claim, real coding-task success, live authorization or a new release.
+**Ticket 07 integrated evidence (AC-01–06):** [Reconciliation and run results](../../../.scratch/tui-startup-onboarding/issues/07-verify-integrated-startup-and-update-guidance.md#offline-reconciliation-for-the-merger) record the executable/revision/platform, independent config/account/journal/lease/worktree/request observations, full deterministic run with vet separated, focused races, and the skips and fixture limits. Logout and revoked/reduced-grant cases rely on separate lifecycle regressions rather than a startup PTY for every state. Deterministic startup checks are not verification of a retained release artifact, real coding-task success, live authorization or a new release.
 
 <a id="m85--level-2-small-developer-pilot-cli-not-a-third-architecture-milestone"></a>
 
