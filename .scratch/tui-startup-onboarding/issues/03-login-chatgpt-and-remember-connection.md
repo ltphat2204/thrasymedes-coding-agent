@@ -4,7 +4,7 @@
 
 **Blocked by:** 02 — Complete API setup and safely save a default model route.
 
-**Status:** claimed
+**Status:** resolved
 
 **Traceability:** M9.1-AC-02/03/04; START-02/03/04; user stories 10, 12–15, 19–23, 33–34, 37–38.
 
@@ -21,3 +21,11 @@
 Implemented on `feat/tui-startup-03`; left claimed for the merger. `F2: Login` uses existing browser management and credential storage. Enter confirms the displayed active registration, then the model, then completion. Selecting a different archived registration uses the existing explicit `thras accounts use` command; setup does not rotate it. `model.chatgpt_default` binds the exact registration and model to the fixed Responses endpoint. Existing alias-based defaults still resolve as before. Setup saves through the same trusted compare-and-publish path as the API default, and opens without editing grants.
 
 Offline verification after incorporating 06: targeted production PTYs covered real setup entrypoint with scripted browser/OAuth, independent login persistence, no pre-completion journals, failure retaining a reviewed draft, cancellation and input exclusion, Ctrl-D/SIGTERM cancellation and terminal restoration after adapter drain, restart, account drift, and credential canaries. Ticket PTYs passed under `-race`; the startup/account/ChatGPT/recovery selection and `go test ./internal/...` passed. An earlier full `go test ./...` attempt exceeded the command budget; a 210-second retry used the pre-fix cancellation test (which had a drain/input synchronization race) and timed out during the production startup test build. No passing full-suite run is claimed. No live activity. Logged-out and revoked/renewal behavior uses existing local and lifecycle coverage; a dedicated startup PTY matrix for every expired/revoked credential state is not included.
+
+## Answer
+
+Resolved on integration. Explicit setup login remembers the connection without creating a session or saving a default. Completing setup saves the selected registration and model; restart reuses that exact pin, and active-account drift requires explicit repair.
+
+`GOPROXY=off GOSUMDB=off go test ./cmd/thras -run '^(TestStartupChatGPT.*|TestTUIStartupProduction|TestStartupRecoveryProduction.*)$' -count=1 -v` passed on the merge. The ChatGPT PTYs run the production CLI entrypoint with fake account/browser adapters and cover remembered login, restart, drift, credential canaries, failed login with draft preservation, and cancellation/drain on Escape, Ctrl-D and SIGTERM. The production-binary startup and recovery PTYs also passed, including API setup and safe-save regressions.
+
+The login-only PTY proves an absent default remains absent; it does not separately seed and compare a pre-existing default. There is no exhaustive expired, revoked or unrenewable credential PTY matrix, or new PTY exercising every authorization gate. No full-suite pass, live login, or live provider activity is claimed. Integrated acceptance remains with ticket 07.

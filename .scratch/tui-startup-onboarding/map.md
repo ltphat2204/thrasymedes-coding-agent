@@ -26,6 +26,8 @@ Acceptance source: [ATS M9.1](../../docs/spec/0001-go-coding-harness/ats.md#m91-
 - Persisted credentials, default model routes and session pins remain separate; no ticket authorizes live provider operations, permission changes, a release or pilot activity.
 - [01 resolved — Bare entry and pre-session setup](issues/01-open-tui-with-pre-session-setup.md#answer): Offline production PTYs verified fresh chat and side-effect-free setup for both entrypoints. The answer records the remaining line-oriented regression coverage gaps. Ticket 02 is now unblocked.
 
+- [03 resolved — Remembered ChatGPT connection](issues/03-login-chatgpt-and-remember-connection.md#answer): Focused offline PTYs verified independent login persistence, exact restart pin, explicit account-drift repair, and cancellation drain. The answer records remaining coverage gaps. Ticket 05 still waits on 04.
+
 - [06 resolved — Pinned resume and explicit recovery](issues/06-preserve-resume-and-explicit-provider-recovery.md#answer): Production CLI/TUI retain the original pin after default changes; a loopback rejection fails once without fallback or replay. Focused offline integration tests passed; ticket 07 owns cross-slice acceptance.
 
 ## Fog
