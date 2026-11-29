@@ -54,6 +54,10 @@ thras --help
 
 ## Connect a provider
 
+**Version note:** The startup setup and saved-default controls below apply to post-alpha source builds that include M9.1, not to the `v0.1.0-alpha.1` downloads or tag above. On that tag, use the explicit `thras tui` commands below.
+
+On current source builds, run `thras` with no arguments (or `thras tui`) from your workspace. A locally usable saved route opens a fresh session. Otherwise, **Connection setup** guides you through choosing a route, account and model while the composer is disabled. An environment key alone does not select a TUI route. **Complete setup** saves your choice before opening chat; leaving setup without completing it does not save a default.
+
 Choose one route. Inference requires network access to that provider and a model supporting the required streaming/tool protocol. Thrasymedes does not include a model or a free inference service.
 
 ### ChatGPT sign-in
@@ -67,7 +71,7 @@ thras models list --provider chatgpt
 thras tui --provider chatgpt --model MODEL_ID
 ```
 
-Sign-in opens your browser. Model listing contacts the provider but does not prove tool compatibility; an optional `thras models probe --provider chatgpt --model MODEL_ID` makes a synthetic tool-call request and consumes capacity. Check your plan and purchased-credit settings at [ChatGPT Usage](https://chatgpt.com/settings/usage). Use `thras accounts logout openai` to disconnect locally; if remote revocation is unconfirmed, disconnect the app in ChatGPT settings too.
+In setup, explicitly choose **Login** for ChatGPT to open your browser. Successful sign-in is remembered privately even if you leave setup; it does not itself pick a model or change a default. Model listing contacts the provider but does not prove tool compatibility; an optional `thras models probe --provider chatgpt --model MODEL_ID` makes a synthetic tool-call request and consumes capacity. Check your plan and purchased-credit settings at [ChatGPT Usage](https://chatgpt.com/settings/usage). Use `thras accounts logout openai` to disconnect locally; if remote revocation is unconfirmed, disconnect the app in ChatGPT settings too.
 
 ### OpenAI API key
 
@@ -78,14 +82,17 @@ export OPENAI_API_KEY='YOUR_API_KEY'
 thras tui --provider openai --model gpt-4.1-mini
 ```
 
-Custom endpoints, saved accounts/routes, context limits and credential-storage details are in the [CLI reference](docs/cli-reference.md#custom-chat-completions-endpoints). Routes remain pinned to a session; setup or inference failure does not silently switch providers.
+For a custom endpoint, first configure a trusted endpoint and account, then export its referenced environment variable. Neither API nor custom setup accepts secret text. See the [CLI reference](docs/cli-reference.md#custom-chat-completions-endpoints) for configuration and storage details.
+
+Startup checks only local prerequisites, not remote authentication, model access or tool compatibility. If setup reports a config conflict, reload/reselect rather than overwriting the other change. If saving succeeds but opening fails, the default remains saved. After a provider rejection, inspect the failure and explicitly repair the account or choose another route before submitting a fresh instruction; startup never probes, falls back or retries your prompt for you.
 
 ## Use it
 
 Run from the workspace you want the agent to inspect or edit:
 
 ```sh
-thras tui                              # full-screen; stdin/stdout must be TTYs
+thras                                 # full-screen on post-alpha source builds; requires TTYs
+thras tui                             # explicit full-screen entry; stdin/stdout must be TTYs
 thras chat                             # line-oriented conversation
 thras run 'Explain the parser and suggest a fix'
 thras run --output jsonl 'Review this code'   # structured events on stdout
@@ -93,7 +100,9 @@ thras resume SESSION_ID                # CLI; waits for a fresh instruction
 thras tui --resume SESSION_ID          # TUI; no turn starts on reopen
 ```
 
-Add `--provider chatgpt --model MODEL_ID` or `--provider openai --model MODEL_ID` when starting a session if needed. A fresh invocation otherwise uses configured/default routing. Resume from the original workspace with the original account/credential and project-check configuration; omit provider/model overrides to reuse its saved route. Unknown outcomes require inspection, not automatic retries.
+Use `thras tui --provider … --model …` (or `--endpoint … --model …` for custom routes) for a one-invocation choice. In `/provider`, **Save as default** affects future fresh sessions, including ordinary CLI invocations without overrides; **Open new session** uses the selected route without saving it. Neither action repins the existing session or grants editing, command or Git authority. Without a TTY, use `thras chat` or `thras run --output jsonl` rather than bare `thras`.
+
+Resume explicitly by ID from the original workspace with the original account/credential and project-check configuration; omit provider/model overrides to reuse its pinned route even after defaults change. Restore access to the original route if unavailable. Unknown outcomes require inspection, not automatic retries.
 
 ### TUI controls
 
