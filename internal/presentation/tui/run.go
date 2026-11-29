@@ -95,7 +95,11 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer, transport
 			}
 			return core.AssessStartup(ctx, draft)
 		})
+		m.setup.activePlanAccount = m.activePlanAccount
 		m.setup.review = func(pin core.PinnedModelRoute) (func(context.Context) error, error) {
+			if pin.Provider == "chatgpt" {
+				return core.ReviewChatGPTSetup(ctx, cfg, pin)
+			}
 			return core.ReviewAPISetup(ctx, cfg, pin)
 		}
 		m.setupConfig = core.Config{Dependencies: deps, Transport: transport, OpenAIKey: cfg.OpenAIKey,

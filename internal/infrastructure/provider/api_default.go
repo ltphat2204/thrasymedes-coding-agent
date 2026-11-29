@@ -48,6 +48,15 @@ func ReadAPIDefault(workspace string) (func(context.Context, modelroute.APIDefau
 }
 
 func (p configPublication) readAPIDefault(workspace string) (func(context.Context, modelroute.APIDefault) error, error) {
+	return readConfigBinding(p, workspace, "openai_default", func(route modelroute.APIDefault) error {
+		if !route.Valid() || !validAPICredential(os.Getenv("OPENAI_API_KEY"), route.Model) {
+			return errors.New("OpenAI setup requires a valid model ID and OPENAI_API_KEY; remote access has not been checked")
+		}
+		return nil
+	})
+}
+
+func readConfigBinding[T any](p configPublication, workspace, field string, validate func(T) error) (func(context.Context, T) error, error) {
 	if workspace == "" {
 		var err error
 		workspace, err = os.Getwd()
@@ -63,12 +72,11 @@ func (p configPublication) readAPIDefault(workspace string) (func(context.Contex
 	if _, err := decodeCustomConfig(expected.data); err != nil {
 		return nil, err
 	}
-	return func(ctx context.Context, route modelroute.APIDefault) error {
-		key := os.Getenv("OPENAI_API_KEY")
-		if !route.Valid() || !validAPICredential(key, route.Model) {
-			return errors.New("OpenAI setup requires a valid model ID and OPENAI_API_KEY; remote access has not been checked")
+	return func(ctx context.Context, route T) error {
+		if err := validate(route); err != nil {
+			return err
 		}
-		data, err := apiDefaultDocument(expected.data, route)
+		data, err := defaultDocument(expected.data, field, route)
 		if err != nil {
 			return err
 		}
@@ -81,7 +89,7 @@ func validAPICredential(key, model string) bool {
 	return key != "" && !textsafe.ContainsSecret(model, key)
 }
 
-func apiDefaultDocument(original []byte, route modelroute.APIDefault) ([]byte, error) {
+func defaultDocument(original []byte, field string, route any) ([]byte, error) {
 	if original == nil {
 		original = []byte("schema: thras.config/v1\n")
 	}
@@ -105,7 +113,7 @@ func apiDefaultDocument(original []byte, route modelroute.APIDefault) ([]byte, e
 		index = len(root.Content) - 2
 	}
 	model := root.Content[index+1]
-	for _, key := range []string{"default_route", "openai_default"} {
+	for _, key := range []string{"default_route", "openai_default", "chatgpt_default", "custom_default"} {
 		i, ok := configField(model, key)
 		if !ok {
 			return nil, errPreserveConfig
@@ -121,7 +129,7 @@ func apiDefaultDocument(original []byte, route modelroute.APIDefault) ([]byte, e
 	if value.Encode(route) != nil {
 		return nil, errPreserveConfig
 	}
-	model.Content = append(model.Content, scalarKey("openai_default"), &value)
+	model.Content = append(model.Content, scalarKey(field), &value)
 	data, err := yaml.Marshal(&doc)
 	if err != nil || len(data) > maxConfigBytes {
 		return nil, errPreserveConfig

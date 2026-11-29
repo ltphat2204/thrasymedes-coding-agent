@@ -75,8 +75,9 @@ func (r APIDefault) Valid() bool {
 type Config struct {
 	Schema string `yaml:"schema"`
 	Model  struct {
-		DefaultRoute  string      `yaml:"default_route"`
-		OpenAIDefault *APIDefault `yaml:"openai_default"`
+		DefaultRoute   string          `yaml:"default_route"`
+		OpenAIDefault  *APIDefault     `yaml:"openai_default"`
+		ChatGPTDefault *ChatGPTDefault `yaml:"chatgpt_default"`
 	} `yaml:"model"`
 	Providers     map[string]Endpoint `yaml:"providers"`
 	Accounts      map[string]Account  `yaml:"accounts"`
@@ -95,15 +96,22 @@ type Route struct {
 func (r Route) EndpointIdentity() string { return r.Endpoint + " " + r.BaseURL }
 
 type Selection struct {
-	Route     Route
-	PlanModel string
-	APIModel  string
+	Route       Route
+	PlanModel   string
+	PlanAccount string
+	APIModel    string
 }
 
 // ResolveRoute returns found even for invalid configured selections: there is
 // no fallback to an unrelated provider after the developer selected a route.
 func (c *Config) ResolveRoute(alias string, explicit bool) (Selection, bool, error) {
 	if !explicit {
+		if plan := c.Model.ChatGPTDefault; plan != nil {
+			if c.Model.DefaultRoute != "" || c.Model.OpenAIDefault != nil || !plan.Valid() {
+				return Selection{}, true, errors.New("configured ChatGPT default is invalid or conflicts with another default")
+			}
+			return Selection{PlanModel: plan.Model, PlanAccount: plan.Account}, true, nil
+		}
 		if api := c.Model.OpenAIDefault; api != nil {
 			if c.Model.DefaultRoute != "" || !api.Valid() {
 				return Selection{}, true, errors.New("configured OpenAI default is invalid or conflicts with default_route")

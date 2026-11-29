@@ -43,6 +43,7 @@ type Config struct {
 	ReviewSource                              *session.Header
 	requireStartupRoute                       bool
 	pinDirectAPI                              bool
+	startupPlanAccount                        string
 }
 
 type Session struct {

@@ -78,7 +78,7 @@ func (c *ChatGPTConnection) RequirePlan() error {
 	if c.SignedOut {
 		return errChatGPTLoginRequired
 	}
-	if c.AccessToken == "" && c.RefreshToken == "" {
+	if c.RefreshToken == "" && (c.AccessToken == "" || !strings.EqualFold(c.TokenType, "Bearer") || !time.Now().Before(c.expiresAt())) {
 		return errChatGPTReauthorize
 	}
 	if !c.HasPlanPermission() {

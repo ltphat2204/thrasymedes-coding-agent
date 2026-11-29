@@ -23,6 +23,9 @@ type setupView struct {
 	review                 func(core.PinnedModelRoute) (func(context.Context) error, error)
 	save                   func(context.Context) error
 	accountConfirmed       bool
+	planAccount            string
+	activePlanAccount      func() string
+	planLoginPending       bool
 	pending                string
 }
 
@@ -39,6 +42,7 @@ func (v *setupView) reset() {
 	v.route, v.reason = "", v.initial
 	v.selected = core.PinnedModelRoute{}
 	v.accountConfirmed = false
+	v.planAccount = ""
 	v.save = nil
 	v.input.Reset()
 	v.input.Prompt = "Route > "
@@ -52,6 +56,12 @@ func (v *setupView) refresh() {
 		"Use configured credentials; do not enter secrets. Draft input is not echoed."
 	if v.route != "" {
 		content += "\nDraft route: " + safeText(v.route)
+	}
+	if v.route == "chatgpt" {
+		content += "\nF2: Login in browser (optional for a remembered connection)."
+		if v.planAccount != "" && v.selected.Account == "" {
+			content += "\nActive ChatGPT account: " + safeText(v.planAccount)
+		}
 	}
 	if v.selected.Model != "" {
 		content += "\nDraft model: " + safeText(v.selected.Model)
@@ -88,6 +98,10 @@ func (v *setupView) Update(msg tea.Msg) tea.Cmd {
 				v.refresh()
 				return nil
 			}
+			if v.route == "chatgpt" && !v.accountConfirmed {
+				v.confirmPlanAccount()
+				return nil
+			}
 			value := strings.TrimSpace(v.input.Value())
 			if v.selected.Model != "" || value == "" {
 				return nil
@@ -99,6 +113,9 @@ func (v *setupView) Update(msg tea.Msg) tea.Cmd {
 					v.route = value
 					v.reason = v.initial
 					v.input.Prompt = "Model ID > "
+					if value == "chatgpt" {
+						v.loadPlanAccount()
+					}
 					if value == "openai" {
 						v.input.Prompt = "Account > " + modelroute.APIAccount + " (Enter to select)"
 					}
@@ -108,10 +125,15 @@ func (v *setupView) Update(msg tea.Msg) tea.Cmd {
 				switch {
 				case err != nil:
 					v.reason = err.Error()
+				case assessment.Ready && v.route == "chatgpt" && assessment.Route.Account != v.planAccount:
+					v.reason = "Active ChatGPT account changed. Review and select the intended account again."
+					v.loadPlanAccount()
+					v.refresh()
+					return nil
 				case assessment.Ready:
 					v.selected = assessment.Route
 					v.reason = "Local prerequisites ready; remote access and tool compatibility not checked."
-					if v.route == "openai" && v.review != nil {
+					if (v.route == "openai" || v.route == "chatgpt") && v.review != nil {
 						v.save, err = v.review(v.selected)
 						if err != nil {
 							v.reason = err.Error()
@@ -124,7 +146,7 @@ func (v *setupView) Update(msg tea.Msg) tea.Cmd {
 			v.input.Reset()
 			v.refresh()
 		default:
-			if v.pending == "" && v.selected.Model == "" && (v.route != "openai" || v.accountConfirmed) {
+			if v.pending == "" && v.selected.Model == "" && ((v.route != "openai" && v.route != "chatgpt") || v.accountConfirmed) {
 				var cmd tea.Cmd
 				v.input, cmd = v.input.Update(msg)
 				return cmd
