@@ -28,7 +28,7 @@ func localCommands() []localCommand {
 		{"/logout", "Confirm disconnection of the active ChatGPT account (idle only)", func(m *model) tea.Cmd { return m.logout() }},
 		{"/login", "Sign in to ChatGPT in the browser (idle only)", func(m *model) tea.Cmd { return m.login() }},
 		{"/sessions", "Browse a bounded saved-session list (idle only)", func(m *model) tea.Cmd { return m.browseSessions() }},
-		{"/provider", "Inspect account and pinned route; choose a new session (idle only)", func(m *model) tea.Cmd { return m.browseProvider() }},
+		{"/provider", "Inspect pinned route; save a default or open a new session (idle only)", func(m *model) tea.Cmd { return m.browseProvider() }},
 		{"/workflow", "Inspect workflow and exact commit gate; /workflow RUN_ID selects work (idle only)", func(m *model) tea.Cmd { return m.browseWorkflow() }},
 	}
 	return append(commands, inspectionCommands()...)

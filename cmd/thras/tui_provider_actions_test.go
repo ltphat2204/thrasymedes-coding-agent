@@ -34,6 +34,9 @@ func startupProviderAPIActions(t *testing.T, launch startupLaunch) {
 	id := regexp.MustCompile(`Session: ([a-f0-9]{32})`).FindStringSubmatch(p.see("Session: "))[1]
 	_, original := c.session(id)
 	path := filepath.Join(c.home, ".config", "thras", "config.yaml")
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Fatal("explicit startup flags unexpectedly created a default", err)
+	}
 	reviewProvider(p, "openai", "future-model")
 	p.keys(saveProviderKey + saveProviderKey + openProviderKey)
 	p.seeFlow("Default saved; current session unchanged")
@@ -65,6 +68,10 @@ func startupProviderAPIActions(t *testing.T, launch startupLaunch) {
 	restarted.see("per-edit approval")
 	restarted.keys("\x04")
 	restarted.restored(0)
+	startupAPISharedCLI(t, c, "future-model")
+	if after, err := os.ReadFile(path); err != nil || string(after) != string(saved) {
+		t.Fatal("CLI override changed saved configuration", err)
+	}
 }
 
 func assertProviderSessionCount(t *testing.T, c cliFixture, want int) {

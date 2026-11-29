@@ -77,7 +77,7 @@ func TestTUIStartupProduction(t *testing.T) {
 				t.Fatal("unexpected API session pin or extra events")
 			}
 		}
-		startupAPISharedCLI(t, c)
+		startupAPISharedCLI(t, c, "offline-api-model")
 	})
 	t.Run("API provider actions", func(t *testing.T) { startupProviderAPIActions(t, launch) })
 	t.Run("API config conflict", func(t *testing.T) { startupAPIConflict(t, launch) })
@@ -156,10 +156,11 @@ func TestTUIStartupProduction(t *testing.T) {
 	}
 }
 
-func startupAPISharedCLI(t *testing.T, c cliFixture) {
+func startupAPISharedCLI(t *testing.T, c cliFixture, defaultModel string) {
+	t.Helper()
 	var calls atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		want := "offline-api-model"
+		want := defaultModel
 		if calls.Add(1) == 2 {
 			want = "invocation-only"
 		}
