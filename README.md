@@ -4,7 +4,7 @@ An open-source, MIT-licensed coding agent for your terminal, written in Go. `thr
 
 Use a full-screen TUI or a line-oriented CLI. Both share the same agent loop, provider routing, file-access rules, approvals and durable session history—not separate permission models.
 
-**Alpha:** `v0.1.0-alpha.1` targets macOS on Apple Silicon (arm64). Start in a trusted, disposable workspace. M9 live TUI acceptance has **not been demonstrated**: the remaining acceptance tickets were administratively closed by a maintainer-requested waiver/deferred live gate, not passing tests. This release exception does not open the developer pilot. [Acceptance disposition](docs/milestones/0011-full-screen-tui.md).
+**Alpha:** `v0.1.0-alpha.2` targets macOS on Apple Silicon (arm64). Start in a trusted, disposable workspace. M9 live TUI acceptance has **not been demonstrated**: the remaining acceptance tickets were administratively closed by a maintainer-requested waiver/deferred live gate, not passing tests. This release exception does not open the developer pilot. [Acceptance disposition](docs/milestones/0011-full-screen-tui.md).
 
 ## What you can do
 
@@ -21,14 +21,15 @@ Use a full-screen TUI or a line-oriented CLI. Both share the same agent loop, pr
 
 Requires macOS on Apple Silicon, `tar`, and [GitHub CLI](https://cli.github.com/) for this download example. Release downloads require repository access until the repository is public; authenticate with `gh auth login` if needed. No Homebrew formula or installer script is provided.
 
+The following commands apply once the `v0.1.0-alpha.2` prerelease is published.
+
 ```sh
 mkdir -p thras-download && cd thras-download
-gh release download v0.1.0-alpha.1 \
+gh release download v0.1.0-alpha.2 \
   --repo ltphat2204/thrasymedes-coding-agent \
-  --pattern 'thras_v0.1.0-alpha.1_darwin_arm64.tar.gz' \
+  --pattern 'thras_v0.1.0-alpha.2_darwin_arm64.tar.gz' \
   --pattern 'checksums.txt'
-shasum -a 256 -c checksums.txt
-tar -xzf thras_v0.1.0-alpha.1_darwin_arm64.tar.gz
+shasum -a 256 -c checksums.txt && tar -xzf thras_v0.1.0-alpha.2_darwin_arm64.tar.gz
 mkdir -p "$HOME/.local/bin"
 install -m 755 thras "$HOME/.local/bin/thras"
 export PATH="$HOME/.local/bin:$PATH"
@@ -46,7 +47,7 @@ Requires Git, **Go 1.25 or newer**, and the macOS compiler toolchain (Xcode Comm
 ```sh
 git clone https://github.com/ltphat2204/thrasymedes-coding-agent.git
 cd thrasymedes-coding-agent
-git checkout v0.1.0-alpha.1
+git checkout v0.1.0-alpha.2 # requires the release tag
 go install ./cmd/thras
 export PATH="$(go env GOPATH)/bin:$PATH"
 thras --help
@@ -54,9 +55,9 @@ thras --help
 
 ## Connect a provider
 
-**Version note:** The startup setup and saved-default controls below apply to post-alpha source builds that include M9.1, not to the `v0.1.0-alpha.1` downloads or tag above. On that tag, use the explicit `thras tui` commands below.
+**Version note:** `v0.1.0-alpha.2` includes M9.1 startup setup and saved-default controls. In `v0.1.0-alpha.1`, use the explicit `thras tui --provider … --model …` commands instead.
 
-On current source builds, run `thras` with no arguments (or `thras tui`) from your workspace. A locally usable saved route opens a fresh session. Otherwise, **Connection setup** guides you through choosing a route, account and model while the composer is disabled. An environment key alone does not select a TUI route. **Complete setup** saves your choice before opening chat; leaving setup without completing it does not save a default.
+Run `thras` with no arguments (or `thras tui`) from your workspace. A locally usable saved route opens a fresh session. Otherwise, **Connection setup** guides you through choosing a route, account and model while the composer is disabled. An environment key alone does not select a TUI route. **Complete setup** saves your choice before opening chat; leaving setup without completing it does not save a default.
 
 Choose one route. Inference requires network access to that provider and a model supporting the required streaming/tool protocol. Thrasymedes does not include a model or a free inference service.
 
@@ -91,7 +92,7 @@ Startup checks only local prerequisites, not remote authentication, model access
 Run from the workspace you want the agent to inspect or edit:
 
 ```sh
-thras                                 # full-screen on post-alpha source builds; requires TTYs
+thras                                 # full-screen startup in alpha.2; requires TTYs
 thras tui                             # explicit full-screen entry; stdin/stdout must be TTYs
 thras chat                             # line-oriented conversation
 thras run 'Explain the parser and suggest a fix'
