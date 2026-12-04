@@ -53,7 +53,8 @@ func TestTUIStartupTrustedCustomProduction(t *testing.T) {
 		})
 		return startTUI(t, c, "", func(cmd *exec.Cmd) {
 			cmd.Path, cmd.Args = bin, append([]string{bin}, args...)
-			cmd.Env = append(cmd.Env, "LAB_A_KEY="+key, "OTHER_KEY=offline-alternate-canary", "HTTP_PROXY="+server.URL, "HTTPS_PROXY="+server.URL, "NO_PROXY=127.0.0.1,::1", "ALL_PROXY="+server.URL,
+			// The CLI fixture supplies an API key, which would take precedence over custom auto-selection.
+			cmd.Env = append(cmd.Env, "OPENAI_API_KEY=", "LAB_A_KEY="+key, "OTHER_KEY=offline-alternate-canary", "HTTP_PROXY="+server.URL, "HTTPS_PROXY="+server.URL, "NO_PROXY=127.0.0.1,::1", "ALL_PROXY="+server.URL,
 				"PATH="+browserDir+string(os.PathListSeparator)+os.Getenv("PATH"))
 		})
 	}
@@ -64,13 +65,10 @@ func TestTUIStartupTrustedCustomProduction(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	const routeMenu = "Select a connection route"
+	const firstCustom = "\x1b[B\x1b[B\r" // ChatGPT, OpenAI API, then lab-a.
 	draft := func(p *terminal) {
-		p.see("endpoint:lab-a")
-		p.keys("endpoint:lab-a\r")
-		p.seeFlow("env:LAB_A_KEY")
-		p.see("Account >")
-		p.keys("\r")
-		p.see("Model ID")
+		p.see("Model ID >")
 		p.keys("vendor/chosen\r")
 		p.see("Complete setup")
 	}
@@ -94,6 +92,9 @@ func TestTUIStartupTrustedCustomProduction(t *testing.T) {
 		writeConfig(t, c, original)
 		p := launch(t, c, customKey, "tui", "--auto-write")
 		p.seeFlow("competing model defaults")
+		p.see(routeMenu)
+		p.see("endpoint:lab-a")
+		p.keys(firstCustom)
 		draft(p)
 		assertCustomSetupNoSession(t, c)
 		if data, err := os.ReadFile(configPath(c)); err != nil || string(data) != original || requests.Load() != 0 {
@@ -134,21 +135,15 @@ func TestTUIStartupTrustedCustomProduction(t *testing.T) {
 		}
 	})
 	for _, tc := range []struct {
-		name, input, expected, key string
-		modify                     func(string) string
+		name, expected, key string
+		modify              func(string) string
 	}{
-		{"missing credential", "endpoint:lab-a", "env:LAB_A_KEY", "", nil},
-		{"disabled account", "endpoint:lab-a", "no enabled custom account", customKey, func(s string) string {
+		{"missing credential", "env:LAB_A_KEY", "", nil},
+		{"disabled account", "no enabled custom account", customKey, func(s string) string {
 			return strings.Replace(s, "gateway-a: {", "gateway-a: {disabled: true, ", 1)
 		}},
-		{"ambiguous accounts", "endpoint:lab-a", "ambiguous", customKey, func(s string) string {
+		{"ambiguous accounts", "custom endpoint model catalog is ambiguous", customKey, func(s string) string {
 			return strings.Replace(s, "routes:", "  other: {endpoint: lab-a, credential: 'env:OTHER_KEY'}\nroutes:", 1)
-		}},
-		{"legacy pool alias", "endpoint:pool", "round_robin pools are not supported", customKey, func(s string) string {
-			return s + "  pool: {round_robin: [custom-a], authorized: true}\n"
-		}},
-		{"untrusted origin", "endpoint:lab-a", "requires a trusted HTTPS or numeric loopback HTTP API base", customKey, func(s string) string {
-			return strings.Replace(s, server.URL, "http://other.invalid", 1)
 		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -160,9 +155,12 @@ func TestTUIStartupTrustedCustomProduction(t *testing.T) {
 			writeConfig(t, c, original)
 			before := requests.Load()
 			p := launch(t, c, tc.key)
-			p.keys(tc.input + "\r")
+			p.see(routeMenu)
+			p.see("endpoint:lab-a")
+			p.keys(firstCustom)
 			p.seeFlow(tc.expected)
-			p.see("Route >")
+			p.see(routeMenu)
+			p.see("> endpoint:lab-a")
 			p.see("Composer disabled")
 			p.keys("\x04")
 			p.restored(0)
@@ -172,14 +170,68 @@ func TestTUIStartupTrustedCustomProduction(t *testing.T) {
 			}
 		})
 	}
+	t.Run("untrusted saved endpoint is not offered", func(t *testing.T) {
+		c := customCLI(t, server.URL)
+		original := strings.Replace(customConfig(server.URL), server.URL, "http://other.invalid", 1) + "model: {default_route: custom-a}\n"
+		writeConfig(t, c, original)
+		p := launch(t, c, customKey)
+		p.seeFlow("requires a trusted HTTPS or numeric loopback HTTP API base")
+		if screen := p.see(routeMenu); strings.Contains(screen, "endpoint:lab-a") {
+			t.Fatal("menu offered an untrusted endpoint")
+		}
+		p.keys("\x04")
+		p.restored(0)
+		assertCustomSetupNoSession(t, c)
+	})
+	t.Run("multiple usable endpoints require selection", func(t *testing.T) {
+		c := customCLI(t, server.URL)
+		original := strings.Replace(customConfig(server.URL), "accounts:", "  lab-0: {kind: openai-chat-completions, base_url: '"+server.URL+"/other/v1'}\naccounts:", 1)
+		original = strings.Replace(original, "routes:", "  gateway-0: {endpoint: lab-0, credential: 'env:OTHER_KEY'}\nroutes:", 1)
+		writeConfig(t, c, original)
+		p := launch(t, c, customKey)
+		p.see(routeMenu)
+		p.keys("\x1b[B\x1b[B")
+		p.see("> endpoint:lab-0")
+		p.keys("\x1b[B\r")
+		p.see("Draft route: endpoint:lab-a")
+		p.see("Model ID >")
+		p.keys("\x04")
+		p.restored(0)
+		assertCustomSetupNoSession(t, c)
+	})
+	t.Run("legacy pool alias is not offered", func(t *testing.T) {
+		c := customCLI(t, server.URL)
+		original := strings.Replace(customConfig(server.URL), "accounts:", "  lab-0: {kind: openai-chat-completions, base_url: '"+server.URL+"/other/v1'}\naccounts:", 1) +
+			"  pool: {round_robin: [custom-a], authorized: true}\nmodel: {default_route: pool}\n"
+		writeConfig(t, c, original)
+		before := requests.Load()
+		p := launch(t, c, customKey)
+		p.seeFlow("round_robin routes are no longer supported")
+		p.see(routeMenu)
+		screen := p.see("endpoint:lab-a")
+		previous := -1
+		for _, label := range []string{"ChatGPT", "OpenAI API", "endpoint:lab-0", "endpoint:lab-a"} {
+			index := strings.Index(screen, label)
+			if index <= previous {
+				t.Fatalf("missing or out-of-order menu item %q:\n%s", label, screen)
+			}
+			previous = index
+		}
+		if strings.Contains(screen, "endpoint:pool") {
+			t.Fatalf("startup offered a pool alias as an endpoint:\n%s", screen)
+		}
+		p.keys("\x04")
+		p.restored(0)
+		assertCustomSetupNoSession(t, c)
+		if data, err := os.ReadFile(configPath(c)); err != nil || string(data) != original || requests.Load() != before {
+			t.Fatal("opening the menu for a broken pool default had side effects", err)
+		}
+	})
 	t.Run("credential reference changed before review", func(t *testing.T) {
 		c := customCLI(t, server.URL)
 		p := launch(t, c, customKey)
-		p.keys("endpoint:lab-a\r")
-		p.seeFlow("env:LAB_A_KEY")
-		p.see("Account >")
-		p.keys("\r")
-		p.see("Model ID")
+		// With one locally usable endpoint and no higher-priority route, no menu keys are needed.
+		p.see("Model ID >")
 		changed := strings.Replace(customConfig(server.URL), "env:LAB_A_KEY", "env:OTHER_KEY", 1)
 		writeConfig(t, c, changed)
 		p.keys("vendor/chosen\r")

@@ -1,10 +1,12 @@
 # Separate TUI setup and saved defaults from session authority
 
-**Status:** Accepted · **Implementation:** In progress; direct API setup verified offline
+**Status:** Accepted · **Revision:** 2 ([ticket 08](../../.scratch/tui-startup-onboarding/issues/08-release-setup-route-input-unresponsive.md))
 
 Bare `thras` and `thras tui` will share a pre-session setup surface: an explicit saved default or invocation route must satisfy local prerequisites before a fresh session opens. This replaces the TUI's implicit API-key/model fallback, not the existing line-oriented CLI contract. Missing credentials must not prevent reaching setup, and a locally ready route must not be described as remotely verified.
 
 Credential persistence, default model route persistence and a session's pinned route are independent. ChatGPT keeps its existing private credential lifecycle; API/custom secrets remain environment-derived. Completing initial setup saves the explicit route; later Save as default and Open new session are separate actions. Shared application capabilities own trusted, preserving, conflict-aware default writes, not presentation code. A default binds the intended provider account rather than silently following another active identity. It never repins a session, authorizes tools or transfers auto-write. Resume remains a pinned-session path and fails rather than substituting a new session or provider.
+
+Ticket 08 clarifies that, only when no default is saved, setup can suggest a connection using local prerequisites: the remembered usable active ChatGPT account first, then configured OpenAI API access, then a single usable trusted custom endpoint. A suggestion advances the draft to model selection, not session open; multiple equally eligible custom endpoints, no ready connection, or a broken saved default require a visible route menu instead. This removes redundant route/account confirmation without letting a missing or broken binding silently change the billing or disclosure identity. Browser sign-in remains explicit through a labeled menu action and does not save or rewrite a default. Complete setup binds the selected endpoint, account and model.
 
 We choose explicit setup/default consent over remembering the last-used route or probing providers at startup: those alternatives can silently change billing/disclosure identities or cause network activity. This keeps startup usable without weakening the shared application/Tool Broker boundaries in [ADR 0023](0023-share-the-application-and-tool-broker-between-presentations.md) and [ADR 0024](0024-scope-session-auto-write-to-direct-edits.md).
 

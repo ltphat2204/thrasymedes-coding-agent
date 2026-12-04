@@ -18,9 +18,10 @@ func (e routePrerequisiteError) Unwrap() error { return e.error }
 // StartupAssessment describes local readiness only. It does not contain
 // credentials, transport constructors or a session/journal handle.
 type StartupAssessment struct {
-	Route  PinnedModelRoute
-	Ready  bool
-	Reason string
+	Route             PinnedModelRoute
+	Ready             bool
+	NoImplicitDefault bool
+	Reason            string
 }
 
 // AssessStartup checks only bounded local route/config/credential metadata.
@@ -48,7 +49,7 @@ func AssessStartup(ctx context.Context, cfg Config) (StartupAssessment, error) {
 		if explicit && !missingCredential {
 			return StartupAssessment{}, err
 		}
-		return StartupAssessment{Reason: err.Error()}, nil
+		return StartupAssessment{Reason: err.Error(), NoImplicitDefault: !explicit && errors.Is(err, errNoStartupDefault)}, nil
 	}
 	if textsafe.ContainsSecret(workspace, route.secrets...) {
 		return StartupAssessment{}, errors.New("workspace path contains private credential data; choose a different workspace")

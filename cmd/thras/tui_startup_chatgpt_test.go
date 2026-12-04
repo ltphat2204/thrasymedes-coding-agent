@@ -48,7 +48,7 @@ func TestStartupChatGPTLoginDrainsBeforeRestoringTerminal(t *testing.T) {
 			defer unblock()
 			p := startTUI(t, c, server.URL, accountProcess(server.URL), func(cmd *exec.Cmd) {
 				cmd.Args = append(cmd.Args[:4], "--workflow", "direct")
-				cmd.Env = append(cmd.Env, "THRAS_TEST_ACCOUNT_DRAIN=yes")
+				cmd.Env = append(cmd.Env, "THRAS_TEST_ACCOUNT_DRAIN=yes", "OPENAI_API_KEY=")
 			})
 			wait := func(ch <-chan struct{}) {
 				t.Helper()
@@ -58,10 +58,15 @@ func TestStartupChatGPTLoginDrainsBeforeRestoringTerminal(t *testing.T) {
 					t.Fatal("browser adapter did not reach expected state")
 				}
 			}
-			p.see("Connection setup")
-			p.keys("chatgpt\r")
-			p.see("F2: Login")
-			p.keys("\x1bOQ")
+			p.see("> ChatGPT")
+			p.keys("\x1b[B")
+			p.see("> OpenAI API")
+			p.keys("\x1b[A")
+			p.see("> ChatGPT")
+			if browser.Load() != 0 {
+				t.Fatal("navigation triggered login")
+			}
+			p.keys("\r")
 			wait(started)
 			if exit == "escape returns to setup" {
 				p.keys("\x1b")
@@ -118,11 +123,8 @@ func TestStartupChatGPTFailedLoginKeepsReviewedDraft(t *testing.T) {
 		http.Error(w, "unexpected operation", 400)
 	})
 	p := startStartupChatGPT(t, c, bad.URL)
-	p.see("Connection setup")
-	p.keys("chatgpt\r")
-	p.see("Enter to select")
-	p.keys("\r")
-	p.see("Model ID")
+	p.see("Draft route: chatgpt")
+	p.see("Model ID >")
 	p.keys("retained-plan-model\r")
 	p.see("Complete setup")
 	p.keys("\x1bOQ")
@@ -146,11 +148,12 @@ func TestStartupChatGPTRememberedConnection(t *testing.T) {
 	start := func() *terminal { return startStartupChatGPT(t, c, server.URL) }
 	path := filepath.Join(c.home, ".config", "thras", "config.yaml")
 	p := start()
-	p.see("Connection setup")
-	p.keys("chatgpt\r")
-	p.see("F2: Login")
-	p.keys("\x1bOQ")
+	p.see("Draft route: openai")
+	p.keys("\x1b")
+	p.see("> ChatGPT")
+	p.keys("\r")
 	p.seeFlow("ChatGPT sign-in succeeded")
+	p.see("Model ID >")
 	p.keys("\x04")
 	p.restored(0)
 	assertSetupHasNoResources(t, c)
@@ -160,11 +163,9 @@ func TestStartupChatGPTRememberedConnection(t *testing.T) {
 	listed := expectExit(t, c.chatGPT(server.URL, "", "", "accounts", "list", "openai"), 0)
 	id := strings.Fields(string(listed))[0]
 	p = start()
-	p.see("Connection setup")
-	p.keys("chatgpt\r")
+	p.see("Draft route: chatgpt")
 	p.seeFlow(id)
-	p.keys("\r")
-	p.see("Model ID")
+	p.see("Model ID >")
 	p.keys("offline-plan-model\r")
 	p.see("Complete setup")
 	assertSetupHasNoResources(t, c)
