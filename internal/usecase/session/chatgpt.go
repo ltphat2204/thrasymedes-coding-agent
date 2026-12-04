@@ -11,6 +11,22 @@ import (
 	"thrasymedes/internal/usecase/agent"
 )
 
+// SetupPlanAccount checks the active connection locally without picking a model or renewing credentials.
+func SetupPlanAccount(cfg Config) string {
+	if cfg.Dependencies.CanonicalWorkspace == nil || cfg.Dependencies.LoadPlanConnection == nil {
+		return ""
+	}
+	workspace, err := cfg.Dependencies.CanonicalWorkspace(cfg.Workspace)
+	if err != nil {
+		return ""
+	}
+	conn, err := cfg.Dependencies.LoadPlanConnection(workspace)
+	if err != nil || conn.RequirePlan() != nil || textsafe.ContainsSecret(workspace, conn.Secrets()...) {
+		return ""
+	}
+	return conn.AccountID()
+}
+
 func resolveChatGPT(cfg Config, workspace string) (resolvedRoute, error) {
 	if cfg.Saved == nil && (!cfg.ExplicitModel || !validModel.MatchString(cfg.Model)) {
 		return resolvedRoute{}, errors.New("select a ChatGPT model with --model; see thras models list --provider chatgpt")

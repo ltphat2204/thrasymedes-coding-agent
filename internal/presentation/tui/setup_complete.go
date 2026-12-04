@@ -19,7 +19,7 @@ func (m *model) updateSetup(msg tea.Msg) tea.Cmd {
 		if m.closing {
 			return tea.Quit
 		}
-		v.finishLogin(msg.err)
+		v.finishLogin(msg.account, msg.err)
 		return m.bridge.next
 	case setupSaved:
 		m.cancelSetup()
@@ -92,7 +92,12 @@ func (m *model) updateSetup(msg tea.Msg) tea.Cmd {
 			return nil
 		}
 	}
-	return v.Update(msg)
+	choosingRoute := v.route == ""
+	cmd := v.Update(msg)
+	if choosingRoute && v.route == "chatgpt" && v.planAccount == "" && !m.closing {
+		m.startSetupLogin()
+	}
+	return cmd
 }
 
 func (m *model) runSetup(work func(context.Context) tea.Msg) {

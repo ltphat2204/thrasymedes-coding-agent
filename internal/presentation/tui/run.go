@@ -89,13 +89,15 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer, transport
 	if s == nil {
 		m.setup = newSetupView(setup.Reason, func(selection core.SetupSelection) (core.SetupReview, error) {
 			return core.ReviewSetup(ctx, cfg, selection)
-		})
-		m.setup.activePlanAccount = m.activePlanAccount
+		}, func() string { return core.SetupPlanAccount(cfg) })
 		m.setup.custom = customSetup{
-			endpoints: func() []string { return core.CustomSetupEndpoints(cfg) },
+			endpoints: core.CustomSetupEndpoints(cfg),
 			inspect: func(endpoint string) (modelroute.CustomSetupChoice, error) {
 				return core.CustomSetupAccount(cfg, endpoint)
 			},
+		}
+		if setup.NoImplicitDefault {
+			m.setup.suggestRoute(strings.TrimSpace(cfg.OpenAIKey) != "")
 		}
 		m.setup.refresh()
 		m.setupConfig = core.Config{Dependencies: deps, Transport: transport, OpenAIKey: cfg.OpenAIKey,

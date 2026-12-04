@@ -22,7 +22,7 @@ type setupView struct {
 	selected               core.PinnedModelRoute
 	review                 func(core.SetupSelection) (core.SetupReview, error)
 	save                   func(context.Context) error
-	accountConfirmed       bool
+	routeCursor            int
 	planAccount            string
 	activePlanAccount      func() string
 	planLoginPending       bool
@@ -30,8 +30,8 @@ type setupView struct {
 	custom                 customSetup
 }
 
-func newSetupView(reason string, review func(core.SetupSelection) (core.SetupReview, error)) *setupView {
-	v := &setupView{viewport: viewport.New(80, 20), input: textinput.New(), initial: reason, reason: reason, review: review}
+func newSetupView(reason string, review func(core.SetupSelection) (core.SetupReview, error), activePlanAccount func() string) *setupView {
+	v := &setupView{viewport: viewport.New(80, 20), input: textinput.New(), initial: reason, review: review, activePlanAccount: activePlanAccount}
 	v.input.CharLimit = 256
 	// Never echo accidental credential pastes into the terminal transcript.
 	v.input.EchoMode = textinput.EchoNone
@@ -42,25 +42,45 @@ func newSetupView(reason string, review func(core.SetupSelection) (core.SetupRev
 func (v *setupView) reset() {
 	v.route, v.reason = "", v.initial
 	v.selected = core.PinnedModelRoute{}
-	v.accountConfirmed = false
+	v.routeCursor = 0
+	v.viewport.GotoTop()
 	v.custom.choice = modelroute.CustomSetupChoice{}
-	v.planAccount = ""
+	v.planAccount = v.activePlanAccount()
 	v.save = nil
 	v.input.Reset()
-	v.input.Prompt = "Route > "
+	v.input.Prompt = "Model ID > "
 	v.input.Focus()
 	v.refresh()
 }
 
 func (v *setupView) refresh() {
-	content := safeText(v.reason) + "\n" +
-		"Choose openai, chatgpt, or endpoint:NAME, then a Model ID.\n" +
-		"Use configured credentials; do not enter secrets. Draft input is not echoed." + v.customChoices()
-	if v.route != "" {
-		content += "\nDraft route: " + safeText(v.route)
+	width := v.viewport.Width
+	content := ansi.Hardwrap(safeText(v.reason), width, true)
+	if v.route == "" {
+		content += "\nSelect a connection route:"
+		selectedLine := strings.Count(content, "\n") + 1 + v.routeCursor
+		for i := 0; i < 2+len(v.custom.endpoints); i++ {
+			marker := "  "
+			if i == v.routeCursor {
+				marker = "> "
+			}
+			content += "\n" + ansi.Truncate(marker+v.routeLabel(i), width, "")
+		}
+		v.viewport.SetContent(content)
+		if selectedLine < v.viewport.YOffset {
+			v.viewport.SetYOffset(selectedLine)
+		} else if selectedLine >= v.viewport.YOffset+v.viewport.Height {
+			v.viewport.SetYOffset(selectedLine - v.viewport.Height + 1)
+		}
+		return
 	}
+	content += "\nUse configured credentials; do not enter secrets. Model input is not echoed.\nDraft route: " + safeText(v.route)
 	if v.route == "chatgpt" {
-		content += "\nF2: Login in browser (optional for a remembered connection)."
+		if v.planAccount == "" {
+			content += "\nF2: Retry sign-in in browser."
+		} else {
+			content += "\nF2: Sign in again in browser."
+		}
 		if v.planAccount != "" && v.selected.Account == "" {
 			content += "\nActive ChatGPT account: " + safeText(v.planAccount)
 		}
@@ -74,8 +94,60 @@ func (v *setupView) refresh() {
 	v.viewport.SetContent(ansi.Hardwrap(content, v.viewport.Width, true))
 }
 
-func (v *setupView) needsAccountConfirmation() bool {
-	return !v.accountConfirmed && (v.route == "openai" || strings.HasPrefix(v.route, "endpoint:"))
+func (v *setupView) routeLabel(i int) string {
+	switch i {
+	case 0:
+		if v.planAccount != "" {
+			return "ChatGPT — continue with saved account"
+		}
+		return "ChatGPT — sign in with browser"
+	case 1:
+		return "OpenAI API — use configured API key"
+	default:
+		return "endpoint:" + safeText(v.custom.endpoints[i-2])
+	}
+}
+
+func (v *setupView) suggestRoute(apiKeyConfigured bool) {
+	if v.planAccount != "" {
+		v.route = "chatgpt"
+		return
+	}
+	if apiKeyConfigured {
+		v.route = "openai"
+		return
+	}
+	var usable string
+	for _, endpoint := range v.custom.endpoints {
+		if _, err := v.custom.inspect(endpoint); err == nil {
+			if usable != "" {
+				return
+			}
+			usable = endpoint
+		}
+	}
+	if usable != "" {
+		v.chooseCustom("endpoint:"+usable, usable)
+	}
+}
+
+func (v *setupView) chooseRoute() {
+	v.reason = v.initial
+	v.viewport.GotoTop()
+	switch v.routeCursor {
+	case 0:
+		if account := v.activePlanAccount(); account != v.planAccount {
+			v.planAccount = account
+			v.reason = "ChatGPT connection changed. Review the option and select it again."
+			return
+		}
+		v.route = "chatgpt"
+	case 1:
+		v.route = "openai"
+	default:
+		endpoint := v.custom.endpoints[v.routeCursor-2]
+		v.chooseCustom("endpoint:"+endpoint, endpoint)
+	}
 }
 
 func (v *setupView) Update(msg tea.Msg) tea.Cmd {
@@ -94,81 +166,76 @@ func (v *setupView) Update(msg tea.Msg) tea.Cmd {
 			var cmd tea.Cmd
 			v.viewport, cmd = v.viewport.Update(msg)
 			return cmd
-		case tea.KeyEnter:
+		default:
 			if v.pending != "" {
 				return nil
 			}
-			if v.needsAccountConfirmation() {
-				v.accountConfirmed = true
-				v.input.Prompt = "Model ID > "
+			if v.route == "" {
+				switch key.Type {
+				case tea.KeyUp:
+					v.routeCursor = max(0, v.routeCursor-1)
+				case tea.KeyDown:
+					v.routeCursor = min(1+len(v.custom.endpoints), v.routeCursor+1)
+				case tea.KeyEnter:
+					v.chooseRoute()
+				}
 				v.refresh()
 				return nil
 			}
-			if v.route == "chatgpt" && !v.accountConfirmed {
-				v.confirmPlanAccount()
+			if v.selected.Model != "" || (v.route == "chatgpt" && v.planAccount == "") {
 				return nil
 			}
-			value := strings.TrimSpace(v.input.Value())
-			if v.selected.Model != "" || value == "" {
-				return nil
-			}
-			if v.route == "" {
-				if value != "openai" && value != "chatgpt" && !(strings.HasPrefix(value, "endpoint:") && len(value) > len("endpoint:")) {
-					v.reason = "Invalid route; choose openai, chatgpt, or endpoint:NAME."
-				} else if endpoint, custom := strings.CutPrefix(value, "endpoint:"); custom && v.custom.inspect != nil {
-					v.chooseCustom(value, endpoint)
-				} else {
-					v.route = value
-					v.reason = v.initial
-					v.input.Prompt = "Model ID > "
-					if value == "chatgpt" {
-						v.loadPlanAccount()
-					}
-					if value == "openai" {
-						v.input.Prompt = "Account > " + modelroute.APIAccount + " (Enter to select)"
-					}
-				}
-			} else {
-				selection := core.SetupSelection{Route: v.route, Model: value, ExpectedPlanAccount: v.planAccount}
-				if strings.HasPrefix(v.route, "endpoint:") {
-					selection.ConfirmedCustom = &v.custom.choice
-				}
-				review, err := v.review(selection)
-				switch {
-				case errors.Is(err, core.ErrSetupAccountChanged):
-					v.reason = err.Error()
-					v.loadPlanAccount()
-				case err != nil:
-					v.reason = err.Error()
-				case review.SaveError != nil:
-					v.reason = review.SaveError.Error()
-				case review.Ready:
-					v.selected, v.save = review.Route, review.Save
-					v.reason = "Local prerequisites ready; remote access and tool compatibility not checked."
-				default:
-					v.reason = review.Reason
-				}
-			}
-			v.input.Reset()
-			v.refresh()
-		default:
-			if v.pending == "" && v.selected.Model == "" && !v.needsAccountConfirmation() && (v.route != "chatgpt" || v.accountConfirmed) {
+			if key.Type != tea.KeyEnter {
 				var cmd tea.Cmd
 				v.input, cmd = v.input.Update(msg)
 				return cmd
 			}
+			v.reviewModel()
 		}
 	}
 	return nil
 }
 
+func (v *setupView) reviewModel() {
+	value := strings.TrimSpace(v.input.Value())
+	if value == "" {
+		return
+	}
+	selection := core.SetupSelection{Route: v.route, Model: value, ExpectedPlanAccount: v.planAccount}
+	if strings.HasPrefix(v.route, "endpoint:") {
+		selection.ConfirmedCustom = &v.custom.choice
+	}
+	review, err := v.review(selection)
+	switch {
+	case errors.Is(err, core.ErrSetupAccountChanged):
+		v.reset()
+		v.reason = err.Error()
+	case err != nil:
+		v.reason = err.Error()
+	case review.SaveError != nil:
+		v.reason = review.SaveError.Error()
+	case review.Ready:
+		v.selected, v.save = review.Route, review.Save
+		v.reason = "Local prerequisites ready; remote access and tool compatibility not checked."
+	default:
+		v.reason = review.Reason
+	}
+	v.input.Reset()
+	v.refresh()
+}
+
 func (v *setupView) View() string {
-	draft := "Draft checked · Esc reset"
-	if v.selected.Model == "" {
+	draft := "Draft checked · Esc choose route"
+	switch {
+	case v.route == "":
+		draft = "↑/↓ Navigate · Enter Select"
+	case v.route == "chatgpt" && v.planAccount == "":
+		draft = "F2: Retry sign-in · Esc choose route"
+	case v.selected.Model == "":
 		draft = v.input.View()
 	}
 	if v.save != nil {
-		draft = "Enter: Complete setup · Esc reset"
+		draft = "Enter: Complete setup · Esc choose route"
 	}
 	if v.pending != "" {
 		draft = v.pending
@@ -176,5 +243,5 @@ func (v *setupView) View() string {
 	width := v.viewport.Width
 	return ansi.Truncate("Connection setup", width, "") + "\n" + v.viewport.View() + "\n" +
 		ansi.Truncate(draft, width, "") + "\n" + ansi.Truncate("Composer disabled", width, "") + "\n" +
-		ansi.Truncate("setup · Ctrl-D exit · Esc reset · PgUp/PgDn scroll", width, "")
+		ansi.Truncate("setup · Ctrl-D exit · Esc choose route · PgUp/PgDn scroll", width, "")
 }

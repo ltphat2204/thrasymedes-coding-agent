@@ -122,6 +122,9 @@ _Avoid_: Last-used model, remembered login
 **Connection setup**:
 The developer's selection of a model route and provision of its local access prerequisites before starting a new session. Completing setup does not establish that the provider accepts the credentials or supports the selected model and tools.
 
+**Setup draft**:
+The provisional connection and model choices in connection setup. A setup draft, including a locally suggested connection, is not a saved default model route or a session pin.
+
 **Local input ceiling**:
 The maximum input Thrasymedes will submit on a model route whose limits are not known. It is not a claim about what the service accepts.
 

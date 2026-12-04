@@ -52,7 +52,12 @@ func TestTUIStartupProduction(t *testing.T) {
 		c := newCLI(t)
 		p := startTUI(t, c, "", launch(c))
 		p.see("Connection setup")
-		draftStartupAPI(p)
+		screen := p.see("Model ID >")
+		if strings.Contains(screen, "Select a connection route") || strings.Contains(screen, "ChatGPT") {
+			t.Fatal("configured API key should skip route selection")
+		}
+		p.keys("offline-api-model\r")
+		p.see("Complete setup")
 		assertSetupHasNoResources(t, c)
 		p.keys("\r")
 		p.see("Session:")
@@ -98,10 +103,8 @@ func TestTUIStartupProduction(t *testing.T) {
 			t.Fatal(err)
 		}
 		p := startTUI(t, c, "", launch(c))
-		p.see("Connection setup")
-		p.keys("openai\r")
-		p.see("Account >")
-		p.keys("\r")
+		p.see("Select a connection route")
+		p.keys("\x1b[B\r")
 		p.see("Model ID")
 		p.keys("offline-api-model\r\r")
 		p.seeFlow("could not read trusted user config")
@@ -138,10 +141,12 @@ func TestTUIStartupProduction(t *testing.T) {
 	t.Run("API missing credential", func(t *testing.T) {
 		c := newCLI(t)
 		p := startTUI(t, c, "", launch(c), func(cmd *exec.Cmd) { cmd.Env = append(cmd.Env, "OPENAI_API_KEY=") })
-		p.see("Connection setup")
-		p.keys("openai\r")
-		p.see("Account >")
-		p.keys("\r")
+		p.see("> ChatGPT")
+		p.keys("\x1b[B")
+		p.see("> OpenAI API")
+		p.keys("\x1b[A")
+		p.see("> ChatGPT")
+		p.keys("\x1b[B\r")
 		p.see("Model ID")
 		p.keys("offline-api-model\r")
 		p.seeFlow("set OPENAI_API_KEY")
@@ -151,6 +156,26 @@ func TestTUIStartupProduction(t *testing.T) {
 	})
 	t.Run("fresh chat", func(t *testing.T) { startupFreshChat(t, launch, server.URL) })
 	t.Run("broken defaults", func(t *testing.T) { startupBrokenDefaults(t, launch, server.URL) })
+	t.Run("API key preferred over usable custom", func(t *testing.T) {
+		c := newCLI(t)
+		path := filepath.Join(c.home, ".config", "thras", "config.yaml")
+		if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+			t.Fatal(err)
+		}
+		config := strings.Replace(fmt.Sprintf(startupConfig, "saved", server.URL, "STARTUP_CUSTOM_KEY"), "model: {default_route: saved}\n", "", 1)
+		if err := os.WriteFile(path, []byte(config), 0600); err != nil {
+			t.Fatal(err)
+		}
+		p := startTUI(t, c, "", launch(c))
+		p.see("Draft route: openai")
+		p.see("Model ID >")
+		p.keys("\x04")
+		p.restored(0)
+		assertCustomSetupNoSession(t, c)
+		if after, err := os.ReadFile(path); err != nil || string(after) != config {
+			t.Fatal("draft changed config", err)
+		}
+	})
 	t.Run("non-TTY", func(t *testing.T) { startupNonTTY(t, launch) })
 	t.Run("ordinary CLI still selects the implicit API route", func(t *testing.T) {
 		startupImplicitCLI(t, launch)
@@ -210,7 +235,8 @@ func startupAPIConflict(t *testing.T, launch startupLaunch) {
 		t.Fatal("save conflict overwrote another writer", err)
 	}
 	p.keys("\x1b")
-	p.see("Route >")
+	p.see("Select a connection route")
+	p.keys("\x1b[B\r")
 	draftStartupAPI(p)
 	p.keys("\r")
 	p.see("Session:")
@@ -244,10 +270,7 @@ func startupAPIOpenFailure(t *testing.T, launch startupLaunch) {
 }
 
 func draftStartupAPI(p *terminal) {
-	p.keys("openai\r")
-	p.see("Account >")
-	p.keys("\r")
-	p.see("Model ID")
+	p.see("Model ID >")
 	p.keys("offline-api-model\r")
 	p.see("Complete setup")
 }
@@ -280,10 +303,7 @@ func startupAbandonedSetup(t *testing.T, launch startupLaunch) {
 			p.see("Composer disabled")
 			p.seeFlow("No saved default model route")
 			p.resize(90, 28)
-			p.keys("openai\r")
-			p.see("Account >")
-			p.keys("\r")
-			p.see("Model ID")
+			p.see("Model ID >")
 			p.keys("offline-model\r")
 			p.seeFlow("Local prerequisites ready; remote access and tool compatibility not checked")
 			p.keys("this is not a prompt")
@@ -338,6 +358,7 @@ func startupBrokenDefaults(t *testing.T, launch startupLaunch, endpoint string) 
 			p := startTUI(t, c, "", launch(c, "tui"), func(cmd *exec.Cmd) { cmd.Env = append(cmd.Env, "STARTUP_MISSING_KEY=") })
 			p.see("Composer disabled")
 			p.seeFlow(tc.reason)
+			p.see("Select a connection route")
 			p.keys("\x04")
 			p.restored(0)
 			if data, err := os.ReadFile(path); err != nil || string(data) != config {

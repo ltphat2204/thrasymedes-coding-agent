@@ -1,7 +1,7 @@
 # PRD-0001 — Thrasymedes
 
 - **Status**: Draft
-- **Revision**: 0.23
+- **Revision**: 0.24
 - **Source**: [RFC-0001](rfc.md)
 - **Evaluation input**: [Evaluation case catalog](../../../evals/case-catalog.yaml)
 
@@ -33,7 +33,7 @@ Thrasymedes targets the author and a small group of opt-in developers working on
 | PR-07 | Select an explainable workflow by default using the M5 preference snapshot, keeping trivial work direct. Use fresh contexts for tickets and review. Persist human gates, protect Git-backed tasks from unapproved actions, and require separate approval for per-ticket commits, pushes, and PR creation. | [M6](../../milestones/0007-workflow-and-git-approvals.md); [ADR-0013](../../adr/0013-enforce-git-approvals-from-task-start.md) |
 | PR-08 | Let developers opt into bounded foreground delegation on a CLI task. Permit concurrent read-only work and one writer per workspace without waiving approvals. Make child scopes, results, traces, and usage/cost inspectable after a stop. | [M7](../../milestones/0008-lightweight-delegation.md); [ADR-0006](../../adr/0006-stage-coding-delegation.md) |
 | PR-09 | Deliver a transcript-first full-screen TUI after CLI and core stabilization. Preserve the same permissions, sessions, and approval semantics as the CLI, including a shared [explicit auto-write opt-in](../../adr/0024-scope-session-auto-write-to-direct-edits.md) for eligible direct edits without weakening command or Git gates. | [M9](../../milestones/0011-full-screen-tui.md) |
-| PR-10 | Make bare `thras` and explicit TUI startup usable before a session exists: require an explicit saved or invocation model route and local credential prerequisites, reuse provider-specific sign-in, and safely save a shared default after explicit setup completion. Separate remembered credentials, defaults and pinned sessions; preserve non-TUI CLI behavior, no fallback/probe/retry, and all tool authorization boundaries. | [M9.1 follow-up](../../milestones/0013-tui-startup-and-saved-default-routes.md); [ADR 0025](../../adr/0025-separate-tui-setup-defaults-from-session-authority.md) |
+| PR-10 | Make bare `thras` and explicit TUI startup usable before a session exists: preserve saved and explicit invocation routes, and guide connection setup using local prerequisites. With no default, suggest a connection for model selection when one is preferred; otherwise show a navigable route menu, also used for broken defaults. Reuse explicit provider-specific sign-in and safely save a shared default after explicit setup completion. Separate remembered credentials, defaults and pinned sessions; preserve non-TUI CLI behavior, no fallback/probe/retry, and all tool authorization boundaries. | [M9.1 follow-up](../../milestones/0013-tui-startup-and-saved-default-routes.md); [ADR 0025](../../adr/0025-separate-tui-setup-defaults-from-session-authority.md) |
 
 ## Delivery and success criteria
 
@@ -41,7 +41,7 @@ Thrasymedes targets the author and a small group of opt-in developers working on
 - **Coding core (M0–M7)**. Deliver PR-01 through PR-08. Each milestone includes deterministic checks, at least one end-to-end coding fixture, captured metrics, and a documented failure review.
 - **[Level 1 internal evaluation (M8)](../../milestones/0009-internal-benchmark.md)**. Use the CLI and existing evaluator to diagnose weaknesses and verify targeted fixes on three public macOS TypeScript/JavaScript cases. Defer the private matched benchmark and delegation study under [ADR 0020](../../adr/0020-use-m8-to-diagnose-core-weaknesses.md). An unresolved result can close the diagnostic report, but moving to M9 requires the coding and safety evidence in [ATS §21.6](ats.md#216-level-1-exit-gate--complete-m8-before-tui).
 - **[TUI (M9)](../../milestones/0011-full-screen-tui.md)**. After M8, internally verify an end-to-end TUI task and parity with CLI permissions, approvals, stopping and recovery. Do not depend on external feedback to complete M9.
-- **[Startup follow-up (M9.1)](../../milestones/0013-tui-startup-and-saved-default-routes.md)**. Planned post-alpha work, not implemented by the released alpha: verify pre-session setup, saved-route/credential separation, preserving configuration writes, and resume/CLI safety through deterministic production-entrypoint tests. This does not replace M9's unpassed live acceptance or alter its release waiver. See [working spec](../../../.scratch/tui-startup-onboarding/spec.md).
+- **[Startup follow-up (M9.1)](../../milestones/0013-tui-startup-and-saved-default-routes.md)**. Post-alpha follow-up: verify pre-session setup, saved-route/credential separation, preserving configuration writes, and resume/CLI safety through deterministic production-entrypoint tests. This does not replace M9's unpassed live acceptance or alter its release waiver. See [working spec](../../../.scratch/tui-startup-onboarding/spec.md).
 - **[Level 2 developer pilot (M8.5)](../../milestones/0010-developer-pilot.md)**. After M8 and M9, observe opt-in developers doing real tasks through the TUI, with CLI support when needed. Track accepted outcomes, interventions, review and repair time, usefulness and trust. Use the retrospective to prioritize core and TUI improvements. [ADR 0022](../../adr/0022-verify-tui-before-the-developer-pilot.md) records this delivery order.
 
 ## Scope boundaries
