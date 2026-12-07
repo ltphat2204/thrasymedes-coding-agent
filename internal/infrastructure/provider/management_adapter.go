@@ -53,6 +53,13 @@ func (a managementAdapter) ChatGPT(ctx context.Context) ([]management.ListedMode
 	models, err := ListChatGPTModels(ctx, a.transport)
 	return mapModels(models, err)
 }
+func (a managementAdapter) ChatGPTAccount(ctx context.Context, account string) ([]management.ListedModel, error) {
+	models, err := listChatGPTAccountModels(ctx, a.transport, account)
+	if errors.Is(err, errChatGPTAccountChanged) {
+		err = management.ErrChatGPTAccountChanged
+	}
+	return mapModels(models, err)
+}
 func (a managementAdapter) Custom(ctx context.Context, route modelroute.Route) ([]management.ListedModel, error) {
 	models, err := ListCustomModels(ctx, route, a.transport)
 	return mapModels(models, err)

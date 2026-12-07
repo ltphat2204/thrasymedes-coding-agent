@@ -1,0 +1,39 @@
+ok  	thrasymedes/cmd/thras	239.344s
+ok  	thrasymedes/evals/m8/gpt-review	1.925s
+ok  	thrasymedes/evals/tui-spike	13.358s
+ok  	thrasymedes/internal	2.304s
+ok  	thrasymedes/internal/app	10.833s
+?   	thrasymedes/internal/domain	[no test files]
+?   	thrasymedes/internal/domain/codeintel	[no test files]
+?   	thrasymedes/internal/domain/guidance	[no test files]
+?   	thrasymedes/internal/domain/mcp	[no test files]
+?   	thrasymedes/internal/domain/memory	[no test files]
+?   	thrasymedes/internal/domain/modelroute	[no test files]
+?   	thrasymedes/internal/domain/project	[no test files]
+?   	thrasymedes/internal/domain/session	[no test files]
+?   	thrasymedes/internal/domain/textsafe	[no test files]
+ok  	thrasymedes/internal/domain/workflow	2.929s
+ok  	thrasymedes/internal/infrastructure/broker	4.434s
+ok  	thrasymedes/internal/infrastructure/codeintel	2.840s
+ok  	thrasymedes/internal/infrastructure/codemode	2.625s
+?   	thrasymedes/internal/infrastructure/desktop	[no test files]
+ok  	thrasymedes/internal/infrastructure/github	4.349s
+?   	thrasymedes/internal/infrastructure/guidance	[no test files]
+?   	thrasymedes/internal/infrastructure/mcpadapter	[no test files]
+ok  	thrasymedes/internal/infrastructure/projectintel	5.192s
+ok  	thrasymedes/internal/infrastructure/projectmemory	2.859s
+ok  	thrasymedes/internal/infrastructure/provider	2.411s
+?   	thrasymedes/internal/infrastructure/resourceadapter	[no test files]
+ok  	thrasymedes/internal/infrastructure/session	2.698s
+ok  	thrasymedes/internal/infrastructure/sessionruntime	19.291s
+?   	thrasymedes/internal/presentation/cli	[no test files]
+?   	thrasymedes/internal/presentation/tui	[no test files]
+ok  	thrasymedes/internal/usecase/agent	1.079s
+?   	thrasymedes/internal/usecase/delegation	[no test files]
+?   	thrasymedes/internal/usecase/lsp	[no test files]
+?   	thrasymedes/internal/usecase/mcp	[no test files]
+?   	thrasymedes/internal/usecase/provider	[no test files]
+?   	thrasymedes/internal/usecase/resources	[no test files]
+ok  	thrasymedes/internal/usecase/session	1.324s
+?   	thrasymedes/internal/usecase/toolbroker	[no test files]
+?   	thrasymedes/internal/usecase/workspace	[no test files]

@@ -1,6 +1,6 @@
 # Separate TUI setup and saved defaults from session authority
 
-**Status:** Accepted · **Revision:** 2 ([ticket 08](../../.scratch/tui-startup-onboarding/issues/08-release-setup-route-input-unresponsive.md))
+**Status:** Accepted; startup catalog policy narrowly amended by [ADR 0026](0026-load-chatgpt-catalog-on-model-selection.md) · **Revision:** 2 ([ticket 08](../../.scratch/tui-startup-onboarding/issues/08-release-setup-route-input-unresponsive.md))
 
 Bare `thras` and `thras tui` will share a pre-session setup surface: an explicit saved default or invocation route must satisfy local prerequisites before a fresh session opens. This replaces the TUI's implicit API-key/model fallback, not the existing line-oriented CLI contract. Missing credentials must not prevent reaching setup, and a locally ready route must not be described as remotely verified.
 

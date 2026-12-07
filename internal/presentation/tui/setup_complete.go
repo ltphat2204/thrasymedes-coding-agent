@@ -10,13 +10,16 @@ import (
 type setupSaved struct{ err error }
 type setupOpened struct{ err error }
 
-func (m *model) updateSetup(msg tea.Msg) tea.Cmd {
+func (m *model) updateSetupEvent(msg tea.Msg) tea.Cmd {
 	v := m.setup
 	switch msg := msg.(type) {
 	case setupLoginFinished:
 		m.cancelSetup()
 		m.cancelSetup = nil
 		if m.closing {
+			if m.discoveryWorkers > 0 {
+				return m.bridge.next
+			}
 			return tea.Quit
 		}
 		v.finishLogin(msg.account, msg.err)
@@ -66,6 +69,15 @@ func (m *model) updateSetup(msg tea.Msg) tea.Cmd {
 		v.refresh()
 		return m.bridge.next
 	case tea.KeyMsg:
+		if m.closing {
+			return nil
+		}
+		if v.route == "chatgpt" && v.selected.Model != "" && v.planAccount != v.activePlanAccount() {
+			v.reset()
+			v.reason = "ChatGPT connection changed. Choose a route again."
+			v.refresh()
+			return nil
+		}
 		if v.route == "chatgpt" && !m.closing {
 			if msg.Type == tea.KeyF2 && v.pending == "" {
 				m.startSetupLogin()
@@ -85,6 +97,11 @@ func (m *model) updateSetup(msg tea.Msg) tea.Cmd {
 			}
 		}
 		if msg.Type == tea.KeyEnter && v.save != nil && v.pending == "" {
+			if m.discoveryWorkers > 0 {
+				v.reason = "Waiting for cancelled model discovery to finish. Complete setup remains explicit."
+				v.refresh()
+				return nil
+			}
 			save := v.save
 			v.save = nil // Failure requires an explicit reset/review; no implicit retries.
 			v.pending = "Saving default route…"

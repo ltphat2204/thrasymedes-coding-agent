@@ -7,6 +7,7 @@ import (
 	"github.com/charmbracelet/bubbles/textinput"
 	"github.com/charmbracelet/bubbles/viewport"
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/x/ansi"
 	core "thrasymedes/internal/usecase/session"
 )
 
@@ -22,6 +23,7 @@ type providerView struct {
 	input           textinput.Model
 	pin             core.PinnedModelRoute
 	save            func(context.Context) error
+	picker          *modelPicker
 }
 
 func (m *model) providerIdle() bool {
@@ -57,7 +59,7 @@ func (m *model) browseProvider() tea.Cmd {
 		"Pinned model: " + safeText(pinned.Model),
 		"Remote authentication, model access and tool compatibility not verified.",
 		"New sessions require per-edit approval (no inherited auto-write).",
-		"Route: chatgpt, openai, or endpoint:NAME. Enter then type Model ID.",
+		"Route: chatgpt, openai, or endpoint:NAME. ChatGPT loads live models; other routes use Model ID.",
 		"Use configured credentials; do not enter secrets.",
 	}, "\n"), account: active, input: textinput.New()}
 	v.title = "Provider route"
@@ -74,13 +76,30 @@ func (m *model) browseProvider() tea.Cmd {
 
 func (v *providerView) refresh() {
 	v.content = v.summary + "\n" + v.detail
+	if v.picker != nil && v.pin.Model == "" {
+		v.content += "\nUp/Down select · Enter review · Esc Back · Ctrl-D exit · R Retry"
+		v.content = ansi.Hardwrap(v.content, max(1, v.viewport.Width), true)
+		v.content = v.picker.refreshViewport(&v.viewport, v.content)
+		return
+	}
 	if v.pin.Model == "" {
 		v.content += "\n" + v.input.View()
 	}
 	v.textView.Update(tea.WindowSizeMsg{Width: max(1, v.viewport.Width), Height: max(3, v.viewport.Height+2)})
+	if v.pin.Model != "" {
+		v.viewport.GotoBottom()
+	}
 }
 
 func (v *providerView) Update(msg tea.Msg) tea.Cmd {
+	if _, ok := msg.(tea.WindowSizeMsg); ok {
+		v.textView.Update(msg)
+		v.refresh()
+		return nil
+	}
+	if v.picker != nil && v.pin.Model == "" {
+		return v.textView.Update(msg)
+	}
 	if key, ok := msg.(tea.KeyMsg); ok && key.Type != tea.KeyPgUp && key.Type != tea.KeyPgDown {
 		if v.pin.Model != "" {
 			return nil
@@ -97,6 +116,26 @@ func (m *model) providerKey(v *providerView, key tea.KeyMsg) tea.Cmd {
 	if !m.providerIdle() {
 		return nil
 	}
+	if key.Type == tea.KeyEsc {
+		if v.route == "chatgpt" {
+			m.resetProvider(v)
+			return nil
+		}
+		m.secondary = nil
+		return nil
+	}
+	if v.picker != nil && v.pin.Model == "" {
+		selected, retry := v.picker.choose(key)
+		if retry {
+			v.picker.cancel()
+			m.startProviderDiscovery(v)
+		}
+		if selected != "" {
+			m.reviewProvider(v, selected)
+		}
+		v.refresh()
+		return nil
+	}
 	switch key.Type {
 	case tea.KeyEnter:
 		value := strings.TrimSpace(v.input.Value())
@@ -111,12 +150,23 @@ func (m *model) providerKey(v *providerView, key tea.KeyMsg) tea.Cmd {
 				v.route = value
 				v.detail = ""
 				v.input.Prompt = "Model ID > "
+				if value == "chatgpt" {
+					m.startProviderDiscovery(v)
+				}
 			}
 			v.refresh()
 			return nil
 		}
 		m.reviewProvider(v, value)
 	case tea.KeyF3:
+		if !m.providerAccountReady(v) {
+			return nil
+		}
+		if m.discoveryWorkers > 0 {
+			v.detail = "Waiting for cancelled model discovery; retry the action when it finishes."
+			v.refresh()
+			return nil
+		}
 		if v.save == nil {
 			return nil
 		}
@@ -126,6 +176,14 @@ func (m *model) providerKey(v *providerView, key tea.KeyMsg) tea.Cmd {
 		v.refresh()
 		m.runSetup(func(ctx context.Context) tea.Msg { return providerFinished{err: save(ctx)} })
 	case tea.KeyF4:
+		if !m.providerAccountReady(v) {
+			return nil
+		}
+		if m.discoveryWorkers > 0 {
+			v.detail = "Waiting for cancelled model discovery; retry the action when it finishes."
+			v.refresh()
+			return nil
+		}
 		if v.pin.Model == "" {
 			return nil
 		}
@@ -145,6 +203,9 @@ func (m *model) providerKey(v *providerView, key tea.KeyMsg) tea.Cmd {
 }
 
 func (m *model) reviewProvider(v *providerView, model string) {
+	if !m.providerAccountReady(v) {
+		return
+	}
 	// providerConfig contains environment/dependencies, not invocation flags or grants.
 	cfg := m.providerConfig
 	cfg.Workspace = m.session.WorkspacePath()

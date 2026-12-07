@@ -1,0 +1,1039 @@
+=== RUN   TestAutoWriteKeepsNestedCodeModeApprovalInBothPresentations
+=== RUN   TestAutoWriteKeepsNestedCodeModeApprovalInBothPresentations/cli
+=== RUN   TestAutoWriteKeepsNestedCodeModeApprovalInBothPresentations/tui
+--- PASS: TestAutoWriteKeepsNestedCodeModeApprovalInBothPresentations (1.02s)
+    --- PASS: TestAutoWriteKeepsNestedCodeModeApprovalInBothPresentations/cli (0.78s)
+    --- PASS: TestAutoWriteKeepsNestedCodeModeApprovalInBothPresentations/tui (0.24s)
+=== RUN   TestAutoWriteRestoreKeepsExplicitConflictAwarePolicyInBothPresentations
+=== RUN   TestAutoWriteRestoreKeepsExplicitConflictAwarePolicyInBothPresentations/cli
+=== RUN   TestAutoWriteRestoreKeepsExplicitConflictAwarePolicyInBothPresentations/tui
+--- PASS: TestAutoWriteRestoreKeepsExplicitConflictAwarePolicyInBothPresentations (0.64s)
+    --- PASS: TestAutoWriteRestoreKeepsExplicitConflictAwarePolicyInBothPresentations/cli (0.29s)
+    --- PASS: TestAutoWriteRestoreKeepsExplicitConflictAwarePolicyInBothPresentations/tui (0.35s)
+=== RUN   TestAutoWriteCLIRecordsSessionAuthorizationAndCompletedDiff
+--- PASS: TestAutoWriteCLIRecordsSessionAuthorizationAndCompletedDiff (0.09s)
+=== RUN   TestAutoWriteTUIShowsModeAndCompletedDiffWithoutPrompt
+--- PASS: TestAutoWriteTUIShowsModeAndCompletedDiffWithoutPrompt (0.15s)
+=== RUN   TestAutoWriteCannotEnableCommandsOrPublishGitInEitherPresentation
+=== RUN   TestAutoWriteCannotEnableCommandsOrPublishGitInEitherPresentation/cli
+=== RUN   TestAutoWriteCannotEnableCommandsOrPublishGitInEitherPresentation/tui
+--- PASS: TestAutoWriteCannotEnableCommandsOrPublishGitInEitherPresentation (0.58s)
+    --- PASS: TestAutoWriteCannotEnableCommandsOrPublishGitInEitherPresentation/cli (0.26s)
+    --- PASS: TestAutoWriteCannotEnableCommandsOrPublishGitInEitherPresentation/tui (0.32s)
+=== RUN   TestAutoWriteKeepsProjectCheckApprovalInBothPresentations
+=== RUN   TestAutoWriteKeepsProjectCheckApprovalInBothPresentations/cli
+=== RUN   TestAutoWriteKeepsProjectCheckApprovalInBothPresentations/tui
+--- PASS: TestAutoWriteKeepsProjectCheckApprovalInBothPresentations (0.93s)
+    --- PASS: TestAutoWriteKeepsProjectCheckApprovalInBothPresentations/cli (0.70s)
+    --- PASS: TestAutoWriteKeepsProjectCheckApprovalInBothPresentations/tui (0.23s)
+=== RUN   TestAutoWriteResumeOptInIsRefusedWithoutAppending
+--- PASS: TestAutoWriteResumeOptInIsRefusedWithoutAppending (0.09s)
+=== RUN   TestAutoWriteNeverSurvivesCLIOrTUIResume
+=== RUN   TestAutoWriteNeverSurvivesCLIOrTUIResume/cli-to-cli
+=== RUN   TestAutoWriteNeverSurvivesCLIOrTUIResume/cli-to-tui
+=== RUN   TestAutoWriteNeverSurvivesCLIOrTUIResume/tui-to-cli
+=== RUN   TestAutoWriteNeverSurvivesCLIOrTUIResume/tui-to-tui
+--- PASS: TestAutoWriteNeverSurvivesCLIOrTUIResume (2.28s)
+    --- PASS: TestAutoWriteNeverSurvivesCLIOrTUIResume/cli-to-cli (0.79s)
+    --- PASS: TestAutoWriteNeverSurvivesCLIOrTUIResume/cli-to-tui (0.28s)
+    --- PASS: TestAutoWriteNeverSurvivesCLIOrTUIResume/tui-to-cli (0.86s)
+    --- PASS: TestAutoWriteNeverSurvivesCLIOrTUIResume/tui-to-tui (0.34s)
+=== RUN   TestBUG04ReadApproveEditApproveCheckAndResume
+    bug04_test.go:183: CLI run 823ms, verifier 66ms, CLI resume 60ms; 5 scripted requests, 3 completed tools, 2 approvals, 0 resumed tools
+--- PASS: TestBUG04ReadApproveEditApproveCheckAndResume (1.17s)
+=== RUN   TestChatAndResumeUsePersistedConversationAndRoute
+--- PASS: TestChatAndResumeUsePersistedConversationAndRoute (0.13s)
+=== RUN   TestChatAndResumeRestoreCompletedEffectsWithoutReplayingThem
+--- PASS: TestChatAndResumeRestoreCompletedEffectsWithoutReplayingThem (0.80s)
+=== RUN   TestResumeAfterNonInteractiveRefusalDoesNotDispatchBlockedOrPendingCalls
+--- PASS: TestResumeAfterNonInteractiveRefusalDoesNotDispatchBlockedOrPendingCalls (0.11s)
+=== RUN   TestResumeReportsInterruptedStartAndWaitsForFreshInstruction
+--- PASS: TestResumeReportsInterruptedStartAndWaitsForFreshInstruction (0.85s)
+=== RUN   TestResumeFailsClosedOnConcurrentWriterOrTruncatedTail
+--- PASS: TestResumeFailsClosedOnConcurrentWriterOrTruncatedTail (0.11s)
+=== RUN   TestResumeRejectsWorkspaceRouteAndProjectCheckDrift
+--- PASS: TestResumeRejectsWorkspaceRouteAndProjectCheckDrift (0.13s)
+=== RUN   TestChatInterruptAtApprovalEndsInvocationWithoutReadingAnotherTurn
+--- PASS: TestChatInterruptAtApprovalEndsInvocationWithoutReadingAnotherTurn (0.70s)
+=== RUN   TestChatGPTDoesNotDispatchCallsWithPartialArguments
+--- PASS: TestChatGPTDoesNotDispatchCallsWithPartialArguments (0.14s)
+=== RUN   TestChatGPTContinuesOnTheSameRouteAfterBrokeredEditAndCheck
+--- PASS: TestChatGPTContinuesOnTheSameRouteAfterBrokeredEditAndCheck (0.79s)
+=== RUN   TestChatGPTDeniedApprovalsYieldResultsWithoutEffects
+--- PASS: TestChatGPTDeniedApprovalsYieldResultsWithoutEffects (0.77s)
+=== RUN   TestChatGPTInterruptDoesNotReplayEarlierTool
+--- PASS: TestChatGPTInterruptDoesNotReplayEarlierTool (0.88s)
+=== RUN   TestChatGPTPlanLimitInStreamNeverCompletesOrDispatches
+=== RUN   TestChatGPTPlanLimitInStreamNeverCompletesOrDispatches/error
+=== RUN   TestChatGPTPlanLimitInStreamNeverCompletesOrDispatches/response.failed
+--- PASS: TestChatGPTPlanLimitInStreamNeverCompletesOrDispatches (0.24s)
+    --- PASS: TestChatGPTPlanLimitInStreamNeverCompletesOrDispatches/error (0.13s)
+    --- PASS: TestChatGPTPlanLimitInStreamNeverCompletesOrDispatches/response.failed (0.11s)
+=== RUN   TestChatGPTPlanTextReportsUsageWithoutInferringQuota
+--- PASS: TestChatGPTPlanTextReportsUsageWithoutInferringQuota (0.09s)
+=== RUN   TestChatGPTPlanRateLimitHonorsRetryAfterWithoutRetrying
+=== RUN   TestChatGPTPlanRateLimitHonorsRetryAfterWithoutRetrying/short
+=== RUN   TestChatGPTPlanRateLimitHonorsRetryAfterWithoutRetrying/bounded
+--- PASS: TestChatGPTPlanRateLimitHonorsRetryAfterWithoutRetrying (6.58s)
+    --- PASS: TestChatGPTPlanRateLimitHonorsRetryAfterWithoutRetrying/short (1.31s)
+    --- PASS: TestChatGPTPlanRateLimitHonorsRetryAfterWithoutRetrying/bounded (5.27s)
+=== RUN   TestChatGPTToolProbeRequiresACompletedNamespacedCall
+--- PASS: TestChatGPTToolProbeRequiresACompletedNamespacedCall (0.16s)
+=== RUN   TestChatGPTRegistrationsRequireExplicitSelectionAndIsolateCredentials
+--- PASS: TestChatGPTRegistrationsRequireExplicitSelectionAndIsolateCredentials (0.48s)
+=== RUN   TestNamedChatGPTDefaultRouteUsesTheFixedPlanEndpointAndPinsModel
+--- PASS: TestNamedChatGPTDefaultRouteUsesTheFixedPlanEndpointAndPinsModel (0.18s)
+=== RUN   TestChatGPTResumeInfersSavedRouteWithoutConsultingCatalog
+--- PASS: TestChatGPTResumeInfersSavedRouteWithoutConsultingCatalog (0.19s)
+=== RUN   TestChatGPTResumeRejectsDifferentExplicitOrPersistedRoute
+--- PASS: TestChatGPTResumeRejectsDifferentExplicitOrPersistedRoute (0.14s)
+=== RUN   TestChatGPTResumeRefreshKeepsTheSavedPin
+--- PASS: TestChatGPTResumeRefreshKeepsTheSavedPin (3.21s)
+=== RUN   TestChatGPTResumeRejectsEncodedCredentialInHistoricalCallAfterRefresh
+--- PASS: TestChatGPTResumeRejectsEncodedCredentialInHistoricalCallAfterRefresh (3.20s)
+=== RUN   TestChatGPTResumeRejectsAnotherActiveIdentityBeforeRefreshOrInference
+--- PASS: TestChatGPTResumeRejectsAnotherActiveIdentityBeforeRefreshOrInference (0.30s)
+=== RUN   TestChatGPTLogoutClearsTokensAndStopsAnOpenConversation
+=== RUN   TestChatGPTLogoutClearsTokensAndStopsAnOpenConversation/success
+=== RUN   TestChatGPTLogoutClearsTokensAndStopsAnOpenConversation/transient
+=== RUN   TestChatGPTLogoutClearsTokensAndStopsAnOpenConversation/unconfirmed
+=== RUN   TestChatGPTLogoutClearsTokensAndStopsAnOpenConversation/off-origin
+=== RUN   TestChatGPTLogoutClearsTokensAndStopsAnOpenConversation/redirect
+--- PASS: TestChatGPTLogoutClearsTokensAndStopsAnOpenConversation (1.77s)
+    --- PASS: TestChatGPTLogoutClearsTokensAndStopsAnOpenConversation/success (0.18s)
+    --- PASS: TestChatGPTLogoutClearsTokensAndStopsAnOpenConversation/transient (0.35s)
+    --- PASS: TestChatGPTLogoutClearsTokensAndStopsAnOpenConversation/unconfirmed (0.51s)
+    --- PASS: TestChatGPTLogoutClearsTokensAndStopsAnOpenConversation/off-origin (0.50s)
+    --- PASS: TestChatGPTLogoutClearsTokensAndStopsAnOpenConversation/redirect (0.24s)
+=== RUN   TestChatGPTRevokedRefreshRequiresSameAccountReauthorization
+--- PASS: TestChatGPTRevokedRefreshRequiresSameAccountReauthorization (0.40s)
+=== RUN   TestChatGPTRefreshCannotUseAReducedPlanGrant
+--- PASS: TestChatGPTRefreshCannotUseAReducedPlanGrant (0.20s)
+=== RUN   TestChatGPTToolProbeRefreshesTheActiveConnection
+--- PASS: TestChatGPTToolProbeRefreshesTheActiveConnection (0.26s)
+=== RUN   TestChatGPTConcurrentCatalogAndInferenceShareRotatingRefresh
+--- PASS: TestChatGPTConcurrentCatalogAndInferenceShareRotatingRefresh (1.38s)
+=== RUN   TestChatGPTCLIProcess
+--- PASS: TestChatGPTCLIProcess (0.00s)
+=== RUN   TestChatGPTLoginStoresVerifiedConnectionPrivately
+--- PASS: TestChatGPTLoginStoresVerifiedConnectionPrivately (0.13s)
+=== RUN   TestChatGPTModelListIsFreshAndDoesNotInfer
+--- PASS: TestChatGPTModelListIsFreshAndDoesNotInfer (0.15s)
+=== RUN   TestChatGPTRunUsesSelectedModelWithoutAnAPIKey
+--- PASS: TestChatGPTRunUsesSelectedModelWithoutAnAPIKey (0.16s)
+=== RUN   TestChatGPTPreviewFailureNeverFallsBackToAmbientAPIKey
+--- PASS: TestChatGPTPreviewFailureNeverFallsBackToAmbientAPIKey (0.33s)
+=== RUN   TestChatGPTRejectsUnverifiedIdentity
+=== RUN   TestChatGPTRejectsUnverifiedIdentity/bad-signature
+=== RUN   TestChatGPTRejectsUnverifiedIdentity/wrong-issuer
+=== RUN   TestChatGPTRejectsUnverifiedIdentity/wrong-audience
+=== RUN   TestChatGPTRejectsUnverifiedIdentity/bad-nonce
+=== RUN   TestChatGPTRejectsUnverifiedIdentity/expired
+--- PASS: TestChatGPTRejectsUnverifiedIdentity (0.46s)
+    --- PASS: TestChatGPTRejectsUnverifiedIdentity/bad-signature (0.10s)
+    --- PASS: TestChatGPTRejectsUnverifiedIdentity/wrong-issuer (0.15s)
+    --- PASS: TestChatGPTRejectsUnverifiedIdentity/wrong-audience (0.05s)
+    --- PASS: TestChatGPTRejectsUnverifiedIdentity/bad-nonce (0.09s)
+    --- PASS: TestChatGPTRejectsUnverifiedIdentity/expired (0.06s)
+=== RUN   TestChatGPTMissingPlanPermissionRequiresExplicitConsentForSameAccount
+--- PASS: TestChatGPTMissingPlanPermissionRequiresExplicitConsentForSameAccount (0.24s)
+=== RUN   TestChatGPTLoginRefusesCredentialStorageInsideWorkspace
+--- PASS: TestChatGPTLoginRefusesCredentialStorageInsideWorkspace (0.02s)
+=== RUN   TestChatGPTLoginRejectsInvalidCallbackState
+--- PASS: TestChatGPTLoginRejectsInvalidCallbackState (0.02s)
+=== RUN   TestProjectCheckProcess
+--- PASS: TestProjectCheckProcess (0.00s)
+=== RUN   TestRunShowsAndRecordsTheApprovedCheck
+--- PASS: TestRunShowsAndRecordsTheApprovedCheck (0.72s)
+=== RUN   TestRunDoesNotStartChecksWithoutApproval
+=== RUN   TestRunDoesNotStartChecksWithoutApproval/denied
+=== RUN   TestRunDoesNotStartChecksWithoutApproval/piped_yes
+=== RUN   TestRunDoesNotStartChecksWithoutApproval/non-interactive
+--- PASS: TestRunDoesNotStartChecksWithoutApproval (0.85s)
+    --- PASS: TestRunDoesNotStartChecksWithoutApproval/denied (0.69s)
+    --- PASS: TestRunDoesNotStartChecksWithoutApproval/piped_yes (0.10s)
+    --- PASS: TestRunDoesNotStartChecksWithoutApproval/non-interactive (0.07s)
+=== RUN   TestRunRejectsModelOverridesAndDistinguishesCheckFailures
+=== RUN   TestRunRejectsModelOverridesAndDistinguishesCheckFailures/failed
+=== RUN   TestRunRejectsModelOverridesAndDistinguishesCheckFailures/start_failed
+--- PASS: TestRunRejectsModelOverridesAndDistinguishesCheckFailures (1.42s)
+    --- PASS: TestRunRejectsModelOverridesAndDistinguishesCheckFailures/failed (0.70s)
+    --- PASS: TestRunRejectsModelOverridesAndDistinguishesCheckFailures/start_failed (0.71s)
+=== RUN   TestRunRejectsACheckIfTheReviewedWorkspaceIsReplaced
+--- PASS: TestRunRejectsACheckIfTheReviewedWorkspaceIsReplaced (0.70s)
+=== RUN   TestRunDisplaysBoundedCheckOutputWithoutTerminalControls
+--- PASS: TestRunDisplaysBoundedCheckOutputWithoutTerminalControls (0.72s)
+=== RUN   TestRunInterruptStopsCheckGroupWithoutUndoingEffectsOrDispatchingLaterCalls
+--- PASS: TestRunInterruptStopsCheckGroupWithoutUndoingEffectsOrDispatchingLaterCalls (0.72s)
+=== RUN   TestRunCancelsCheckGroupWhileDrainingAfterLauncherExit
+--- PASS: TestRunCancelsCheckGroupWhileDrainingAfterLauncherExit (0.82s)
+=== RUN   TestRunTimesOutCheckGroupAndReturnsTheOutcomeToTheModel
+--- PASS: TestRunTimesOutCheckGroupAndReturnsTheOutcomeToTheModel (10.73s)
+=== RUN   TestCodeModeCompletedCheckLogIsOwnedBoundedAndNotReplayed
+--- PASS: TestCodeModeCompletedCheckLogIsOwnedBoundedAndNotReplayed (1.20s)
+=== RUN   TestCodeModeUnverifiedKeepsDirectTools
+--- PASS: TestCodeModeUnverifiedKeepsDirectTools (0.05s)
+=== RUN   TestM2BUG04IndependentGate
+    code_mode_gate_test.go:141: fixture 7fe4d463191f3d68f929ec4194f36838888a152a; 4 provider requests including resume; 1048 model result bytes vs 11182 retained journal bytes (5299 inspectable JSON bytes); outcomes [completed completed failed denied completed]; verifier PASS; 1.024s elapsed
+--- PASS: TestM2BUG04IndependentGate (1.25s)
+=== RUN   TestCodeModeWorkerAfterNativeProviderDNS
+--- PASS: TestCodeModeWorkerAfterNativeProviderDNS (0.12s)
+=== RUN   TestCodeModeReadsAndInspectsTrace
+--- PASS: TestCodeModeReadsAndInspectsTrace (0.16s)
+=== RUN   TestCodeModeLimitsAtProviderBoundary
+--- PASS: TestCodeModeLimitsAtProviderBoundary (0.72s)
+=== RUN   TestCodeModePartialFailureAndExplicitReuse
+--- PASS: TestCodeModePartialFailureAndExplicitReuse (1.74s)
+=== RUN   TestCodeModeStopsWhileAwaitingApproval
+=== RUN   TestCodeModeStopsWhileAwaitingApproval/cancelled
+=== RUN   TestCodeModeStopsWhileAwaitingApproval/timed_out
+    code_mode_test.go:270: set THRAS_TEST_M2_DEADLINE=1 to run the real 60-second approval deadline
+=== RUN   TestCodeModeStopsWhileAwaitingApproval/failed
+=== RUN   TestCodeModeStopsWhileAwaitingApproval/approval_required
+--- PASS: TestCodeModeStopsWhileAwaitingApproval (1.08s)
+    --- PASS: TestCodeModeStopsWhileAwaitingApproval/cancelled (0.78s)
+    --- SKIP: TestCodeModeStopsWhileAwaitingApproval/timed_out (0.00s)
+    --- PASS: TestCodeModeStopsWhileAwaitingApproval/failed (0.17s)
+    --- PASS: TestCodeModeStopsWhileAwaitingApproval/approval_required (0.13s)
+=== RUN   TestCodeModeWithdrawsAfterWorkerVerificationFails
+--- PASS: TestCodeModeWithdrawsAfterWorkerVerificationFails (0.23s)
+=== RUN   TestManualCompactionUsesPinnedRouteWithoutStartingTurn
+--- PASS: TestManualCompactionUsesPinnedRouteWithoutStartingTurn (0.23s)
+=== RUN   TestContextLimitsUseExactCustomEndpoint
+--- PASS: TestContextLimitsUseExactCustomEndpoint (0.10s)
+=== RUN   TestContextProviderRejectionWithoutRetry
+--- PASS: TestContextProviderRejectionWithoutRetry (0.06s)
+=== RUN   TestContextBudgetPreflightAndLocalExplanation
+--- PASS: TestContextBudgetPreflightAndLocalExplanation (0.11s)
+=== RUN   TestCustomDenialsReturnPairedResultsWithoutEffects
+--- PASS: TestCustomDenialsReturnPairedResultsWithoutEffects (0.69s)
+=== RUN   TestCustomInvalidBatchCannotDispatchAnyCall
+=== RUN   TestCustomInvalidBatchCannotDispatchAnyCall/invalid_arguments
+=== RUN   TestCustomInvalidBatchCannotDispatchAnyCall/duplicate_id
+=== RUN   TestCustomInvalidBatchCannotDispatchAnyCall/conflicting_name
+=== RUN   TestCustomInvalidBatchCannotDispatchAnyCall/out_of_range
+=== RUN   TestCustomInvalidBatchCannotDispatchAnyCall/overlong_arguments
+=== RUN   TestCustomInvalidBatchCannotDispatchAnyCall/raw_credential
+=== RUN   TestCustomInvalidBatchCannotDispatchAnyCall/decoded_credential_in_overwritten_value
+=== RUN   TestCustomInvalidBatchCannotDispatchAnyCall/decoded_credential_in_key
+=== RUN   TestCustomInvalidBatchCannotDispatchAnyCall/malformed_utf8
+--- PASS: TestCustomInvalidBatchCannotDispatchAnyCall (0.51s)
+    --- PASS: TestCustomInvalidBatchCannotDispatchAnyCall/invalid_arguments (0.08s)
+    --- PASS: TestCustomInvalidBatchCannotDispatchAnyCall/duplicate_id (0.05s)
+    --- PASS: TestCustomInvalidBatchCannotDispatchAnyCall/conflicting_name (0.06s)
+    --- PASS: TestCustomInvalidBatchCannotDispatchAnyCall/out_of_range (0.05s)
+    --- PASS: TestCustomInvalidBatchCannotDispatchAnyCall/overlong_arguments (0.05s)
+    --- PASS: TestCustomInvalidBatchCannotDispatchAnyCall/raw_credential (0.05s)
+    --- PASS: TestCustomInvalidBatchCannotDispatchAnyCall/decoded_credential_in_overwritten_value (0.05s)
+    --- PASS: TestCustomInvalidBatchCannotDispatchAnyCall/decoded_credential_in_key (0.05s)
+    --- PASS: TestCustomInvalidBatchCannotDispatchAnyCall/malformed_utf8 (0.05s)
+=== RUN   TestCustomContinuationStopsWithoutReplayingEffects
+=== RUN   TestCustomContinuationStopsWithoutReplayingEffects/repeated_completed_call
+=== RUN   TestCustomContinuationStopsWithoutReplayingEffects/eof_mid_call
+=== RUN   TestCustomContinuationStopsWithoutReplayingEffects/finished_without_done
+=== RUN   TestCustomContinuationStopsWithoutReplayingEffects/http_rate_limit
+=== RUN   TestCustomContinuationStopsWithoutReplayingEffects/stream_rate_limit
+--- PASS: TestCustomContinuationStopsWithoutReplayingEffects (4.73s)
+    --- PASS: TestCustomContinuationStopsWithoutReplayingEffects/repeated_completed_call (0.72s)
+    --- PASS: TestCustomContinuationStopsWithoutReplayingEffects/eof_mid_call (0.74s)
+    --- PASS: TestCustomContinuationStopsWithoutReplayingEffects/finished_without_done (0.75s)
+    --- PASS: TestCustomContinuationStopsWithoutReplayingEffects/http_rate_limit (1.76s)
+    --- PASS: TestCustomContinuationStopsWithoutReplayingEffects/stream_rate_limit (0.76s)
+=== RUN   TestCustomCodingFixture
+    custom_coding_test.go:214: CLI 760ms, verifier PASS in 45ms; 3 model requests, 3 tools, 2 approvals
+--- PASS: TestCustomCodingFixture (0.81s)
+=== RUN   TestLegacyRoundRobinRouteFailsBeforeNetworkOrCursorWrites
+--- PASS: TestLegacyRoundRobinRouteFailsBeforeNetworkOrCursorWrites (0.02s)
+=== RUN   TestFormerPoolMemberRouteResumesAfterPoolDefinitionIsRemoved
+--- PASS: TestFormerPoolMemberRouteResumesAfterPoolDefinitionIsRemoved (0.10s)
+=== RUN   TestCustomCLIProcess
+--- PASS: TestCustomCLIProcess (0.00s)
+=== RUN   TestMalformedAmbientCustomConfigKeepsLegacyDefaultButNeverFallsBackFromSelectedRoute
+--- PASS: TestMalformedAmbientCustomConfigKeepsLegacyDefaultButNeverFallsBackFromSelectedRoute (0.12s)
+=== RUN   TestDirectCustomRouteRequiresDistinctCredentialsAcrossOrigins
+=== RUN   TestDirectCustomRouteRequiresDistinctCredentialsAcrossOrigins/same_reference
+=== RUN   TestDirectCustomRouteRequiresDistinctCredentialsAcrossOrigins/same_value
+=== RUN   TestDirectCustomRouteRequiresDistinctCredentialsAcrossOrigins/unavailable_unrelated_credential
+--- PASS: TestDirectCustomRouteRequiresDistinctCredentialsAcrossOrigins (0.08s)
+    --- PASS: TestDirectCustomRouteRequiresDistinctCredentialsAcrossOrigins/same_reference (0.01s)
+    --- PASS: TestDirectCustomRouteRequiresDistinctCredentialsAcrossOrigins/same_value (0.01s)
+    --- PASS: TestDirectCustomRouteRequiresDistinctCredentialsAcrossOrigins/unavailable_unrelated_credential (0.05s)
+=== RUN   TestWorkspaceControlledHomeLinkCannotAuthorizeCredentialDestination
+--- PASS: TestWorkspaceControlledHomeLinkCannotAuthorizeCredentialDestination (0.01s)
+=== RUN   TestCustomConfigInsideWorkspaceCannotAuthorizeCredentialDestination
+--- PASS: TestCustomConfigInsideWorkspaceCannotAuthorizeCredentialDestination (0.01s)
+=== RUN   TestCustomToolProbeTargetsOneExplicitModelWithoutExecutingTheCall
+--- PASS: TestCustomToolProbeTargetsOneExplicitModelWithoutExecutingTheCall (0.02s)
+=== RUN   TestCustomCatalogUsesFreshEndpointModels
+--- PASS: TestCustomCatalogUsesFreshEndpointModels (0.02s)
+=== RUN   TestCustomSelectedModelRunsWithoutCatalog
+--- PASS: TestCustomSelectedModelRunsWithoutCatalog (0.07s)
+=== RUN   TestChatSelectsExplicitCustomEndpointAndModel
+--- PASS: TestChatSelectsExplicitCustomEndpointAndModel (0.05s)
+=== RUN   TestCustomEndpointFailuresNeverReroute
+=== RUN   TestCustomEndpointFailuresNeverReroute/catalog_redirect
+=== RUN   TestCustomEndpointFailuresNeverReroute/inference_redirect
+=== RUN   TestCustomEndpointFailuresNeverReroute/unavailable
+=== RUN   TestCustomEndpointFailuresNeverReroute/invalid_model
+=== RUN   TestCustomEndpointFailuresNeverReroute/authorization
+--- PASS: TestCustomEndpointFailuresNeverReroute (0.21s)
+    --- PASS: TestCustomEndpointFailuresNeverReroute/catalog_redirect (0.01s)
+    --- PASS: TestCustomEndpointFailuresNeverReroute/inference_redirect (0.05s)
+    --- PASS: TestCustomEndpointFailuresNeverReroute/unavailable (0.05s)
+    --- PASS: TestCustomEndpointFailuresNeverReroute/invalid_model (0.05s)
+    --- PASS: TestCustomEndpointFailuresNeverReroute/authorization (0.05s)
+=== RUN   TestCustomFinishWithoutTerminalEventFails
+--- PASS: TestCustomFinishWithoutTerminalEventFails (0.05s)
+=== RUN   TestCustomOriginAndCredentialMustBeExplicitlyTrusted
+=== RUN   TestCustomOriginAndCredentialMustBeExplicitlyTrusted/public_HTTP
+=== RUN   TestCustomOriginAndCredentialMustBeExplicitlyTrusted/URL_with_userinfo
+=== RUN   TestCustomOriginAndCredentialMustBeExplicitlyTrusted/missing_own_credential
+=== RUN   TestCustomOriginAndCredentialMustBeExplicitlyTrusted/project_cannot_authorize_the_origin
+--- PASS: TestCustomOriginAndCredentialMustBeExplicitlyTrusted (0.04s)
+    --- PASS: TestCustomOriginAndCredentialMustBeExplicitlyTrusted/public_HTTP (0.01s)
+    --- PASS: TestCustomOriginAndCredentialMustBeExplicitlyTrusted/URL_with_userinfo (0.01s)
+    --- PASS: TestCustomOriginAndCredentialMustBeExplicitlyTrusted/missing_own_credential (0.01s)
+    --- PASS: TestCustomOriginAndCredentialMustBeExplicitlyTrusted/project_cannot_authorize_the_origin (0.01s)
+=== RUN   TestDelegatedExplorersOverlapAndRespectAdmissionCap
+--- PASS: TestDelegatedExplorersOverlapAndRespectAdmissionCap (0.31s)
+=== RUN   TestDelegatedWriterWaitsBehindReaders
+--- PASS: TestDelegatedWriterWaitsBehindReaders (0.24s)
+=== RUN   TestDelegatedExplorerDeadline
+    delegate_parallel_test.go:193: set THRAS_M7_DEADLINE=1 to run the real 45-second deadline
+--- SKIP: TestDelegatedExplorerDeadline (0.00s)
+=== RUN   TestDelegatedExplorerStopNeverReplays
+=== RUN   TestDelegatedExplorerStopNeverReplays/interrupt
+=== RUN   TestDelegatedExplorerStopNeverReplays/kill
+--- PASS: TestDelegatedExplorerStopNeverReplays (0.22s)
+    --- PASS: TestDelegatedExplorerStopNeverReplays/interrupt (0.12s)
+    --- PASS: TestDelegatedExplorerStopNeverReplays/kill (0.10s)
+=== RUN   TestDelegationStatusCLIContract
+=== RUN   TestDelegationStatusCLIContract/usage
+=== RUN   TestDelegationStatusCLIContract/invalid_ID
+=== RUN   TestDelegationStatusCLIContract/not_opted_in
+=== RUN   TestDelegationStatusCLIContract/recorded_status
+--- PASS: TestDelegationStatusCLIContract (0.15s)
+    --- PASS: TestDelegationStatusCLIContract/usage (0.01s)
+    --- PASS: TestDelegationStatusCLIContract/invalid_ID (0.01s)
+    --- PASS: TestDelegationStatusCLIContract/not_opted_in (0.01s)
+    --- PASS: TestDelegationStatusCLIContract/recorded_status (0.01s)
+=== RUN   TestDelegatedChildModelAndToolLimits
+=== RUN   TestDelegatedChildModelAndToolLimits/oversized_batch
+=== RUN   TestDelegatedChildModelAndToolLimits/last_round_cannot_start_tools
+--- PASS: TestDelegatedChildModelAndToolLimits (0.29s)
+    --- PASS: TestDelegatedChildModelAndToolLimits/oversized_batch (0.11s)
+    --- PASS: TestDelegatedChildModelAndToolLimits/last_round_cannot_start_tools (0.18s)
+=== RUN   TestOneShotDelegation
+--- PASS: TestOneShotDelegation (0.19s)
+=== RUN   TestDelegatedWriterScopeApprovalAndAttribution
+=== RUN   TestDelegatedWriterScopeApprovalAndAttribution/approved
+=== RUN   TestDelegatedWriterScopeApprovalAndAttribution/denied
+=== RUN   TestDelegatedWriterScopeApprovalAndAttribution/unavailable
+=== RUN   TestDelegatedWriterScopeApprovalAndAttribution/auto-write-approved
+=== RUN   TestDelegatedWriterScopeApprovalAndAttribution/auto-write-denied
+=== RUN   TestDelegatedWriterScopeApprovalAndAttribution/auto-write-unavailable
+--- PASS: TestDelegatedWriterScopeApprovalAndAttribution (3.70s)
+    --- PASS: TestDelegatedWriterScopeApprovalAndAttribution/approved (0.85s)
+    --- PASS: TestDelegatedWriterScopeApprovalAndAttribution/denied (0.81s)
+    --- PASS: TestDelegatedWriterScopeApprovalAndAttribution/unavailable (0.18s)
+    --- PASS: TestDelegatedWriterScopeApprovalAndAttribution/auto-write-approved (0.85s)
+    --- PASS: TestDelegatedWriterScopeApprovalAndAttribution/auto-write-denied (0.82s)
+    --- PASS: TestDelegatedWriterScopeApprovalAndAttribution/auto-write-unavailable (0.19s)
+=== RUN   TestDelegatedWriterCodeModeBoundaries
+=== RUN   TestDelegatedWriterCodeModeBoundaries/native
+    delegate_writer_test.go:245: verified Code Mode available: true
+=== RUN   TestDelegatedWriterCodeModeBoundaries/forced_fallback
+    delegate_writer_test.go:245: verified Code Mode available: false
+--- PASS: TestDelegatedWriterCodeModeBoundaries (1.56s)
+    --- PASS: TestDelegatedWriterCodeModeBoundaries/native (0.83s)
+    --- PASS: TestDelegatedWriterCodeModeBoundaries/forced_fallback (0.73s)
+=== RUN   TestDelegatedReviewerUsesOnlyPinnedWriterEvidence
+--- PASS: TestDelegatedReviewerUsesOnlyPinnedWriterEvidence (0.95s)
+=== RUN   TestDelegatedWriterLeaseSerializesIndependentCLI
+--- PASS: TestDelegatedWriterLeaseSerializesIndependentCLI (1.83s)
+=== RUN   TestListDirectoryConfinementAndBounds
+--- PASS: TestListDirectoryConfinementAndBounds (0.26s)
+=== RUN   TestBUG04MissingPathDiscovery
+=== RUN   TestBUG04MissingPathDiscovery/git/yes
+=== RUN   TestBUG04MissingPathDiscovery/plain/no
+--- PASS: TestBUG04MissingPathDiscovery (1.91s)
+    --- PASS: TestBUG04MissingPathDiscovery/git/yes (0.97s)
+    --- PASS: TestBUG04MissingPathDiscovery/plain/no (0.94s)
+=== RUN   TestM5DocsCLIOptIn
+=== RUN   TestM5DocsCLIOptIn/disabled_by_default
+=== RUN   TestM5DocsCLIOptIn/allowlist_does_not_permit_other_hosts
+--- PASS: TestM5DocsCLIOptIn (0.12s)
+    --- PASS: TestM5DocsCLIOptIn/disabled_by_default (0.06s)
+    --- PASS: TestM5DocsCLIOptIn/allowlist_does_not_permit_other_hosts (0.06s)
+=== RUN   TestRunAppliesOnlyTheReviewedEditAndContinues
+--- PASS: TestRunAppliesOnlyTheReviewedEditAndContinues (0.70s)
+=== RUN   TestRunDeniedEditDoesNotAuthorizeTheNextProposal
+--- PASS: TestRunDeniedEditDoesNotAuthorizeTheNextProposal (0.72s)
+=== RUN   TestRunBlocksEditsWithoutUsableInteractiveApproval
+=== RUN   TestRunBlocksEditsWithoutUsableInteractiveApproval/piped_yes
+=== RUN   TestRunBlocksEditsWithoutUsableInteractiveApproval/different_terminals
+=== RUN   TestRunBlocksEditsWithoutUsableInteractiveApproval/no_terminal_prompt_channel
+=== RUN   TestRunBlocksEditsWithoutUsableInteractiveApproval/explicit_non-interactive
+=== RUN   TestRunBlocksEditsWithoutUsableInteractiveApproval/terminal_EOF
+--- PASS: TestRunBlocksEditsWithoutUsableInteractiveApproval (0.97s)
+    --- PASS: TestRunBlocksEditsWithoutUsableInteractiveApproval/piped_yes (0.09s)
+    --- PASS: TestRunBlocksEditsWithoutUsableInteractiveApproval/different_terminals (0.07s)
+    --- PASS: TestRunBlocksEditsWithoutUsableInteractiveApproval/no_terminal_prompt_channel (0.06s)
+    --- PASS: TestRunBlocksEditsWithoutUsableInteractiveApproval/explicit_non-interactive (0.07s)
+    --- PASS: TestRunBlocksEditsWithoutUsableInteractiveApproval/terminal_EOF (0.67s)
+=== RUN   TestRunChecksEditAgainAfterApproval
+=== RUN   TestRunChecksEditAgainAfterApproval/same-size_new_contents
+=== RUN   TestRunChecksEditAgainAfterApproval/identical_bytes_at_new_inode
+=== RUN   TestRunChecksEditAgainAfterApproval/changed_permissions
+=== RUN   TestRunChecksEditAgainAfterApproval/replaced_parent
+--- PASS: TestRunChecksEditAgainAfterApproval (2.84s)
+    --- PASS: TestRunChecksEditAgainAfterApproval/same-size_new_contents (0.71s)
+    --- PASS: TestRunChecksEditAgainAfterApproval/identical_bytes_at_new_inode (0.71s)
+    --- PASS: TestRunChecksEditAgainAfterApproval/changed_permissions (0.71s)
+    --- PASS: TestRunChecksEditAgainAfterApproval/replaced_parent (0.70s)
+=== RUN   TestRunInterruptWhileAwaitingEditApproval
+--- PASS: TestRunInterruptWhileAwaitingEditApproval (0.72s)
+=== RUN   TestRunRejectsUnsafeOrUnreviewableEditTargetsBeforeApproval
+--- PASS: TestRunRejectsUnsafeOrUnreviewableEditTargetsBeforeApproval (0.22s)
+=== RUN   TestResumePagesRetainedResultWithoutRepeatingRead
+--- PASS: TestResumePagesRetainedResultWithoutRepeatingRead (0.26s)
+=== RUN   TestRetrieveCheckAndEditEvidenceWithoutAnotherEffect
+--- PASS: TestRetrieveCheckAndEditEvidenceWithoutAnotherEffect (0.90s)
+=== RUN   TestRetrieveRetainedCodeTraceWithoutSourceOrArguments
+--- PASS: TestRetrieveRetainedCodeTraceWithoutSourceOrArguments (0.18s)
+=== RUN   TestM5GuidanceCLI
+--- PASS: TestM5GuidanceCLI (0.21s)
+=== RUN   TestM5RejectsUntrustedGuidance
+--- PASS: TestM5RejectsUntrustedGuidance (0.03s)
+=== RUN   TestM5PreferencesCLI
+--- PASS: TestM5PreferencesCLI (0.17s)
+=== RUN   TestHandoffSaveAndShowWithoutInference
+--- PASS: TestHandoffSaveAndShowWithoutInference (0.08s)
+=== RUN   TestHandoffImportsHistoricalCheckOnPinnedRouteWithoutApproval
+--- PASS: TestHandoffImportsHistoricalCheckOnPinnedRouteWithoutApproval (0.88s)
+=== RUN   TestHandoffDistinguishesUnknownCheckFromNoRecordedCheck
+--- PASS: TestHandoffDistinguishesUnknownCheckFromNoRecordedCheck (0.81s)
+=== RUN   TestM5SessionHooksObserveModelAndCompaction
+--- PASS: TestM5SessionHooksObserveModelAndCompaction (0.02s)
+=== RUN   TestLocalInspectionRequiresExactSessionDirectory
+--- PASS: TestLocalInspectionRequiresExactSessionDirectory (0.10s)
+=== RUN   TestCLIReadsAndResumesLegacyJournal
+--- PASS: TestCLIReadsAndResumesLegacyJournal (0.07s)
+=== RUN   TestLSPAPIExactDirectoryAnnouncementAndCancellation
+--- PASS: TestLSPAPIExactDirectoryAnnouncementAndCancellation (0.53s)
+=== RUN   TestLSPCannotRunInCodeMode
+=== RUN   TestLSPCannotRunInCodeMode/plain
+=== RUN   TestLSPCannotRunInCodeMode/direct
+=== RUN   TestLSPCannotRunInCodeMode/worktree
+--- PASS: TestLSPCannotRunInCodeMode (0.63s)
+    --- PASS: TestLSPCannotRunInCodeMode/plain (0.12s)
+    --- PASS: TestLSPCannotRunInCodeMode/direct (0.21s)
+    --- PASS: TestLSPCannotRunInCodeMode/worktree (0.31s)
+=== RUN   TestLSPServerProcess
+--- PASS: TestLSPServerProcess (0.00s)
+=== RUN   TestLSPStandaloneScopedNavigationAndCurrentDiagnostics
+--- PASS: TestLSPStandaloneScopedNavigationAndCurrentDiagnostics (1.07s)
+=== RUN   TestLSPOptInAndUnavailableKeepOrdinaryTools
+=== RUN   TestLSPOptInAndUnavailableKeepOrdinaryTools/disabled
+=== RUN   TestLSPOptInAndUnavailableKeepOrdinaryTools/unavailable
+=== RUN   TestLSPOptInAndUnavailableKeepOrdinaryTools/direct
+--- PASS: TestLSPOptInAndUnavailableKeepOrdinaryTools (0.81s)
+    --- PASS: TestLSPOptInAndUnavailableKeepOrdinaryTools/disabled (0.07s)
+    --- PASS: TestLSPOptInAndUnavailableKeepOrdinaryTools/unavailable (0.08s)
+    --- PASS: TestLSPOptInAndUnavailableKeepOrdinaryTools/direct (0.62s)
+=== RUN   TestLSPCancellationReapsServerWithoutCleanResult
+--- PASS: TestLSPCancellationReapsServerWithoutCleanResult (0.48s)
+=== RUN   TestM3BUG04IndependentGate
+    m3_gate_test.go:204: scripted request 1: wire_body_bytes=2687; reported input/output=101/11 tokens (synthetic)
+    m3_gate_test.go:204: scripted request 2: wire_body_bytes=2865; reported input/output=102/11 tokens (synthetic)
+    m3_gate_test.go:204: scripted request 3: wire_body_bytes=8305; reported input/output=103/11 tokens (synthetic)
+    m3_gate_test.go:204: scripted request 4: wire_body_bytes=9105; reported input/output=104/11 tokens (synthetic)
+    m3_gate_test.go:204: scripted request 5: wire_body_bytes=3071; reported input/output=105/11 tokens (synthetic)
+    m3_gate_test.go:204: scripted request 6: wire_body_bytes=6541; reported input/output=106/11 tokens (synthetic)
+    m3_gate_test.go:204: scripted request 7: wire_body_bytes=7319; reported input/output=107/11 tokens (synthetic)
+    m3_gate_test.go:396: compaction: 1 attempt succeeded; local estimated input 11077 → 6203 (summary request 2925; soft/hard 9348/12464)
+    m3_gate_test.go:406: local context after crash: {
+          "session_id": "7c7c53837355cf83db0bfaa395f37193",
+          "budget": {
+            "input_limit": 12464,
+            "output_reserve": 512,
+            "framing_reserve": 1024,
+            "soft_percent": 75,
+            "source": "trusted user configuration (~/.config/thras/config.yaml)"
+          },
+          "soft_limit": 9348,
+          "estimated_input": 6495,
+          "largest_contributors": [
+            {
+              "kind": "assistant_exchanges",
+              "estimated_input": 2490
+            },
+            {
+              "kind": "tool_schemas",
+              "estimated_input": 1571
+            },
+            {
+              "kind": "tool_results",
+              "estimated_input": 1562
+            },
+            {
+              "kind": "historical_context",
+              "estimated_input": 548
+            },
+            {
+              "kind": "user_messages",
+              "estimated_input": 190
+            },
+            {
+              "kind": "instructions",
+              "estimated_input": 134
+            }
+          ],
+          "summary_versions": [
+            "7c7c53837355cf83db0bfaa395f37193:24"
+          ],
+          "estimate_note": "Stored context only; excludes a new instruction and the Code Mode schema, whose availability is verified at runtime.",
+          "output_limit_mode": "provider request cap and local reserve"
+        }
+    m3_gate_test.go:204: scripted request 8: wire_body_bytes=7660; reported input/output=108/11 tokens (synthetic)
+    m3_gate_test.go:435: task response: estimated_input=2436, reported_input=101, reported_output=11 (synthetic)
+    m3_gate_test.go:435: task response: estimated_input=2618, reported_input=102, reported_output=11 (synthetic)
+    m3_gate_test.go:435: task response: estimated_input=7958, reported_input=103, reported_output=11 (synthetic)
+    m3_gate_test.go:435: task response: estimated_input=8709, reported_input=104, reported_output=11 (synthetic)
+    m3_gate_test.go:435: task response: estimated_input=6203, reported_input=106, reported_output=11 (synthetic)
+    m3_gate_test.go:435: task response: estimated_input=6931, reported_input=107, reported_output=11 (synthetic)
+    m3_gate_test.go:435: task response: estimated_input=7276, reported_input=108, reported_output=11 (synthetic)
+    m3_gate_test.go:449: BUG-04 v1 7fe4d463191f3d68f929ec4194f36838888a152a (Node v22.20.0): stop before result, SIGKILL, idle then fresh instruction; 8 requests (1 summary); 1 checkpoints; verifier PASS; 1.895s excluding build
+--- PASS: TestM3BUG04IndependentGate (8.37s)
+=== RUN   TestM4TS01IndependentGate
+    m4_gate_test.go:133: real TS-01 exit gate not run: set THRAS_TS01_TOOLCHAIN (see evals/ts-01/README.md)
+--- SKIP: TestM4TS01IndependentGate (0.00s)
+=== RUN   TestM5StdioProcess
+--- PASS: TestM5StdioProcess (0.00s)
+=== RUN   TestM5ExitGate
+    m5_gate_test.go:211: fixture: MCP 1 started/2 refused, edit 1 approved/1 denied, independently verified greeting.sh and 2 unchanged files
+--- PASS: TestM5ExitGate (2.31s)
+=== RUN   TestM6AlignmentWaitsUntilAnExplicitMatchingDecision
+--- PASS: TestM6AlignmentWaitsUntilAnExplicitMatchingDecision (0.25s)
+=== RUN   TestM6RejectAlignmentDoesNotContinue
+--- PASS: TestM6RejectAlignmentDoesNotContinue (0.10s)
+=== RUN   TestM6CommitPreservesOtherWorkAndDoesNotRunGitHelpers
+=== RUN   TestM6CommitPreservesOtherWorkAndDoesNotRunGitHelpers/branch
+=== RUN   TestM6CommitPreservesOtherWorkAndDoesNotRunGitHelpers/detached
+--- PASS: TestM6CommitPreservesOtherWorkAndDoesNotRunGitHelpers (5.02s)
+    --- PASS: TestM6CommitPreservesOtherWorkAndDoesNotRunGitHelpers/branch (2.64s)
+    --- PASS: TestM6CommitPreservesOtherWorkAndDoesNotRunGitHelpers/detached (2.39s)
+=== RUN   TestM6CommitRefusesOverlapAndStaleProposals
+=== RUN   TestM6CommitRefusesOverlapAndStaleProposals/plain_directory
+=== RUN   TestM6CommitRefusesOverlapAndStaleProposals/preexisting_overlap
+=== RUN   TestM6CommitRefusesOverlapAndStaleProposals/index
+=== RUN   TestM6CommitRefusesOverlapAndStaleProposals/branch_at_same_base
+=== RUN   TestM6CommitRefusesOverlapAndStaleProposals/base
+=== RUN   TestM6CommitRefusesOverlapAndStaleProposals/reviewed_file
+=== RUN   TestM6CommitRefusesOverlapAndStaleProposals/index_lock
+--- PASS: TestM6CommitRefusesOverlapAndStaleProposals (10.77s)
+    --- PASS: TestM6CommitRefusesOverlapAndStaleProposals/plain_directory (0.80s)
+    --- PASS: TestM6CommitRefusesOverlapAndStaleProposals/preexisting_overlap (1.08s)
+    --- PASS: TestM6CommitRefusesOverlapAndStaleProposals/index (1.70s)
+    --- PASS: TestM6CommitRefusesOverlapAndStaleProposals/branch_at_same_base (1.75s)
+    --- PASS: TestM6CommitRefusesOverlapAndStaleProposals/base (1.63s)
+    --- PASS: TestM6CommitRefusesOverlapAndStaleProposals/reviewed_file (1.70s)
+    --- PASS: TestM6CommitRefusesOverlapAndStaleProposals/index_lock (2.11s)
+=== RUN   TestM6CommitDoesNotReplayRecordedStart
+--- PASS: TestM6CommitDoesNotReplayRecordedStart (8.80s)
+=== RUN   TestM6NestedSensitiveEditCannotSkipGate
+--- PASS: TestM6NestedSensitiveEditCannotSkipGate (0.16s)
+=== RUN   TestM6ChangedSensitiveEditNeedsItsOwnDecision
+--- PASS: TestM6ChangedSensitiveEditNeedsItsOwnDecision (0.14s)
+=== RUN   TestM6SensitiveEditMustEscalateBeforeOrdinaryApproval
+=== RUN   TestM6SensitiveEditMustEscalateBeforeOrdinaryApproval/auto
+=== RUN   TestM6SensitiveEditMustEscalateBeforeOrdinaryApproval/direct
+--- PASS: TestM6SensitiveEditMustEscalateBeforeOrdinaryApproval (1.68s)
+    --- PASS: TestM6SensitiveEditMustEscalateBeforeOrdinaryApproval/auto (0.82s)
+    --- PASS: TestM6SensitiveEditMustEscalateBeforeOrdinaryApproval/direct (0.86s)
+=== RUN   TestM6TwoTicketIndependentGate
+    m6_gate_test.go:195: workflow 159e9ffcb58f67199fc2d9e618001a11; QA gates 159e9ffcb58f67199fc2d9e618001a11:4 and 159e9ffcb58f67199fc2d9e618001a11:11, commit gates a41e206d931a42cd9e96932a52cae2d7:14 and c371c5b8917bf40e7d392c9cee130614:15; two ordinary edit approvals; denied reviewer write; 7 provider requests; HEAD 19bfadb5e179653dfb3e4227bd55bfe318bac64e → 131520202bfe10611c97b3262be53d16cae566f0 → a2e4db01c34d8991cb175a754a80161e61ba58c7; elapsed 5.78s
+        M6 verifier: PASS — two ticket commits on work.txt; unrelated staged, unstaged and untracked work preserved (131520202bfe10611c97b3262be53d16cae566f0, a2e4db01c34d8991cb175a754a80161e61ba58c7)
+--- PASS: TestM6TwoTicketIndependentGate (5.95s)
+=== RUN   TestM6GitBoundaryBeforeAnyProposal
+=== RUN   TestM6GitBoundaryBeforeAnyProposal/direct
+=== RUN   TestM6GitBoundaryBeforeAnyProposal/worktree
+--- PASS: TestM6GitBoundaryBeforeAnyProposal (3.12s)
+    --- PASS: TestM6GitBoundaryBeforeAnyProposal/direct (1.50s)
+    --- PASS: TestM6GitBoundaryBeforeAnyProposal/worktree (1.62s)
+=== RUN   TestM6OrdinaryCheckApprovalCannotOverrideGitBoundary
+--- PASS: TestM6OrdinaryCheckApprovalCannotOverrideGitBoundary (0.73s)
+=== RUN   TestM6FreshPinnedReviewReceivesEvidenceAndCannotWrite
+=== RUN   TestM6FreshPinnedReviewReceivesEvidenceAndCannotWrite/fingerprint_uses_exact_persisted_input_bytes
+--- PASS: TestM6FreshPinnedReviewReceivesEvidenceAndCannotWrite (0.96s)
+    --- PASS: TestM6FreshPinnedReviewReceivesEvidenceAndCannotWrite/fingerprint_uses_exact_persisted_input_bytes (0.02s)
+=== RUN   TestDelegatedWriterCrashPreservesUnknownEdit
+    m7_gate_test.go:79: interrupted edit: {"run":{"session_id":"c365aad8038ec42e55ec8e65656662b4","status":"interrupted","requests":[{"request_event":"c365aad8038ec42e55ec8e65656662b4:4","response_event":"c365aad8038ec42e55ec8e65656662b4:5","usage":null}],"usage_total":{},"unknown_tool_outcomes":[{"ID":"c365aad8038ec42e55ec8e65656662b4:6","Name":"delegate","Path":""}]},"children":[{"session_id":"1c0e03f96448c09de6e09f27c26e0330","scope":{"parent_session_id":"c365aad8038ec42e55ec8e65656662b4","parent_task_id":"c365aad8038ec42e55ec8e65656662b4:2","mode":"writer","assignment":"write scoped TypeScript","paths":["work.ts"]},"status":"interrupted","requests":[{"request_event":"1c0e03f96448c09de6e09f27c26e0330:4","response_event":"1c0e03f96448c09de6e09f27c26e0330:5","usage":null}],"usage_total":{},"unknown_tool_outcomes":[{"ID":"1c0e03f96448c09de6e09f27c26e0330:8","Name":"edit_file","Path":"work.ts"}]}],"provider":"openai","model":"gpt-4.1-mini","child_output_limit":"provider token cap plus local output bound","usage_total":{},"cost":"unknown"}
+    m7_gate_test.go:109: replacement writer acquired the lease and applied a separately approved edit
+--- PASS: TestDelegatedWriterCrashPreservesUnknownEdit (6.77s)
+=== RUN   TestM7PinnedTypeScriptGate
+    m7_gate_test.go:133: independent prepare: {"mode":"prepare","revision":"0935d67fc4e478c52a8dfcc0871ac0c386b01542","changed":[],"test":"not run","node":"v22.20.0"}
+    m7_gate_test.go:133: independent before: {"mode":"before","revision":"0935d67fc4e478c52a8dfcc0871ac0c386b01542","changed":[],"test":"expected baseline failure","node":"v22.20.0"}
+    m7_gate_test.go:133: independent prepare: {"mode":"prepare","revision":"0935d67fc4e478c52a8dfcc0871ac0c386b01542","changed":[],"test":"not run","node":"v22.20.0"}
+    m7_gate_test.go:133: independent before: {"mode":"before","revision":"0935d67fc4e478c52a8dfcc0871ac0c386b01542","changed":[],"test":"expected baseline failure","node":"v22.20.0"}
+    m7_gate_test.go:180: read-only checkout: {"mode":"before","revision":"0935d67fc4e478c52a8dfcc0871ac0c386b01542","changed":[],"test":"expected baseline failure","node":"v22.20.0"}
+        ; overlap confirmed; elapsed 360ms
+    m7_gate_test.go:181: read receipts: {"run":{"session_id":"4f1f22f58478a820cb5a622508e55aaf","status":"completed","evidence":"4f1f22f58478a820cb5a622508e55aaf:13","requests":[{"request_event":"4f1f22f58478a820cb5a622508e55aaf:4","response_event":"4f1f22f58478a820cb5a622508e55aaf:5","usage":{"input_tokens":12,"output_tokens":5,"total_tokens":17}},{"request_event":"4f1f22f58478a820cb5a622508e55aaf:10","response_event":"4f1f22f58478a820cb5a622508e55aaf:12","usage":{"input_tokens":12,"output_tokens":5,"total_tokens":17}}],"usage_total":{"input_tokens":24,"output_tokens":10,"total_tokens":34}},"children":[{"session_id":"fbc263006e69cb1e0ab9c61e10f11e85","scope":{"parent_session_id":"4f1f22f58478a820cb5a622508e55aaf","parent_task_id":"4f1f22f58478a820cb5a622508e55aaf:2","mode":"explorer","assignment":"inspect implementation"},"status":"completed","evidence":"fbc263006e69cb1e0ab9c61e10f11e85:11","requests":[{"request_event":"fbc263006e69cb1e0ab9c61e10f11e85:4","response_event":"fbc263006e69cb1e0ab9c61e10f11e85:5","usage":{"input_tokens":12,"output_tokens":5,"total_tokens":17}},{"request_event":"fbc263006e69cb1e0ab9c61e10f11e85:8","response_event":"fbc263006e69cb1e0ab9c61e10f11e85:10","usage":{"input_tokens":12,"output_tokens":5,"total_tokens":17}}],"usage_total":{"input_tokens":24,"output_tokens":10,"total_tokens":34}},{"session_id":"4aa1baa0bffd614b13760ad64c6e7fb0","scope":{"parent_session_id":"4f1f22f58478a820cb5a622508e55aaf","parent_task_id":"4f1f22f58478a820cb5a622508e55aaf:2","mode":"explorer","assignment":"inspect test"},"status":"completed","evidence":"4aa1baa0bffd614b13760ad64c6e7fb0:11","requests":[{"request_event":"4aa1baa0bffd614b13760ad64c6e7fb0:4","response_event":"4aa1baa0bffd614b13760ad64c6e7fb0:5","usage":{"input_tokens":12,"output_tokens":5,"total_tokens":17}},{"request_event":"4aa1baa0bffd614b13760ad64c6e7fb0:8","response_event":"4aa1baa0bffd614b13760ad64c6e7fb0:10","usage":{"input_tokens":12,"output_tokens":5,"total_tokens":17}}],"usage_total":{"input_tokens":24,"output_tokens":10,"total_tokens":34}}],"provider":"openai","model":"gpt-4.1-mini","child_output_limit":"provider token cap plus local output bound","usage_total":{"input_tokens":72,"output_tokens":30,"total_tokens":102},"cost":"unknown"}
+    m7_gate_test.go:262: writer checkout: {"mode":"after","revision":"0935d67fc4e478c52a8dfcc0871ac0c386b01542","changed":["src/cents.ts"],"test":"pass","node":"v22.20.0"}
+        ; elapsed 1.079s
+    m7_gate_test.go:264: write receipts: {"run":{"session_id":"8e3661bd422dd2e30210c8ff37766a4d","status":"completed","evidence":"8e3661bd422dd2e30210c8ff37766a4d:18","requests":[{"request_event":"8e3661bd422dd2e30210c8ff37766a4d:4","response_event":"8e3661bd422dd2e30210c8ff37766a4d:5","usage":{"input_tokens":12,"output_tokens":5,"total_tokens":17}},{"request_event":"8e3661bd422dd2e30210c8ff37766a4d:9","response_event":"8e3661bd422dd2e30210c8ff37766a4d:10","usage":{"input_tokens":12,"output_tokens":5,"total_tokens":17}},{"request_event":"8e3661bd422dd2e30210c8ff37766a4d:15","response_event":"8e3661bd422dd2e30210c8ff37766a4d:17","usage":{"input_tokens":12,"output_tokens":5,"total_tokens":17}}],"usage_total":{"input_tokens":36,"output_tokens":15,"total_tokens":51}},"children":[{"session_id":"48f6b20995cd4954020ed349fb2e1b2f","scope":{"parent_session_id":"8e3661bd422dd2e30210c8ff37766a4d","parent_task_id":"8e3661bd422dd2e30210c8ff37766a4d:2","mode":"writer","assignment":"implement nearest cent","paths":["src/cents.ts"]},"status":"completed","evidence":"48f6b20995cd4954020ed349fb2e1b2f:14","requests":[{"request_event":"48f6b20995cd4954020ed349fb2e1b2f:4","response_event":"48f6b20995cd4954020ed349fb2e1b2f:5","usage":{"input_tokens":12,"output_tokens":5,"total_tokens":17}},{"request_event":"48f6b20995cd4954020ed349fb2e1b2f:11","response_event":"48f6b20995cd4954020ed349fb2e1b2f:13","usage":{"input_tokens":12,"output_tokens":5,"total_tokens":17}}],"usage_total":{"input_tokens":24,"output_tokens":10,"total_tokens":34}},{"session_id":"d53873860217257683feca153f2fdfff","scope":{"parent_session_id":"8e3661bd422dd2e30210c8ff37766a4d","parent_task_id":"8e3661bd422dd2e30210c8ff37766a4d:2","mode":"explorer","assignment":"parallel gate observer"},"status":"completed","evidence":"d53873860217257683feca153f2fdfff:7","requests":[{"request_event":"d53873860217257683feca153f2fdfff:4","response_event":"d53873860217257683feca153f2fdfff:6","usage":{"input_tokens":12,"output_tokens":5,"total_tokens":17}}],"usage_total":{"input_tokens":12,"output_tokens":5,"total_tokens":17}},{"session_id":"611e11ff5cec321cea1ae9f11cef0ab6","scope":{"parent_session_id":"8e3661bd422dd2e30210c8ff37766a4d","parent_task_id":"8e3661bd422dd2e30210c8ff37766a4d:2","mode":"reviewer","assignment":"Review writer 48f6b20995cd4954020ed349fb2e1b2f"},"status":"completed","evidence":"611e11ff5cec321cea1ae9f11cef0ab6:9","requests":[{"request_event":"611e11ff5cec321cea1ae9f11cef0ab6:5","response_event":"611e11ff5cec321cea1ae9f11cef0ab6:7","usage":{"input_tokens":12,"output_tokens":5,"total_tokens":17}}],"usage_total":{"input_tokens":12,"output_tokens":5,"total_tokens":17}}],"provider":"openai","model":"gpt-4.1-mini","child_output_limit":"provider token cap plus local output bound","usage_total":{"input_tokens":84,"output_tokens":35,"total_tokens":119},"cost":"unknown"}
+    m7_gate_test.go:280: review report: {"session_id":"611e11ff5cec321cea1ae9f11cef0ab6","input_id":"611e11ff5cec321cea1ae9f11cef0ab6:2","input_fingerprint":"sha256:3a3e0f651a4e6d8ba2e5a743786a26b5369ec53a6c143db58d881bc483f8f123","advisory":true,"inputs":{"source_session":"48f6b20995cd4954020ed349fb2e1b2f","source_finish":"48f6b20995cd4954020ed349fb2e1b2f:14","patch":"--- a/src/cents.ts\n+++ b/src/cents.ts\n@@ -2 +2 @@\n-  return Math.floor(amount);\n+  return Math.round(amount);\n","acceptance_criteria":["nearest cent"],"spec":{"path":"ticket.md","text":"Return the nearest whole cent rather than always rounding down. Keep the public function name and signature unchanged. The existing test must pass. Change only `src/cents.ts`.\n"},"standards":[{"path":"standards.md","text":"Keep the TypeScript public signature unchanged and prefer the standard library. Do not alter fixture tests.\n"}],"verification":"no recorded check"},"findings":{"spec_compliance":"Nearest-cent behavior.","code_quality":"Uses standard library."}}
+--- PASS: TestM7PinnedTypeScriptGate (3.23s)
+=== RUN   TestM5MCPCLIReviewListRevoke
+--- PASS: TestM5MCPCLIReviewListRevoke (1.56s)
+=== RUN   TestM5MemoryCannotGrantApproval
+--- PASS: TestM5MemoryCannotGrantApproval (0.13s)
+=== RUN   TestM5MemoryExplicitLifecycle
+--- PASS: TestM5MemoryExplicitLifecycle (0.13s)
+=== RUN   TestNPMCheckDiscoveryPinsRootDefinitionsWithoutRunning
+--- PASS: TestNPMCheckDiscoveryPinsRootDefinitionsWithoutRunning (0.10s)
+=== RUN   TestNPMCheckDiscoverySkipsExplicitNonNPMAndLinkedManifest
+=== RUN   TestNPMCheckDiscoverySkipsExplicitNonNPMAndLinkedManifest/pnpm
+=== RUN   TestNPMCheckDiscoverySkipsExplicitNonNPMAndLinkedManifest/symlink
+--- PASS: TestNPMCheckDiscoverySkipsExplicitNonNPMAndLinkedManifest (0.11s)
+    --- PASS: TestNPMCheckDiscoverySkipsExplicitNonNPMAndLinkedManifest/pnpm (0.05s)
+    --- PASS: TestNPMCheckDiscoverySkipsExplicitNonNPMAndLinkedManifest/symlink (0.05s)
+=== RUN   TestNPMCheckPreviewDenialAndPinnedLifecycle
+--- PASS: TestNPMCheckPreviewDenialAndPinnedLifecycle (0.89s)
+=== RUN   TestNPMChecksAndLegacyManualCheckCanCoexist
+--- PASS: TestNPMChecksAndLegacyManualCheckCanCoexist (0.75s)
+=== RUN   TestNPMCheckRefusesApprovalRaceAndStaleResumeThenRediscovers
+=== RUN   TestNPMCheckRefusesApprovalRaceAndStaleResumeThenRediscovers/unchanged-on-resume
+=== RUN   TestNPMCheckRefusesApprovalRaceAndStaleResumeThenRediscovers/rediscovered-in-new-session
+--- PASS: TestNPMCheckRefusesApprovalRaceAndStaleResumeThenRediscovers (2.16s)
+    --- PASS: TestNPMCheckRefusesApprovalRaceAndStaleResumeThenRediscovers/unchanged-on-resume (0.68s)
+    --- PASS: TestNPMCheckRefusesApprovalRaceAndStaleResumeThenRediscovers/rediscovered-in-new-session (0.68s)
+=== RUN   TestPinnedArtifactCommandUsesProductionArguments
+    run_test.go:91: production executable: /bin/echo sha256=d2d4d70e62f249417d70cd1cee1a9c623213ccfb6445c82d9de6b9021edacc27 argv=["offline" "--check"] profile=m9-offline
+--- PASS: TestPinnedArtifactCommandUsesProductionArguments (0.01s)
+=== RUN   TestPinnedArtifactRejectsNonLoopbackFixture
+--- PASS: TestPinnedArtifactRejectsNonLoopbackFixture (0.02s)
+=== RUN   TestPinnedArtifactRejectsHashMismatch
+--- PASS: TestPinnedArtifactRejectsHashMismatch (0.01s)
+=== RUN   TestAdaptiveInvestigationOnly
+--- PASS: TestAdaptiveInvestigationOnly (0.07s)
+=== RUN   TestAdaptivePlanRevisionAndExistingRunner
+--- PASS: TestAdaptivePlanRevisionAndExistingRunner (0.56s)
+=== RUN   TestAdaptiveClarificationStopsLaterPhases
+--- PASS: TestAdaptiveClarificationStopsLaterPhases (0.07s)
+=== RUN   TestM5HistoricalPreferencesCLI
+--- PASS: TestM5HistoricalPreferencesCLI (0.19s)
+=== RUN   TestProjectCLIReadsNodeWorkspacesWithoutSideEffects
+=== RUN   TestProjectCLIReadsNodeWorkspacesWithoutSideEffects/npm
+=== RUN   TestProjectCLIReadsNodeWorkspacesWithoutSideEffects/pnpm
+=== RUN   TestProjectCLIReadsNodeWorkspacesWithoutSideEffects/plain_directory
+--- PASS: TestProjectCLIReadsNodeWorkspacesWithoutSideEffects (0.05s)
+    --- PASS: TestProjectCLIReadsNodeWorkspacesWithoutSideEffects/npm (0.02s)
+    --- PASS: TestProjectCLIReadsNodeWorkspacesWithoutSideEffects/pnpm (0.02s)
+    --- PASS: TestProjectCLIReadsNodeWorkspacesWithoutSideEffects/plain_directory (0.01s)
+=== RUN   TestProjectCLIDoesNotOfferMemberScriptsAsChecks
+--- PASS: TestProjectCLIDoesNotOfferMemberScriptsAsChecks (0.07s)
+=== RUN   TestM6PRPreparationAndLegacyApprovalNeverWriteRemotely
+--- PASS: TestM6PRPreparationAndLegacyApprovalNeverWriteRemotely (0.07s)
+=== RUN   TestPushCLIStatusAndApprovalAreOffline
+--- PASS: TestPushCLIStatusAndApprovalAreOffline (0.02s)
+=== RUN   TestRunJSONLSeparatesSetupAndLogFailuresFromTaskEvents
+--- PASS: TestRunJSONLSeparatesSetupAndLogFailuresFromTaskEvents (0.06s)
+=== RUN   TestChatAndResumeEOFReportSessionWithoutATurn
+=== RUN   TestChatAndResumeEOFReportSessionWithoutATurn/json
+=== RUN   TestChatAndResumeEOFReportSessionWithoutATurn/jsonl
+--- PASS: TestChatAndResumeEOFReportSessionWithoutATurn (0.13s)
+    --- PASS: TestChatAndResumeEOFReportSessionWithoutATurn/json (0.06s)
+    --- PASS: TestChatAndResumeEOFReportSessionWithoutATurn/jsonl (0.06s)
+=== RUN   TestRunClassifiesHTTPStatusWithoutAUsableErrorBody
+=== RUN   TestRunClassifiesHTTPStatusWithoutAUsableErrorBody/Unauthorized
+=== RUN   TestRunClassifiesHTTPStatusWithoutAUsableErrorBody/Too_Many_Requests
+=== RUN   TestRunClassifiesHTTPStatusWithoutAUsableErrorBody/Bad_Gateway
+--- PASS: TestRunClassifiesHTTPStatusWithoutAUsableErrorBody (0.15s)
+    --- PASS: TestRunClassifiesHTTPStatusWithoutAUsableErrorBody/Unauthorized (0.05s)
+    --- PASS: TestRunClassifiesHTTPStatusWithoutAUsableErrorBody/Too_Many_Requests (0.05s)
+    --- PASS: TestRunClassifiesHTTPStatusWithoutAUsableErrorBody/Bad_Gateway (0.05s)
+=== RUN   TestRunTextDoesNotSendModelTerminalControls
+--- PASS: TestRunTextDoesNotSendModelTerminalControls (0.06s)
+=== RUN   TestRunRejectsCredentialInDecodedToolArguments
+=== RUN   TestRunRejectsCredentialInDecodedToolArguments/nested_value
+=== RUN   TestRunRejectsCredentialInDecodedToolArguments/duplicate_field_name
+=== RUN   TestRunRejectsCredentialInDecodedToolArguments/duplicate_field_value
+--- PASS: TestRunRejectsCredentialInDecodedToolArguments (0.16s)
+    --- PASS: TestRunRejectsCredentialInDecodedToolArguments/nested_value (0.06s)
+    --- PASS: TestRunRejectsCredentialInDecodedToolArguments/duplicate_field_name (0.05s)
+    --- PASS: TestRunRejectsCredentialInDecodedToolArguments/duplicate_field_value (0.06s)
+=== RUN   TestResumeRejectsReplacedCredentialBeforeRequestOrAppend
+--- PASS: TestResumeRejectsReplacedCredentialBeforeRequestOrAppend (0.07s)
+=== RUN   TestCLIProcess
+--- PASS: TestCLIProcess (0.00s)
+=== RUN   TestRunReportsIncompleteResponseWithoutDispatchingAndRetainsUsage
+--- PASS: TestRunReportsIncompleteResponseWithoutDispatchingAndRetainsUsage (0.06s)
+=== RUN   TestRunStopsAtModelBudget
+=== RUN   TestRunStopsAtModelBudget/default
+=== RUN   TestRunStopsAtModelBudget/opt-in
+--- PASS: TestRunStopsAtModelBudget (0.26s)
+    --- PASS: TestRunStopsAtModelBudget/default (0.12s)
+    --- PASS: TestRunStopsAtModelBudget/opt-in (0.14s)
+=== RUN   TestRunRejectsUnapprovedModelBudgetOverrides
+--- PASS: TestRunRejectsUnapprovedModelBudgetOverrides (0.06s)
+=== RUN   TestRunContinuesFromPrivateReasoningMetadata
+--- PASS: TestRunContinuesFromPrivateReasoningMetadata (0.06s)
+=== RUN   TestRunInterruptClosesProviderRequestWithoutRunningPendingTools
+--- PASS: TestRunInterruptClosesProviderRequestWithoutRunningPendingTools (0.05s)
+=== RUN   TestRunTextArrivesBeforeCompletionWithoutLeakingSplitCredential
+--- PASS: TestRunTextArrivesBeforeCompletionWithoutLeakingSplitCredential (0.05s)
+=== RUN   TestRunFailsClearlyWithoutSwitchingOrRetryingProvider
+=== RUN   TestRunFailsClearlyWithoutSwitchingOrRetryingProvider/missing_credential
+=== RUN   TestRunFailsClearlyWithoutSwitchingOrRetryingProvider/invalid_model
+=== RUN   TestRunFailsClearlyWithoutSwitchingOrRetryingProvider/missing_capability
+=== RUN   TestRunFailsClearlyWithoutSwitchingOrRetryingProvider/rate_limit
+=== RUN   TestRunFailsClearlyWithoutSwitchingOrRetryingProvider/redirect
+--- PASS: TestRunFailsClearlyWithoutSwitchingOrRetryingProvider (0.20s)
+    --- PASS: TestRunFailsClearlyWithoutSwitchingOrRetryingProvider/missing_credential (0.01s)
+    --- PASS: TestRunFailsClearlyWithoutSwitchingOrRetryingProvider/invalid_model (0.05s)
+    --- PASS: TestRunFailsClearlyWithoutSwitchingOrRetryingProvider/missing_capability (0.05s)
+    --- PASS: TestRunFailsClearlyWithoutSwitchingOrRetryingProvider/rate_limit (0.05s)
+    --- PASS: TestRunFailsClearlyWithoutSwitchingOrRetryingProvider/redirect (0.05s)
+=== RUN   TestRunReadsOnlyConfinedBoundedText
+--- PASS: TestRunReadsOnlyConfinedBoundedText (0.16s)
+=== RUN   TestRunStreamsAReadAndRecordsItsHistory
+--- PASS: TestRunStreamsAReadAndRecordsItsHistory (0.07s)
+=== RUN   TestM6TicketWorkflowWaitsForQAAndStartsFreshDependent
+--- PASS: TestM6TicketWorkflowWaitsForQAAndStartsFreshDependent (1.82s)
+=== RUN   TestM6TicketWorkflowRejectionRequiresExplicitCorrection
+--- PASS: TestM6TicketWorkflowRejectionRequiresExplicitCorrection (0.26s)
+=== RUN   TestM6ReadOnlyGitTicketDoesNotRequireCommit
+--- PASS: TestM6ReadOnlyGitTicketDoesNotRequireCommit (0.48s)
+=== RUN   TestM6TicketWorkflowRejectsCyclesAndInvalidGitBeforeDispatch
+=== RUN   TestM6TicketWorkflowRejectsCyclesAndInvalidGitBeforeDispatch/cycle
+=== RUN   TestM6TicketWorkflowRejectsCyclesAndInvalidGitBeforeDispatch/git
+--- PASS: TestM6TicketWorkflowRejectsCyclesAndInvalidGitBeforeDispatch (0.05s)
+    --- PASS: TestM6TicketWorkflowRejectsCyclesAndInvalidGitBeforeDispatch/cycle (0.01s)
+    --- PASS: TestM6TicketWorkflowRejectsCyclesAndInvalidGitBeforeDispatch/git (0.04s)
+=== RUN   TestTUIAccountPendingCannotSwitchRouteSessionOrResolveWorkflow
+--- PASS: TestTUIAccountPendingCannotSwitchRouteSessionOrResolveWorkflow (1.93s)
+=== RUN   TestTUIAccountsProcess
+--- PASS: TestTUIAccountsProcess (0.00s)
+=== RUN   TestTUIAccountLogoutConsentCannotDisconnectIdentitySwappedAtOperation
+--- PASS: TestTUIAccountLogoutConsentCannotDisconnectIdentitySwappedAtOperation (0.25s)
+=== RUN   TestTUIAccountProductionCompositionUsesExistingOfflineBrowserFlow
+--- PASS: TestTUIAccountProductionCompositionUsesExistingOfflineBrowserFlow (0.15s)
+=== RUN   TestTUIAccountLogoutIdentifiesConfirmsAndSeparatesLocalFromRemote
+--- PASS: TestTUIAccountLogoutIdentifiesConfirmsAndSeparatesLocalFromRemote (0.17s)
+=== RUN   TestTUIAccountLogoutOutcomesAndIdentityRevalidation
+=== RUN   TestTUIAccountLogoutOutcomesAndIdentityRevalidation/confirmed
+=== RUN   TestTUIAccountLogoutOutcomesAndIdentityRevalidation/local-error
+=== RUN   TestTUIAccountLogoutOutcomesAndIdentityRevalidation/identity-changed
+=== RUN   TestTUIAccountLogoutOutcomesAndIdentityRevalidation/already-disconnected
+--- PASS: TestTUIAccountLogoutOutcomesAndIdentityRevalidation (0.42s)
+    --- PASS: TestTUIAccountLogoutOutcomesAndIdentityRevalidation/confirmed (0.12s)
+    --- PASS: TestTUIAccountLogoutOutcomesAndIdentityRevalidation/local-error (0.11s)
+    --- PASS: TestTUIAccountLogoutOutcomesAndIdentityRevalidation/identity-changed (0.10s)
+    --- PASS: TestTUIAccountLogoutOutcomesAndIdentityRevalidation/already-disconnected (0.09s)
+=== RUN   TestTUIAccountLogoutEscapeDoesNotDisconnect
+--- PASS: TestTUIAccountLogoutEscapeDoesNotDisconnect (0.10s)
+=== RUN   TestTUIAccountLoginErrorsNeverExposeAdapterSecrets
+=== RUN   TestTUIAccountLoginErrorsNeverExposeAdapterSecrets/#00
+=== RUN   TestTUIAccountLoginErrorsNeverExposeAdapterSecrets/registration-saved-before-error
+--- PASS: TestTUIAccountLoginErrorsNeverExposeAdapterSecrets (0.18s)
+    --- PASS: TestTUIAccountLoginErrorsNeverExposeAdapterSecrets/#00 (0.09s)
+    --- PASS: TestTUIAccountLoginErrorsNeverExposeAdapterSecrets/registration-saved-before-error (0.09s)
+=== RUN   TestTUIAccountLoginCancellationStaysResponsiveAndJoinsOnExit
+=== RUN   TestTUIAccountLoginCancellationStaysResponsiveAndJoinsOnExit/escape
+=== RUN   TestTUIAccountLoginCancellationStaysResponsiveAndJoinsOnExit/ctrl-d
+=== RUN   TestTUIAccountLoginCancellationStaysResponsiveAndJoinsOnExit/sigterm
+--- PASS: TestTUIAccountLoginCancellationStaysResponsiveAndJoinsOnExit (0.32s)
+    --- PASS: TestTUIAccountLoginCancellationStaysResponsiveAndJoinsOnExit/escape (0.14s)
+    --- PASS: TestTUIAccountLoginCancellationStaysResponsiveAndJoinsOnExit/ctrl-d (0.09s)
+    --- PASS: TestTUIAccountLoginCancellationStaysResponsiveAndJoinsOnExit/sigterm (0.09s)
+=== RUN   TestTUIAccountCancellationPendingBlocksTurnsSwitchingAndExitUntilJoined
+--- PASS: TestTUIAccountCancellationPendingBlocksTurnsSwitchingAndExitUntilJoined (0.19s)
+=== RUN   TestTUIAccountCommandsRefuseDuringActiveTurn
+--- PASS: TestTUIAccountCommandsRefuseDuringActiveTurn (0.15s)
+=== RUN   TestTUIAccountLoginBrowserWaitingAndSuccessNeverSubmitsChat
+--- PASS: TestTUIAccountLoginBrowserWaitingAndSuccessNeverSubmitsChat (0.13s)
+=== RUN   TestTUIBUG04OfflineRehearsal
+    tui_bug04_preflight_test.go:109: BUG-04 v1: starting=7fe4d463191f3d68f929ec4194f36838888a152a profile=standalone-git default-mode scope=pagination.cjs; project 1->0 oracle 1->0; evaluator logs=/var/folders/m9/0zl66hyj73z_6282rhmg77m80000gn/T/TestTUIBUG04OfflineRehearsal3168864714/002 workspace=/private/var/folders/m9/0zl66hyj73z_6282rhmg77m80000gn/T/TestTUIBUG04OfflineRehearsal3168864714/002/thras-bug-04-4uBNG4
+--- PASS: TestTUIBUG04OfflineRehearsal (0.62s)
+=== RUN   TestTUISessionSwitchDropsFreshInvocationAutoWriteGrant
+--- PASS: TestTUISessionSwitchDropsFreshInvocationAutoWriteGrant (0.59s)
+=== RUN   TestTUILocalCommandsNeverReachModelAndEscapeReturnsToComposer
+--- PASS: TestTUILocalCommandsNeverReachModelAndEscapeReturnsToComposer (0.19s)
+=== RUN   TestTUISessionsSelectsNonlatestPinnedWorkspaceWithoutAdvancingGate
+--- PASS: TestTUISessionsSelectsNonlatestPinnedWorkspaceWithoutAdvancingGate (0.37s)
+=== RUN   TestTUISessionsBusySelectionKeepsOriginalController
+--- PASS: TestTUISessionsBusySelectionKeepsOriginalController (0.22s)
+=== RUN   TestTUISessionsCannotSwitchDuringActiveTurn
+--- PASS: TestTUISessionsCannotSwitchDuringActiveTurn (0.13s)
+=== RUN   TestTUIInspectionPagesCodeModeSourceAndNestedEvidence
+--- PASS: TestTUIInspectionPagesCodeModeSourceAndNestedEvidence (0.25s)
+=== RUN   TestTUIInspectionPagesToolDetailByReferenceWithoutNewWork
+--- PASS: TestTUIInspectionPagesToolDetailByReferenceWithoutNewWork (0.29s)
+=== RUN   TestTUIInspectionShowsRecordedChildIdentityWithoutResuming
+--- PASS: TestTUIInspectionShowsRecordedChildIdentityWithoutResuming (0.22s)
+=== RUN   TestTUIInspectionEmptyViewsAreLocalReadOnlyAndEscape
+--- PASS: TestTUIInspectionEmptyViewsAreLocalReadOnlyAndEscape (0.20s)
+=== RUN   TestTUIProviderCustomAndChatGPTActions
+=== RUN   TestTUIProviderCustomAndChatGPTActions/custom
+=== RUN   TestTUIProviderCustomAndChatGPTActions/chatgpt
+--- PASS: TestTUIProviderCustomAndChatGPTActions (0.76s)
+    --- PASS: TestTUIProviderCustomAndChatGPTActions/custom (0.28s)
+    --- PASS: TestTUIProviderCustomAndChatGPTActions/chatgpt (0.47s)
+=== RUN   TestTUIProviderSaveConflictDoesNotOpenOrRetry
+--- PASS: TestTUIProviderSaveConflictDoesNotOpenOrRetry (0.16s)
+=== RUN   TestProviderChatGPTPickerUsesActiveRegistrationNotCurrentPin
+--- PASS: TestProviderChatGPTPickerUsesActiveRegistrationNotCurrentPin (0.61s)
+=== RUN   TestProviderChatGPTPickerJoinsCancelledDiscoveryBeforeRestore
+=== RUN   TestProviderChatGPTPickerJoinsCancelledDiscoveryBeforeRestore/exit
+=== RUN   TestProviderChatGPTPickerJoinsCancelledDiscoveryBeforeRestore/back_then_API_action
+--- PASS: TestProviderChatGPTPickerJoinsCancelledDiscoveryBeforeRestore (0.51s)
+    --- PASS: TestProviderChatGPTPickerJoinsCancelledDiscoveryBeforeRestore/exit (0.27s)
+    --- PASS: TestProviderChatGPTPickerJoinsCancelledDiscoveryBeforeRestore/back_then_API_action (0.24s)
+=== RUN   TestProviderChatGPTPickerLoadingBackRetryAndExit
+--- PASS: TestProviderChatGPTPickerLoadingBackRetryAndExit (0.39s)
+=== RUN   TestProviderChatGPTPickerRejectsAccountDrift
+=== RUN   TestProviderChatGPTPickerRejectsAccountDrift/discovery
+=== RUN   TestProviderChatGPTPickerRejectsAccountDrift/review
+=== RUN   TestProviderChatGPTPickerRejectsAccountDrift/save
+=== RUN   TestProviderChatGPTPickerRejectsAccountDrift/open
+--- PASS: TestProviderChatGPTPickerRejectsAccountDrift (1.43s)
+    --- PASS: TestProviderChatGPTPickerRejectsAccountDrift/discovery (0.39s)
+    --- PASS: TestProviderChatGPTPickerRejectsAccountDrift/review (0.34s)
+    --- PASS: TestProviderChatGPTPickerRejectsAccountDrift/save (0.27s)
+    --- PASS: TestProviderChatGPTPickerRejectsAccountDrift/open (0.42s)
+=== RUN   TestProviderChatGPTPickerExitCancelsDiscovery
+--- PASS: TestProviderChatGPTPickerExitCancelsDiscovery (0.15s)
+=== RUN   TestProviderChatGPTPickerLongListAndIndependentActions
+--- PASS: TestProviderChatGPTPickerLongListAndIndependentActions (0.31s)
+=== RUN   TestProviderChatGPTPickerReviewsNonFirstWithoutEffects
+--- PASS: TestProviderChatGPTPickerReviewsNonFirstWithoutEffects (0.17s)
+=== RUN   TestTUIProviderDistinguishesActiveAccountFromPinnedWithoutNetworkOrSecrets
+--- PASS: TestTUIProviderDistinguishesActiveAccountFromPinnedWithoutNetworkOrSecrets (0.28s)
+=== RUN   TestTUIProviderSelectionCreatesPinnedSessionWithoutInheritingAutoWrite
+--- PASS: TestTUIProviderSelectionCreatesPinnedSessionWithoutInheritingAutoWrite (0.44s)
+=== RUN   TestTUIProviderInvalidChoiceAndEscapeKeepCurrentInvocation
+--- PASS: TestTUIProviderInvalidChoiceAndEscapeKeepCurrentInvocation (0.28s)
+=== RUN   TestTUIProviderIsIdleOnly
+--- PASS: TestTUIProviderIsIdleOnly (0.14s)
+=== RUN   TestTUIProviderSaveRefusesAccountRotationAfterReview
+--- PASS: TestTUIProviderSaveRefusesAccountRotationAfterReview (0.37s)
+=== RUN   TestTUIResumeRefusesBusyCLIControllerWithoutTakingOver
+--- PASS: TestTUIResumeRefusesBusyCLIControllerWithoutTakingOver (0.19s)
+=== RUN   TestTUIResumeDoesNotResolveOrAdvanceHumanGate
+=== RUN   TestTUIResumeDoesNotResolveOrAdvanceHumanGate/pending
+=== RUN   TestTUIResumeDoesNotResolveOrAdvanceHumanGate/approved-but-not-started
+--- PASS: TestTUIResumeDoesNotResolveOrAdvanceHumanGate (0.28s)
+    --- PASS: TestTUIResumeDoesNotResolveOrAdvanceHumanGate/pending (0.13s)
+    --- PASS: TestTUIResumeDoesNotResolveOrAdvanceHumanGate/approved-but-not-started (0.15s)
+=== RUN   TestTUIResumeRefusesWorkspaceRouteCredentialAndCheckDrift
+--- PASS: TestTUIResumeRefusesWorkspaceRouteCredentialAndCheckDrift (0.13s)
+=== RUN   TestTUIResumeKeepsPinnedChatGPTAccountAndRefusesMismatchBeforeRequests
+--- PASS: TestTUIResumeKeepsPinnedChatGPTAccountAndRefusesMismatchBeforeRequests (0.36s)
+=== RUN   TestTUIResumeDurableEditPreservesUserSentinelWithoutReplay
+--- PASS: TestTUIResumeDurableEditPreservesUserSentinelWithoutReplay (0.29s)
+=== RUN   TestTUIResumeMissingEditResultIsUnknownAndNeverReplayed
+--- PASS: TestTUIResumeMissingEditResultIsUnknownAndNeverReplayed (0.25s)
+=== RUN   TestTUIResumeCLIIdentityRouteAndContinueInCLI
+--- PASS: TestTUIResumeCLIIdentityRouteAndContinueInCLI (0.21s)
+=== RUN   TestTUISessionSetupKeepsManagedNoticesAcrossEntryAndSwitch
+--- PASS: TestTUISessionSetupKeepsManagedNoticesAcrossEntryAndSwitch (0.62s)
+=== RUN   TestSetupPickerDrainProcess
+--- PASS: TestSetupPickerDrainProcess (0.00s)
+=== RUN   TestSetupChatGPTPickerJoinsCancelledDiscoveryBeforeRestore
+=== RUN   TestSetupChatGPTPickerJoinsCancelledDiscoveryBeforeRestore/exit
+=== RUN   TestSetupChatGPTPickerJoinsCancelledDiscoveryBeforeRestore/back_then_API_completion
+--- PASS: TestSetupChatGPTPickerJoinsCancelledDiscoveryBeforeRestore (0.58s)
+    --- PASS: TestSetupChatGPTPickerJoinsCancelledDiscoveryBeforeRestore/exit (0.20s)
+    --- PASS: TestSetupChatGPTPickerJoinsCancelledDiscoveryBeforeRestore/back_then_API_completion (0.38s)
+=== RUN   TestSetupChatGPTPickerRejectsAccountDrift
+=== RUN   TestSetupChatGPTPickerRejectsAccountDrift/discovery
+=== RUN   TestSetupChatGPTPickerRejectsAccountDrift/review
+=== RUN   TestSetupChatGPTPickerRejectsAccountDrift/completion
+--- PASS: TestSetupChatGPTPickerRejectsAccountDrift (0.85s)
+    --- PASS: TestSetupChatGPTPickerRejectsAccountDrift/discovery (0.24s)
+    --- PASS: TestSetupChatGPTPickerRejectsAccountDrift/review (0.28s)
+    --- PASS: TestSetupChatGPTPickerRejectsAccountDrift/completion (0.33s)
+=== RUN   TestSetupChatGPTPickerExitCancelsRequest
+--- PASS: TestSetupChatGPTPickerExitCancelsRequest (0.17s)
+=== RUN   TestSetupChatGPTPickerAfterExplicitLogin
+=== RUN   TestSetupChatGPTPickerAfterExplicitLogin/bare=false
+=== RUN   TestSetupChatGPTPickerAfterExplicitLogin/bare=true
+--- PASS: TestSetupChatGPTPickerAfterExplicitLogin (0.29s)
+    --- PASS: TestSetupChatGPTPickerAfterExplicitLogin/bare=false (0.17s)
+    --- PASS: TestSetupChatGPTPickerAfterExplicitLogin/bare=true (0.12s)
+=== RUN   TestSetupChatGPTPickerLoadingBackRetryAndResize
+--- PASS: TestSetupChatGPTPickerLoadingBackRetryAndResize (0.20s)
+=== RUN   TestSetupChatGPTPickerReauthenticationInvalidatesReviewedModel
+--- PASS: TestSetupChatGPTPickerReauthenticationInvalidatesReviewedModel (0.33s)
+=== RUN   TestSetupChatGPTPickerLongListReviewRemainsVisible
+--- PASS: TestSetupChatGPTPickerLongListReviewRemainsVisible (0.28s)
+=== RUN   TestSetupChatGPTPickerReviewsHighlightedModel
+=== RUN   TestSetupChatGPTPickerReviewsHighlightedModel/bare=false
+=== RUN   TestSetupChatGPTPickerReviewsHighlightedModel/bare=true
+--- PASS: TestSetupChatGPTPickerReviewsHighlightedModel (0.39s)
+    --- PASS: TestSetupChatGPTPickerReviewsHighlightedModel/bare=false (0.20s)
+    --- PASS: TestSetupChatGPTPickerReviewsHighlightedModel/bare=true (0.19s)
+=== RUN   TestStartupChatGPTLoginDrainsBeforeRestoringTerminal
+=== RUN   TestStartupChatGPTLoginDrainsBeforeRestoringTerminal/escape_returns_to_setup
+=== RUN   TestStartupChatGPTLoginDrainsBeforeRestoringTerminal/ctrl-d
+=== RUN   TestStartupChatGPTLoginDrainsBeforeRestoringTerminal/sigterm
+--- PASS: TestStartupChatGPTLoginDrainsBeforeRestoringTerminal (0.37s)
+    --- PASS: TestStartupChatGPTLoginDrainsBeforeRestoringTerminal/escape_returns_to_setup (0.14s)
+    --- PASS: TestStartupChatGPTLoginDrainsBeforeRestoringTerminal/ctrl-d (0.12s)
+    --- PASS: TestStartupChatGPTLoginDrainsBeforeRestoringTerminal/sigterm (0.12s)
+=== RUN   TestStartupChatGPTFailedLoginKeepsReviewedDraft
+--- PASS: TestStartupChatGPTFailedLoginKeepsReviewedDraft (0.29s)
+=== RUN   TestStartupChatGPTRememberedConnection
+--- PASS: TestStartupChatGPTRememberedConnection (0.57s)
+=== RUN   TestTUIStartupTrustedCustomProduction
+=== RUN   TestTUIStartupTrustedCustomProduction/explicit_custom_ignores_competing_defaults
+=== RUN   TestTUIStartupTrustedCustomProduction/complete_restart_and_consume
+=== RUN   TestTUIStartupTrustedCustomProduction/missing_credential
+=== RUN   TestTUIStartupTrustedCustomProduction/disabled_account
+=== RUN   TestTUIStartupTrustedCustomProduction/ambiguous_accounts
+=== RUN   TestTUIStartupTrustedCustomProduction/untrusted_saved_endpoint_is_not_offered
+=== RUN   TestTUIStartupTrustedCustomProduction/multiple_usable_endpoints_require_selection
+=== RUN   TestTUIStartupTrustedCustomProduction/legacy_pool_alias_is_not_offered
+=== RUN   TestTUIStartupTrustedCustomProduction/credential_reference_changed_before_review
+=== RUN   TestTUIStartupTrustedCustomProduction/save_conflict
+--- PASS: TestTUIStartupTrustedCustomProduction (6.11s)
+    --- PASS: TestTUIStartupTrustedCustomProduction/explicit_custom_ignores_competing_defaults (0.91s)
+    --- PASS: TestTUIStartupTrustedCustomProduction/complete_restart_and_consume (0.27s)
+    --- PASS: TestTUIStartupTrustedCustomProduction/missing_credential (0.07s)
+    --- PASS: TestTUIStartupTrustedCustomProduction/disabled_account (0.07s)
+    --- PASS: TestTUIStartupTrustedCustomProduction/ambiguous_accounts (0.07s)
+    --- PASS: TestTUIStartupTrustedCustomProduction/untrusted_saved_endpoint_is_not_offered (0.05s)
+    --- PASS: TestTUIStartupTrustedCustomProduction/multiple_usable_endpoints_require_selection (0.08s)
+    --- PASS: TestTUIStartupTrustedCustomProduction/legacy_pool_alias_is_not_offered (0.05s)
+    --- PASS: TestTUIStartupTrustedCustomProduction/credential_reference_changed_before_review (0.07s)
+    --- PASS: TestTUIStartupTrustedCustomProduction/save_conflict (0.08s)
+=== RUN   TestStartupRecoveryProductionPinnedResume
+--- PASS: TestStartupRecoveryProductionPinnedResume (4.61s)
+=== RUN   TestStartupRecoveryProductionProviderRejection
+--- PASS: TestStartupRecoveryProductionProviderRejection (4.52s)
+=== RUN   TestTUIStartupProduction
+=== RUN   TestTUIStartupProduction/abandoned_setup
+=== RUN   TestTUIStartupProduction/abandoned_setup/bare
+=== RUN   TestTUIStartupProduction/abandoned_setup/tui
+=== RUN   TestTUIStartupProduction/complete_API_setup
+=== RUN   TestTUIStartupProduction/API_provider_actions
+=== RUN   TestTUIStartupProduction/API_config_conflict
+=== RUN   TestTUIStartupProduction/API_untrusted_destination
+=== RUN   TestTUIStartupProduction/API_cancel_pending_save
+=== RUN   TestTUIStartupProduction/API_saved_before_open_failure
+=== RUN   TestTUIStartupProduction/API_missing_credential
+=== RUN   TestTUIStartupProduction/fresh_chat
+=== RUN   TestTUIStartupProduction/broken_defaults
+=== RUN   TestTUIStartupProduction/broken_defaults/missing_alias
+=== RUN   TestTUIStartupProduction/broken_defaults/missing_key
+=== RUN   TestTUIStartupProduction/API_key_preferred_over_usable_custom
+=== RUN   TestTUIStartupProduction/non-TTY
+=== RUN   TestTUIStartupProduction/ordinary_CLI_still_selects_the_implicit_API_route
+--- PASS: TestTUIStartupProduction (6.93s)
+    --- PASS: TestTUIStartupProduction/abandoned_setup (0.94s)
+        --- PASS: TestTUIStartupProduction/abandoned_setup/bare (0.76s)
+        --- PASS: TestTUIStartupProduction/abandoned_setup/tui (0.18s)
+    --- PASS: TestTUIStartupProduction/complete_API_setup (0.48s)
+    --- PASS: TestTUIStartupProduction/API_provider_actions (0.44s)
+    --- PASS: TestTUIStartupProduction/API_config_conflict (0.18s)
+    --- PASS: TestTUIStartupProduction/API_untrusted_destination (0.07s)
+    --- PASS: TestTUIStartupProduction/API_cancel_pending_save (0.08s)
+    --- PASS: TestTUIStartupProduction/API_saved_before_open_failure (0.13s)
+    --- PASS: TestTUIStartupProduction/API_missing_credential (0.11s)
+    --- PASS: TestTUIStartupProduction/fresh_chat (0.31s)
+    --- PASS: TestTUIStartupProduction/broken_defaults (0.10s)
+        --- PASS: TestTUIStartupProduction/broken_defaults/missing_alias (0.05s)
+        --- PASS: TestTUIStartupProduction/broken_defaults/missing_key (0.05s)
+    --- PASS: TestTUIStartupProduction/API_key_preferred_over_usable_custom (0.05s)
+    --- PASS: TestTUIStartupProduction/non-TTY (0.06s)
+    --- PASS: TestTUIStartupProduction/ordinary_CLI_still_selects_the_implicit_API_route (0.11s)
+=== RUN   TestTUIStopCancelsActiveCheckAndStaysInSession
+--- PASS: TestTUIStopCancelsActiveCheckAndStaysInSession (0.26s)
+=== RUN   TestTUIExitWaitsForCanceledCheckDrain
+=== RUN   TestTUIExitWaitsForCanceledCheckDrain/Ctrl-D
+=== RUN   TestTUIExitWaitsForCanceledCheckDrain/Ctrl-C
+=== RUN   TestTUIExitWaitsForCanceledCheckDrain/SIGINT
+=== RUN   TestTUIExitWaitsForCanceledCheckDrain/SIGTERM
+--- PASS: TestTUIExitWaitsForCanceledCheckDrain (0.98s)
+    --- PASS: TestTUIExitWaitsForCanceledCheckDrain/Ctrl-D (0.23s)
+    --- PASS: TestTUIExitWaitsForCanceledCheckDrain/Ctrl-C (0.23s)
+    --- PASS: TestTUIExitWaitsForCanceledCheckDrain/SIGINT (0.23s)
+    --- PASS: TestTUIExitWaitsForCanceledCheckDrain/SIGTERM (0.28s)
+=== RUN   TestTUIStopCancelsFocusedApprovalWithoutApplyingOrExiting
+--- PASS: TestTUIStopCancelsFocusedApprovalWithoutApplyingOrExiting (0.18s)
+=== RUN   TestTUIStopDrainProcess
+--- PASS: TestTUIStopDrainProcess (0.00s)
+=== RUN   TestTUIStreamsProductionTurnAndRestoresTerminal
+--- PASS: TestTUIStreamsProductionTurnAndRestoresTerminal (0.11s)
+=== RUN   TestTUIFailedStreamRetainsCappedTailAndAllowsFreshTurn
+--- PASS: TestTUIFailedStreamRetainsCappedTailAndAllowsFreshTurn (0.14s)
+=== RUN   TestTUICompletedResponseWithoutDeltasIsVisible
+--- PASS: TestTUICompletedResponseWithoutDeltasIsVisible (0.12s)
+=== RUN   TestTUIStreamScrollResizeAndSafeOutput
+--- PASS: TestTUIStreamScrollResizeAndSafeOutput (1.83s)
+=== RUN   TestTUIExactFocusedApprovalAndDenial
+--- PASS: TestTUIExactFocusedApprovalAndDenial (0.32s)
+=== RUN   TestTUIBackpressureRetainsDecisionsAndTerminalOutcome
+--- PASS: TestTUIBackpressureRetainsDecisionsAndTerminalOutcome (0.31s)
+=== RUN   TestTUILongReviewAndTooSmallRefusal
+--- PASS: TestTUILongReviewAndTooSmallRefusal (0.31s)
+=== RUN   TestTUIStaleAndCanceledRequestsNeverApply
+=== RUN   TestTUIStaleAndCanceledRequestsNeverApply/stale
+=== RUN   TestTUIStaleAndCanceledRequestsNeverApply/cancel
+=== RUN   TestTUIStaleAndCanceledRequestsNeverApply/SIGTERM
+--- PASS: TestTUIStaleAndCanceledRequestsNeverApply (0.54s)
+    --- PASS: TestTUIStaleAndCanceledRequestsNeverApply/stale (0.20s)
+    --- PASS: TestTUIStaleAndCanceledRequestsNeverApply/cancel (0.17s)
+    --- PASS: TestTUIStaleAndCanceledRequestsNeverApply/SIGTERM (0.17s)
+=== RUN   TestTUIReviewsAllowedCommandAndDenialCannotStartIt
+--- PASS: TestTUIReviewsAllowedCommandAndDenialCannotStartIt (0.22s)
+=== RUN   TestTUIExitJoinsActiveCommandBeforeRestoringTerminal
+--- PASS: TestTUIExitJoinsActiveCommandBeforeRestoringTerminal (0.18s)
+=== RUN   TestTUIUnreviewableEditNeverOffersApproval
+--- PASS: TestTUIUnreviewableEditNeverOffersApproval (0.15s)
+=== RUN   TestTUINoTTYDoesNotOpenSessionOrCallProvider
+--- PASS: TestTUINoTTYDoesNotOpenSessionOrCallProvider (0.02s)
+=== RUN   TestTUIWorkflowExactApprovalCommitsOnlyReviewedWork
+--- PASS: TestTUIWorkflowExactApprovalCommitsOnlyReviewedWork (3.91s)
+=== RUN   TestTUIWorkflowUsesHeldSnapshotAndRefusesOversizedNamedJournal
+--- PASS: TestTUIWorkflowUsesHeldSnapshotAndRefusesOversizedNamedJournal (0.25s)
+=== RUN   TestTUIWorkflowExactReviewDenialUsesHeldSession
+--- PASS: TestTUIWorkflowExactReviewDenialUsesHeldSession (1.71s)
+=== RUN   TestTUIWorkflowStaleReviewedApprovalNeverChangesHeadIndexOrGate
+=== RUN   TestTUIWorkflowStaleReviewedApprovalNeverChangesHeadIndexOrGate/index
+=== RUN   TestTUIWorkflowStaleReviewedApprovalNeverChangesHeadIndexOrGate/base
+=== RUN   TestTUIWorkflowStaleReviewedApprovalNeverChangesHeadIndexOrGate/reviewed_file
+--- PASS: TestTUIWorkflowStaleReviewedApprovalNeverChangesHeadIndexOrGate (5.63s)
+    --- PASS: TestTUIWorkflowStaleReviewedApprovalNeverChangesHeadIndexOrGate/index (1.78s)
+    --- PASS: TestTUIWorkflowStaleReviewedApprovalNeverChangesHeadIndexOrGate/base (1.94s)
+    --- PASS: TestTUIWorkflowStaleReviewedApprovalNeverChangesHeadIndexOrGate/reviewed_file (1.90s)
+=== RUN   TestTUIWorkflowEditConsentAndPushInputCannotAuthorizeCommit
+--- PASS: TestTUIWorkflowEditConsentAndPushInputCannotAuthorizeCommit (1.12s)
+=== RUN   TestTUIWorkflowInspectionDoesNotAdvanceCommitGate
+--- PASS: TestTUIWorkflowInspectionDoesNotAdvanceCommitGate (1.63s)
+=== RUN   TestTUIWorkflowRunShowsTicketsAndCommitsOnlySelectedGate
+--- PASS: TestTUIWorkflowRunShowsTicketsAndCommitsOnlySelectedGate (2.75s)
+=== RUN   TestM6WorkflowDefaultCLI
+--- PASS: TestM6WorkflowDefaultCLI (0.15s)
+=== RUN   TestM6WorkflowPreferenceScopeAndOverrideCLI
+--- PASS: TestM6WorkflowPreferenceScopeAndOverrideCLI (0.28s)
+=== RUN   TestWorkspaceCheckpointReviewAndUndo
+--- PASS: TestWorkspaceCheckpointReviewAndUndo (1.04s)
+=== RUN   TestWorkspaceCheckpointChainAndAmbiguity
+=== RUN   TestWorkspaceCheckpointChainAndAmbiguity/chain
+=== RUN   TestWorkspaceCheckpointChainAndAmbiguity/ambiguous
+--- PASS: TestWorkspaceCheckpointChainAndAmbiguity (1.64s)
+    --- PASS: TestWorkspaceCheckpointChainAndAmbiguity/chain (0.87s)
+    --- PASS: TestWorkspaceCheckpointChainAndAmbiguity/ambiguous (0.77s)
+=== RUN   TestWorkspaceInterruptedEditAndUndo
+=== RUN   TestWorkspaceInterruptedEditAndUndo/edit_result_withheld_serializes_sessions
+=== RUN   TestWorkspaceInterruptedEditAndUndo/undo_result_withheld
+--- PASS: TestWorkspaceInterruptedEditAndUndo (10.10s)
+    --- PASS: TestWorkspaceInterruptedEditAndUndo/edit_result_withheld_serializes_sessions (2.08s)
+    --- PASS: TestWorkspaceInterruptedEditAndUndo/undo_result_withheld (0.84s)
+=== RUN   TestManagedWorktreeStartsFromCommitAndResumesOnlyFromOriginalCheckout
+--- PASS: TestManagedWorktreeStartsFromCommitAndResumesOnlyFromOriginalCheckout (1.55s)
+=== RUN   TestManagedWorktreeChatAndUnsupportedSources
+--- PASS: TestManagedWorktreeChatAndUnsupportedSources (0.59s)
+PASS

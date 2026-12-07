@@ -19,7 +19,11 @@ type ListedModel struct {
 }
 
 func ListChatGPTModels(ctx context.Context, transport http.RoundTripper) ([]ListedModel, error) {
-	conn, unlock, err := acquireChatGPTCredential(ctx, "", "", transport)
+	return listChatGPTAccountModels(ctx, transport, "")
+}
+
+func listChatGPTAccountModels(ctx context.Context, transport http.RoundTripper, account string) ([]ListedModel, error) {
+	conn, unlock, err := acquireChatGPTCredential(ctx, "", account, transport)
 	if err != nil {
 		return nil, err
 	}

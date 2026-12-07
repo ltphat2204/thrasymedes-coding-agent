@@ -4,6 +4,10 @@ Status: ready-for-agent
 
 Revision: 1.1 · Ticket 08 behavior approved; verification pending · Test seam: confirmed by the user
 
+## Follow-up scope amendment
+
+[Signed-in ChatGPT model picker](../chatgpt-model-picker/spec.md) / [PRD-0002](../../docs/spec/0002-chatgpt-model-picker/prd.md) narrowly supersedes this working spec's no-automatic-catalog statements: entering ChatGPT model selection in setup or after choosing ChatGPT in `/provider` automatically fetches its account-scoped catalog. Loading and Retry/Back replace manual ChatGPT model-ID entry. API-key/custom entry and all other startup/consent boundaries remain unchanged. [ADR 0026](../../docs/adr/0026-load-chatgpt-catalog-on-model-selection.md) and [MC acceptance](../../docs/spec/0002-chatgpt-model-picker/ats.md) govern this planned follow-up; historical evidence does not cover it.
+
 ## Problem Statement
 
 A developer expects to run `thras` and start working, without memorizing the full-screen subcommand or repeating provider/model choices. Today, bare invocation shows CLI help, and the TUI opens a session before displaying any interface: missing route or credential prerequisites can prevent the developer from reaching provider selection or login at all. Provider selection opens a new session but does not save a default.

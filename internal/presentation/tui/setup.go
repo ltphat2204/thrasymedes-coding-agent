@@ -28,6 +28,7 @@ type setupView struct {
 	planLoginPending       bool
 	pending                string
 	custom                 customSetup
+	picker                 *modelPicker
 }
 
 func newSetupView(reason string, review func(core.SetupSelection) (core.SetupReview, error), activePlanAccount func() string) *setupView {
@@ -40,6 +41,7 @@ func newSetupView(reason string, review func(core.SetupSelection) (core.SetupRev
 }
 
 func (v *setupView) reset() {
+	v.picker = nil
 	v.route, v.reason = "", v.initial
 	v.selected = core.PinnedModelRoute{}
 	v.routeCursor = 0
@@ -74,7 +76,11 @@ func (v *setupView) refresh() {
 		}
 		return
 	}
-	content += "\nUse configured credentials; do not enter secrets. Model input is not echoed.\nDraft route: " + safeText(v.route)
+	if v.route == "chatgpt" {
+		content += "\nDraft route: chatgpt"
+	} else {
+		content += "\nUse configured credentials; do not enter secrets. Model input is not echoed.\nDraft route: " + safeText(v.route)
+	}
 	if v.route == "chatgpt" {
 		if v.planAccount == "" {
 			content += "\nF2: Retry sign-in in browser."
@@ -91,7 +97,12 @@ func (v *setupView) refresh() {
 	if v.selected.Account != "" {
 		content += "\nLocal account: " + safeText(v.selected.Account)
 	}
-	v.viewport.SetContent(ansi.Hardwrap(content, v.viewport.Width, true))
+	content = ansi.Hardwrap(content, v.viewport.Width, true)
+	if v.route == "chatgpt" && v.picker != nil && v.selected.Model == "" {
+		v.picker.refreshViewport(&v.viewport, content)
+		return
+	}
+	v.viewport.SetContent(content)
 }
 
 func (v *setupView) routeLabel(i int) string {
@@ -182,6 +193,10 @@ func (v *setupView) Update(msg tea.Msg) tea.Cmd {
 				v.refresh()
 				return nil
 			}
+			if v.route == "chatgpt" && v.selected.Model == "" && v.planAccount != "" {
+				v.pickerKey(key)
+				return nil
+			}
 			if v.selected.Model != "" || (v.route == "chatgpt" && v.planAccount == "") {
 				return nil
 			}
@@ -231,6 +246,14 @@ func (v *setupView) View() string {
 		draft = "↑/↓ Navigate · Enter Select"
 	case v.route == "chatgpt" && v.planAccount == "":
 		draft = "F2: Retry sign-in · Esc choose route"
+	case v.route == "chatgpt" && v.selected.Model == "":
+		draft = "↑/↓ Navigate · Enter Review · Esc Back"
+		if v.picker != nil && v.picker.loading {
+			draft = "Loading models · Esc Back"
+		}
+		if v.picker != nil && !v.picker.loading && (v.picker.failed || len(v.picker.models) == 0) {
+			draft = "Enter/R: Retry · Esc Back"
+		}
 	case v.selected.Model == "":
 		draft = v.input.View()
 	}

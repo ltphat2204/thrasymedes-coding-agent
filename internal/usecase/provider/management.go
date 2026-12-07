@@ -37,6 +37,7 @@ type Accounts interface {
 }
 type Catalog interface {
 	ChatGPT(context.Context) ([]ListedModel, error)
+	ChatGPTAccount(context.Context, string) ([]ListedModel, error)
 	Custom(context.Context, modelroute.Route) ([]ListedModel, error)
 }
 
@@ -71,6 +72,27 @@ func (m Management) ListChatGPTRegistrations() ([]string, string, error) {
 	return m.Accounts.Registrations()
 }
 func (m Management) SelectChatGPTRegistration(id string) error { return m.Accounts.Select(id) }
+
+// DiscoverChatGPT binds discovery to the reviewed registration. The adapter
+// checks it again under the credential lock before renewal or dispatch.
+func (m Management) DiscoverChatGPT(ctx context.Context, account string) ([]ListedModel, error) {
+	if m.Accounts == nil || m.Catalog == nil || account == "" {
+		return nil, ErrChatGPTAccountChanged
+	}
+	_, active, err := m.Accounts.Registrations()
+	if err != nil || active != account {
+		return nil, ErrChatGPTAccountChanged
+	}
+	models, err := m.Catalog.ChatGPTAccount(ctx, account)
+	if err != nil {
+		return nil, err
+	}
+	_, active, err = m.Accounts.Registrations()
+	if err != nil || active != account {
+		return nil, ErrChatGPTAccountChanged
+	}
+	return models, nil
+}
 
 // ListModels fetches a fresh catalog without selecting an inference route.
 func (m Management) ListModels(ctx context.Context, endpoint string) ([]ListedModel, error) {

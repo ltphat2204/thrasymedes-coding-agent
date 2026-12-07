@@ -24,29 +24,30 @@ type finished struct {
 type exitRequested struct{}
 
 type model struct {
-	screen          Screen
-	setup           *setupView
-	setupConfig     core.Config
-	setupCandidate  *core.Session
-	cancelSetup     context.CancelFunc
-	session         *core.Session
-	ctx             context.Context
-	bridge          bridge
-	work            sync.WaitGroup
-	cancelTurn      context.CancelFunc
-	active, closing bool
-	stopping        bool
-	pending         *approval
-	reviewFocused   bool
-	secondary       localView
-	providers       management.Management
-	providerConfig  core.Config
-	accountAction   *accountAction
-	querySessions   func() (core.SavedSessionPage, error)
-	openSaved       func(core.SavedSession) (*core.Session, error)
-	width, height   int
-	terminalSize    func() (int, int, error)
-	coalesced       bool
+	screen           Screen
+	setup            *setupView
+	setupConfig      core.Config
+	setupCandidate   *core.Session
+	cancelSetup      context.CancelFunc
+	discoveryWorkers int
+	session          *core.Session
+	ctx              context.Context
+	bridge           bridge
+	work             sync.WaitGroup
+	cancelTurn       context.CancelFunc
+	active, closing  bool
+	stopping         bool
+	pending          *approval
+	reviewFocused    bool
+	secondary        localView
+	providers        management.Management
+	providerConfig   core.Config
+	accountAction    *accountAction
+	querySessions    func() (core.SavedSessionPage, error)
+	openSaved        func(core.SavedSession) (*core.Session, error)
+	width, height    int
+	terminalSize     func() (int, int, error)
+	coalesced        bool
 }
 
 func newModel(ctx, lifetime context.Context, s *core.Session) *model {
@@ -54,7 +55,7 @@ func newModel(ctx, lifetime context.Context, s *core.Session) *model {
 	return m
 }
 func (m *model) Init() tea.Cmd {
-	return tea.Batch(m.bridge.next, func() tea.Msg {
+	return tea.Batch(m.bridge.next, func() tea.Msg { return discoverSetupModels{} }, func() tea.Msg {
 		select {
 		case <-m.ctx.Done():
 			return exitRequested{}
@@ -123,6 +124,26 @@ func (m *model) exit() tea.Cmd {
 	m.closing = true
 	m.stop()
 	m.cancelAccount()
+	if m.setup != nil && m.setup.picker != nil {
+		m.setup.picker.cancel()
+	}
+	if v, ok := m.secondary.(*providerView); ok {
+		if v.picker != nil {
+			v.picker.cancel()
+		}
+		m.secondary = nil
+	}
+	if m.discoveryWorkers > 0 {
+		if m.cancelSetup != nil {
+			m.cancelSetup()
+		}
+		if m.setup != nil {
+			m.setup.pending = "Waiting for setup operation before exit…"
+		} else {
+			m.screen.SetStatus("Waiting for model discovery before exit…")
+		}
+		return nil
+	}
 	if m.cancelSetup != nil {
 		m.cancelSetup()
 		if m.setup != nil {
@@ -154,6 +175,15 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.updateSetup(msg)
 	}
 	switch v := msg.(type) {
+	case modelsDiscovered:
+		<-v.done
+		v.picker.cancel()
+		m.discoveryWorkers--
+		m.finishProviderDiscovery(v)
+		if m.closing && m.discoveryWorkers == 0 && !m.active && m.cancelSetup == nil && m.accountAction == nil {
+			return m, tea.Quit
+		}
+		return m, m.bridge.next
 	case exitRequested:
 		return m, m.exit()
 	case providerFinished:
@@ -193,13 +223,13 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		if m.secondary != nil {
+			if provider, ok := m.secondary.(*providerView); ok {
+				return m, m.providerKey(provider, v)
+			}
 			if v.Type == tea.KeyEsc {
 				m.cancelAccount()
 				m.secondary = nil
 				return m, nil
-			}
-			if provider, ok := m.secondary.(*providerView); ok {
-				return m, m.providerKey(provider, v)
 			}
 			return m, m.secondary.Update(msg)
 		}
