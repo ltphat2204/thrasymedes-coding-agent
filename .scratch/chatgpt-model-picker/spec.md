@@ -1,6 +1,6 @@
 # Signed-in ChatGPT model picker
 
-Status: resolved — scoped implementation and integrated offline verification complete; merger review pending
+Status: resolved — scoped implementation and integrated offline verification complete; independent two-axis review complete; review fix validated offline; integration merge and milestone signoff remain separate
 
 Version: 1.1 · Setup/provider picker integrated at `529c26d`; [offline evidence and remaining limits](evidence/03-integrated-picker.md). No standalone-release catalog, live or milestone pass claimed.
 
