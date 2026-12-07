@@ -1,6 +1,6 @@
 # M9.1 — TUI startup and saved default routes
 
-**Status:** In progress; merger review pending · **Revision:** 1.4 · **Evidence:** [Integrated offline verification](../spec/0001-go-coding-harness/ats.md#m91--tui-startup-and-saved-default-routes)
+**Status:** In progress; merger review pending · **Revision:** 1.5 · **Evidence:** [Integrated offline verification](../spec/0001-go-coding-harness/ats.md#m91--tui-startup-and-saved-default-routes)
 
 [Working specification](../../.scratch/tui-startup-onboarding/spec.md) · [PRD PR-10](../spec/0001-go-coding-harness/prd.md) · [SRS SR-11](../spec/0001-go-coding-harness/srs.md#sr-11) · [FSD §7.4](../spec/0001-go-coding-harness/fsd.md#74-tui-startup-and-saved-default-routes) · [ATS acceptance](../spec/0001-go-coding-harness/ats.md#m91--tui-startup-and-saved-default-routes) · [ADR 0025](../adr/0025-separate-tui-setup-defaults-from-session-authority.md)
 
@@ -27,7 +27,7 @@ No criterion is marked passed at milestone level. [Ticket 07](../../.scratch/tui
 
 [PRD-0002](../spec/0002-chatgpt-model-picker/prd.md) · [Tracker spec](../../.scratch/chatgpt-model-picker/spec.md) · [ADR 0026](../adr/0026-load-chatgpt-catalog-on-model-selection.md) · [MC-01–MC-07 acceptance](../spec/0002-chatgpt-model-picker/ats.md).
 
-Specified, implementation and evidence pending. This extends AC-02–06: initial setup and `/provider` after ChatGPT route selection automatically show an account-scoped live model list; Up/Down/Enter visibly selects, loading is explicit, and empty/error offers Retry/Back without manual ID fallback. Stale account/route responses are rejected; exiting or choosing a model alone does not save/open/repin. API-key/custom behavior and separate completion/save/open actions remain unchanged. Observable evidence must satisfy MC-01–MC-07 through the proposed existing production-PTY seam. Historical evidence does not establish this revised scope.
+Implemented and verified offline on integrated revision `529c26d`; merger review and milestone signoff remain pending. [Ticket 03 evidence](../../.scratch/chatgpt-model-picker/evidence/03-integrated-picker.md) reconciles MC-01–MC-07 with named observed outcomes, executable hash, full-suite and targeted race results, and limits. Both picker surfaces passed three repetitions on the same compiled production-entrypoint test executable with fake outbound adapters; this is not standalone-release catalog validation or live acceptance. This extends AC-02–06: initial setup and `/provider` after ChatGPT route selection automatically show an account-scoped live model list; Up/Down/Enter visibly selects, loading is explicit, and empty/error offers Retry/Back without manual ID fallback. Stale account/route responses are rejected; exiting or choosing a model alone does not save/open/repin. API-key/custom behavior and separate completion/save/open actions remain unchanged. MC-01–MC-07 have bounded offline support through the user-confirmed production-PTY seam. The new integrated runs, not historical startup evidence alone, support this revised scope. No milestone criterion is marked passed here. Standalone catalog validation, live services, Linux, exhaustive security review and whole-repository race execution remain outside this evidence.
 
 ## Delivery and evidence boundaries
 

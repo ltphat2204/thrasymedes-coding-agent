@@ -1,8 +1,10 @@
 # PRD-0002 — Signed-in ChatGPT model picker
 
-Status: ready-for-agent
+Status: implemented; integrated offline verification complete, merger review pending
 
-Version: 1.0 · Delivery: specified, not implemented · Test seam: proposed from existing PTY coverage; not separately confirmed for this feature
+Version: 1.1 · Delivery: setup and provider picker integrated at `529c26d` · Test seam: user-confirmed production-entrypoint executable PTYs with fake outbound adapters; not standalone-release/live validation
+
+[Integrated evidence and limits](../../../.scratch/chatgpt-model-picker/evidence/03-integrated-picker.md) · [MC-01–MC-07 offline outcomes](ats.md#integrated-offline-outcomes). Product scope is unchanged; this revision records delivery and verification, not milestone/release signoff.
 
 ## Problem Statement
 
@@ -71,7 +73,7 @@ Selection remains provisional. Initial Complete setup saves the reviewed default
 - Prove no inference/probe, no catalog on mere provider-view opening or valid saved-route startup, no duplicate fetch on redraw/navigation, and no session/default effects before explicit completion. Test each request uses the intended registration.
 - Reuse startup ChatGPT remembered-connection PTYs, provider active-versus-pinned-account tests, provider independent-action PTYs and existing catalog filtering/freshness tests as prior art. Update old ChatGPT assertions that expected Model ID input or zero requests after entering model selection; preserve zero-request assertions outside that boundary.
 - Retain API-key/custom input regressions and existing save/open/resume/approval tests. Add a focused adapter test only if a request-identity race cannot be deterministically exercised at the PTY seam.
-- The seam above is proposed, not separately user-confirmed for this feature. It reuses the previously confirmed startup seam; record any later feedback without treating spec publication as test evidence.
+- The user explicitly confirmed the existing production-entrypoint PTY seam for implementation and integrated verification. The compiled test executable uses fake outbound adapters; do not conflate that evidence with standalone release catalog validation. Specification publication itself remains distinct from the newly recorded test runs.
 
 ## Out of Scope
 

@@ -1,0 +1,271 @@
+=== RUN   TestTUIProviderCustomAndChatGPTActions
+=== RUN   TestTUIProviderCustomAndChatGPTActions/custom
+=== RUN   TestTUIProviderCustomAndChatGPTActions/chatgpt
+--- PASS: TestTUIProviderCustomAndChatGPTActions (0.68s)
+    --- PASS: TestTUIProviderCustomAndChatGPTActions/custom (0.28s)
+    --- PASS: TestTUIProviderCustomAndChatGPTActions/chatgpt (0.39s)
+=== RUN   TestTUIProviderSaveConflictDoesNotOpenOrRetry
+--- PASS: TestTUIProviderSaveConflictDoesNotOpenOrRetry (0.16s)
+=== RUN   TestProviderChatGPTPickerUsesActiveRegistrationNotCurrentPin
+--- PASS: TestProviderChatGPTPickerUsesActiveRegistrationNotCurrentPin (0.33s)
+=== RUN   TestProviderChatGPTPickerJoinsCancelledDiscoveryBeforeRestore
+=== RUN   TestProviderChatGPTPickerJoinsCancelledDiscoveryBeforeRestore/exit
+=== RUN   TestProviderChatGPTPickerJoinsCancelledDiscoveryBeforeRestore/back_then_API_action
+--- PASS: TestProviderChatGPTPickerJoinsCancelledDiscoveryBeforeRestore (0.51s)
+    --- PASS: TestProviderChatGPTPickerJoinsCancelledDiscoveryBeforeRestore/exit (0.22s)
+    --- PASS: TestProviderChatGPTPickerJoinsCancelledDiscoveryBeforeRestore/back_then_API_action (0.29s)
+=== RUN   TestProviderChatGPTPickerLoadingBackRetryAndExit
+--- PASS: TestProviderChatGPTPickerLoadingBackRetryAndExit (0.39s)
+=== RUN   TestProviderChatGPTPickerRejectsAccountDrift
+=== RUN   TestProviderChatGPTPickerRejectsAccountDrift/discovery
+=== RUN   TestProviderChatGPTPickerRejectsAccountDrift/review
+=== RUN   TestProviderChatGPTPickerRejectsAccountDrift/save
+=== RUN   TestProviderChatGPTPickerRejectsAccountDrift/open
+--- PASS: TestProviderChatGPTPickerRejectsAccountDrift (1.50s)
+    --- PASS: TestProviderChatGPTPickerRejectsAccountDrift/discovery (0.30s)
+    --- PASS: TestProviderChatGPTPickerRejectsAccountDrift/review (0.39s)
+    --- PASS: TestProviderChatGPTPickerRejectsAccountDrift/save (0.45s)
+    --- PASS: TestProviderChatGPTPickerRejectsAccountDrift/open (0.36s)
+=== RUN   TestProviderChatGPTPickerExitCancelsDiscovery
+--- PASS: TestProviderChatGPTPickerExitCancelsDiscovery (0.14s)
+=== RUN   TestProviderChatGPTPickerLongListAndIndependentActions
+--- PASS: TestProviderChatGPTPickerLongListAndIndependentActions (0.32s)
+=== RUN   TestProviderChatGPTPickerReviewsNonFirstWithoutEffects
+--- PASS: TestProviderChatGPTPickerReviewsNonFirstWithoutEffects (0.18s)
+=== RUN   TestTUIProviderDistinguishesActiveAccountFromPinnedWithoutNetworkOrSecrets
+--- PASS: TestTUIProviderDistinguishesActiveAccountFromPinnedWithoutNetworkOrSecrets (0.40s)
+=== RUN   TestTUIProviderSelectionCreatesPinnedSessionWithoutInheritingAutoWrite
+--- PASS: TestTUIProviderSelectionCreatesPinnedSessionWithoutInheritingAutoWrite (0.51s)
+=== RUN   TestTUIProviderInvalidChoiceAndEscapeKeepCurrentInvocation
+--- PASS: TestTUIProviderInvalidChoiceAndEscapeKeepCurrentInvocation (0.28s)
+=== RUN   TestTUIProviderIsIdleOnly
+--- PASS: TestTUIProviderIsIdleOnly (0.14s)
+=== RUN   TestTUIProviderSaveRefusesAccountRotationAfterReview
+--- PASS: TestTUIProviderSaveRefusesAccountRotationAfterReview (0.43s)
+=== RUN   TestSetupChatGPTPickerJoinsCancelledDiscoveryBeforeRestore
+=== RUN   TestSetupChatGPTPickerJoinsCancelledDiscoveryBeforeRestore/exit
+=== RUN   TestSetupChatGPTPickerJoinsCancelledDiscoveryBeforeRestore/back_then_API_completion
+--- PASS: TestSetupChatGPTPickerJoinsCancelledDiscoveryBeforeRestore (0.38s)
+    --- PASS: TestSetupChatGPTPickerJoinsCancelledDiscoveryBeforeRestore/exit (0.17s)
+    --- PASS: TestSetupChatGPTPickerJoinsCancelledDiscoveryBeforeRestore/back_then_API_completion (0.21s)
+=== RUN   TestSetupChatGPTPickerRejectsAccountDrift
+=== RUN   TestSetupChatGPTPickerRejectsAccountDrift/discovery
+=== RUN   TestSetupChatGPTPickerRejectsAccountDrift/review
+=== RUN   TestSetupChatGPTPickerRejectsAccountDrift/completion
+--- PASS: TestSetupChatGPTPickerRejectsAccountDrift (1.01s)
+    --- PASS: TestSetupChatGPTPickerRejectsAccountDrift/discovery (0.25s)
+    --- PASS: TestSetupChatGPTPickerRejectsAccountDrift/review (0.36s)
+    --- PASS: TestSetupChatGPTPickerRejectsAccountDrift/completion (0.40s)
+=== RUN   TestSetupChatGPTPickerExitCancelsRequest
+--- PASS: TestSetupChatGPTPickerExitCancelsRequest (0.15s)
+=== RUN   TestSetupChatGPTPickerAfterExplicitLogin
+=== RUN   TestSetupChatGPTPickerAfterExplicitLogin/bare=false
+=== RUN   TestSetupChatGPTPickerAfterExplicitLogin/bare=true
+--- PASS: TestSetupChatGPTPickerAfterExplicitLogin (0.28s)
+    --- PASS: TestSetupChatGPTPickerAfterExplicitLogin/bare=false (0.15s)
+    --- PASS: TestSetupChatGPTPickerAfterExplicitLogin/bare=true (0.13s)
+=== RUN   TestSetupChatGPTPickerLoadingBackRetryAndResize
+--- PASS: TestSetupChatGPTPickerLoadingBackRetryAndResize (0.22s)
+=== RUN   TestSetupChatGPTPickerReauthenticationInvalidatesReviewedModel
+--- PASS: TestSetupChatGPTPickerReauthenticationInvalidatesReviewedModel (0.45s)
+=== RUN   TestSetupChatGPTPickerLongListReviewRemainsVisible
+--- PASS: TestSetupChatGPTPickerLongListReviewRemainsVisible (0.13s)
+=== RUN   TestSetupChatGPTPickerReviewsHighlightedModel
+=== RUN   TestSetupChatGPTPickerReviewsHighlightedModel/bare=false
+=== RUN   TestSetupChatGPTPickerReviewsHighlightedModel/bare=true
+--- PASS: TestSetupChatGPTPickerReviewsHighlightedModel (0.36s)
+    --- PASS: TestSetupChatGPTPickerReviewsHighlightedModel/bare=false (0.20s)
+    --- PASS: TestSetupChatGPTPickerReviewsHighlightedModel/bare=true (0.15s)
+=== RUN   TestStartupChatGPTLoginDrainsBeforeRestoringTerminal
+=== RUN   TestStartupChatGPTLoginDrainsBeforeRestoringTerminal/escape_returns_to_setup
+=== RUN   TestStartupChatGPTLoginDrainsBeforeRestoringTerminal/ctrl-d
+=== RUN   TestStartupChatGPTLoginDrainsBeforeRestoringTerminal/sigterm
+--- PASS: TestStartupChatGPTLoginDrainsBeforeRestoringTerminal (0.36s)
+    --- PASS: TestStartupChatGPTLoginDrainsBeforeRestoringTerminal/escape_returns_to_setup (0.13s)
+    --- PASS: TestStartupChatGPTLoginDrainsBeforeRestoringTerminal/ctrl-d (0.12s)
+    --- PASS: TestStartupChatGPTLoginDrainsBeforeRestoringTerminal/sigterm (0.11s)
+=== RUN   TestStartupChatGPTFailedLoginKeepsReviewedDraft
+--- PASS: TestStartupChatGPTFailedLoginKeepsReviewedDraft (0.26s)
+=== RUN   TestStartupChatGPTRememberedConnection
+--- PASS: TestStartupChatGPTRememberedConnection (0.57s)
+=== RUN   TestTUIProviderCustomAndChatGPTActions
+=== RUN   TestTUIProviderCustomAndChatGPTActions/custom
+=== RUN   TestTUIProviderCustomAndChatGPTActions/chatgpt
+--- PASS: TestTUIProviderCustomAndChatGPTActions (0.66s)
+    --- PASS: TestTUIProviderCustomAndChatGPTActions/custom (0.26s)
+    --- PASS: TestTUIProviderCustomAndChatGPTActions/chatgpt (0.40s)
+=== RUN   TestTUIProviderSaveConflictDoesNotOpenOrRetry
+--- PASS: TestTUIProviderSaveConflictDoesNotOpenOrRetry (0.17s)
+=== RUN   TestProviderChatGPTPickerUsesActiveRegistrationNotCurrentPin
+--- PASS: TestProviderChatGPTPickerUsesActiveRegistrationNotCurrentPin (0.31s)
+=== RUN   TestProviderChatGPTPickerJoinsCancelledDiscoveryBeforeRestore
+=== RUN   TestProviderChatGPTPickerJoinsCancelledDiscoveryBeforeRestore/exit
+=== RUN   TestProviderChatGPTPickerJoinsCancelledDiscoveryBeforeRestore/back_then_API_action
+--- PASS: TestProviderChatGPTPickerJoinsCancelledDiscoveryBeforeRestore (0.45s)
+    --- PASS: TestProviderChatGPTPickerJoinsCancelledDiscoveryBeforeRestore/exit (0.22s)
+    --- PASS: TestProviderChatGPTPickerJoinsCancelledDiscoveryBeforeRestore/back_then_API_action (0.23s)
+=== RUN   TestProviderChatGPTPickerLoadingBackRetryAndExit
+--- PASS: TestProviderChatGPTPickerLoadingBackRetryAndExit (0.50s)
+=== RUN   TestProviderChatGPTPickerRejectsAccountDrift
+=== RUN   TestProviderChatGPTPickerRejectsAccountDrift/discovery
+=== RUN   TestProviderChatGPTPickerRejectsAccountDrift/review
+=== RUN   TestProviderChatGPTPickerRejectsAccountDrift/save
+=== RUN   TestProviderChatGPTPickerRejectsAccountDrift/open
+--- PASS: TestProviderChatGPTPickerRejectsAccountDrift (1.55s)
+    --- PASS: TestProviderChatGPTPickerRejectsAccountDrift/discovery (0.39s)
+    --- PASS: TestProviderChatGPTPickerRejectsAccountDrift/review (0.32s)
+    --- PASS: TestProviderChatGPTPickerRejectsAccountDrift/save (0.43s)
+    --- PASS: TestProviderChatGPTPickerRejectsAccountDrift/open (0.40s)
+=== RUN   TestProviderChatGPTPickerExitCancelsDiscovery
+--- PASS: TestProviderChatGPTPickerExitCancelsDiscovery (0.15s)
+=== RUN   TestProviderChatGPTPickerLongListAndIndependentActions
+--- PASS: TestProviderChatGPTPickerLongListAndIndependentActions (0.31s)
+=== RUN   TestProviderChatGPTPickerReviewsNonFirstWithoutEffects
+--- PASS: TestProviderChatGPTPickerReviewsNonFirstWithoutEffects (0.23s)
+=== RUN   TestTUIProviderDistinguishesActiveAccountFromPinnedWithoutNetworkOrSecrets
+--- PASS: TestTUIProviderDistinguishesActiveAccountFromPinnedWithoutNetworkOrSecrets (0.43s)
+=== RUN   TestTUIProviderSelectionCreatesPinnedSessionWithoutInheritingAutoWrite
+--- PASS: TestTUIProviderSelectionCreatesPinnedSessionWithoutInheritingAutoWrite (0.42s)
+=== RUN   TestTUIProviderInvalidChoiceAndEscapeKeepCurrentInvocation
+--- PASS: TestTUIProviderInvalidChoiceAndEscapeKeepCurrentInvocation (0.23s)
+=== RUN   TestTUIProviderIsIdleOnly
+--- PASS: TestTUIProviderIsIdleOnly (0.12s)
+=== RUN   TestTUIProviderSaveRefusesAccountRotationAfterReview
+--- PASS: TestTUIProviderSaveRefusesAccountRotationAfterReview (0.24s)
+=== RUN   TestSetupChatGPTPickerJoinsCancelledDiscoveryBeforeRestore
+=== RUN   TestSetupChatGPTPickerJoinsCancelledDiscoveryBeforeRestore/exit
+=== RUN   TestSetupChatGPTPickerJoinsCancelledDiscoveryBeforeRestore/back_then_API_completion
+--- PASS: TestSetupChatGPTPickerJoinsCancelledDiscoveryBeforeRestore (0.30s)
+    --- PASS: TestSetupChatGPTPickerJoinsCancelledDiscoveryBeforeRestore/exit (0.10s)
+    --- PASS: TestSetupChatGPTPickerJoinsCancelledDiscoveryBeforeRestore/back_then_API_completion (0.20s)
+=== RUN   TestSetupChatGPTPickerRejectsAccountDrift
+=== RUN   TestSetupChatGPTPickerRejectsAccountDrift/discovery
+=== RUN   TestSetupChatGPTPickerRejectsAccountDrift/review
+=== RUN   TestSetupChatGPTPickerRejectsAccountDrift/completion
+--- PASS: TestSetupChatGPTPickerRejectsAccountDrift (1.06s)
+    --- PASS: TestSetupChatGPTPickerRejectsAccountDrift/discovery (0.34s)
+    --- PASS: TestSetupChatGPTPickerRejectsAccountDrift/review (0.30s)
+    --- PASS: TestSetupChatGPTPickerRejectsAccountDrift/completion (0.42s)
+=== RUN   TestSetupChatGPTPickerExitCancelsRequest
+--- PASS: TestSetupChatGPTPickerExitCancelsRequest (0.15s)
+=== RUN   TestSetupChatGPTPickerAfterExplicitLogin
+=== RUN   TestSetupChatGPTPickerAfterExplicitLogin/bare=false
+=== RUN   TestSetupChatGPTPickerAfterExplicitLogin/bare=true
+--- PASS: TestSetupChatGPTPickerAfterExplicitLogin (0.42s)
+    --- PASS: TestSetupChatGPTPickerAfterExplicitLogin/bare=false (0.18s)
+    --- PASS: TestSetupChatGPTPickerAfterExplicitLogin/bare=true (0.24s)
+=== RUN   TestSetupChatGPTPickerLoadingBackRetryAndResize
+--- PASS: TestSetupChatGPTPickerLoadingBackRetryAndResize (0.22s)
+=== RUN   TestSetupChatGPTPickerReauthenticationInvalidatesReviewedModel
+--- PASS: TestSetupChatGPTPickerReauthenticationInvalidatesReviewedModel (0.18s)
+=== RUN   TestSetupChatGPTPickerLongListReviewRemainsVisible
+--- PASS: TestSetupChatGPTPickerLongListReviewRemainsVisible (0.16s)
+=== RUN   TestSetupChatGPTPickerReviewsHighlightedModel
+=== RUN   TestSetupChatGPTPickerReviewsHighlightedModel/bare=false
+=== RUN   TestSetupChatGPTPickerReviewsHighlightedModel/bare=true
+--- PASS: TestSetupChatGPTPickerReviewsHighlightedModel (0.39s)
+    --- PASS: TestSetupChatGPTPickerReviewsHighlightedModel/bare=false (0.20s)
+    --- PASS: TestSetupChatGPTPickerReviewsHighlightedModel/bare=true (0.19s)
+=== RUN   TestStartupChatGPTLoginDrainsBeforeRestoringTerminal
+=== RUN   TestStartupChatGPTLoginDrainsBeforeRestoringTerminal/escape_returns_to_setup
+=== RUN   TestStartupChatGPTLoginDrainsBeforeRestoringTerminal/ctrl-d
+=== RUN   TestStartupChatGPTLoginDrainsBeforeRestoringTerminal/sigterm
+--- PASS: TestStartupChatGPTLoginDrainsBeforeRestoringTerminal (0.40s)
+    --- PASS: TestStartupChatGPTLoginDrainsBeforeRestoringTerminal/escape_returns_to_setup (0.15s)
+    --- PASS: TestStartupChatGPTLoginDrainsBeforeRestoringTerminal/ctrl-d (0.13s)
+    --- PASS: TestStartupChatGPTLoginDrainsBeforeRestoringTerminal/sigterm (0.11s)
+=== RUN   TestStartupChatGPTFailedLoginKeepsReviewedDraft
+--- PASS: TestStartupChatGPTFailedLoginKeepsReviewedDraft (0.34s)
+=== RUN   TestStartupChatGPTRememberedConnection
+--- PASS: TestStartupChatGPTRememberedConnection (0.47s)
+=== RUN   TestTUIProviderCustomAndChatGPTActions
+=== RUN   TestTUIProviderCustomAndChatGPTActions/custom
+=== RUN   TestTUIProviderCustomAndChatGPTActions/chatgpt
+--- PASS: TestTUIProviderCustomAndChatGPTActions (0.69s)
+    --- PASS: TestTUIProviderCustomAndChatGPTActions/custom (0.26s)
+    --- PASS: TestTUIProviderCustomAndChatGPTActions/chatgpt (0.44s)
+=== RUN   TestTUIProviderSaveConflictDoesNotOpenOrRetry
+--- PASS: TestTUIProviderSaveConflictDoesNotOpenOrRetry (0.14s)
+=== RUN   TestProviderChatGPTPickerUsesActiveRegistrationNotCurrentPin
+--- PASS: TestProviderChatGPTPickerUsesActiveRegistrationNotCurrentPin (0.38s)
+=== RUN   TestProviderChatGPTPickerJoinsCancelledDiscoveryBeforeRestore
+=== RUN   TestProviderChatGPTPickerJoinsCancelledDiscoveryBeforeRestore/exit
+=== RUN   TestProviderChatGPTPickerJoinsCancelledDiscoveryBeforeRestore/back_then_API_action
+--- PASS: TestProviderChatGPTPickerJoinsCancelledDiscoveryBeforeRestore (0.71s)
+    --- PASS: TestProviderChatGPTPickerJoinsCancelledDiscoveryBeforeRestore/exit (0.23s)
+    --- PASS: TestProviderChatGPTPickerJoinsCancelledDiscoveryBeforeRestore/back_then_API_action (0.48s)
+=== RUN   TestProviderChatGPTPickerLoadingBackRetryAndExit
+--- PASS: TestProviderChatGPTPickerLoadingBackRetryAndExit (0.37s)
+=== RUN   TestProviderChatGPTPickerRejectsAccountDrift
+=== RUN   TestProviderChatGPTPickerRejectsAccountDrift/discovery
+=== RUN   TestProviderChatGPTPickerRejectsAccountDrift/review
+=== RUN   TestProviderChatGPTPickerRejectsAccountDrift/save
+=== RUN   TestProviderChatGPTPickerRejectsAccountDrift/open
+--- PASS: TestProviderChatGPTPickerRejectsAccountDrift (1.24s)
+    --- PASS: TestProviderChatGPTPickerRejectsAccountDrift/discovery (0.26s)
+    --- PASS: TestProviderChatGPTPickerRejectsAccountDrift/review (0.30s)
+    --- PASS: TestProviderChatGPTPickerRejectsAccountDrift/save (0.30s)
+    --- PASS: TestProviderChatGPTPickerRejectsAccountDrift/open (0.37s)
+=== RUN   TestProviderChatGPTPickerExitCancelsDiscovery
+--- PASS: TestProviderChatGPTPickerExitCancelsDiscovery (0.13s)
+=== RUN   TestProviderChatGPTPickerLongListAndIndependentActions
+--- PASS: TestProviderChatGPTPickerLongListAndIndependentActions (0.29s)
+=== RUN   TestProviderChatGPTPickerReviewsNonFirstWithoutEffects
+--- PASS: TestProviderChatGPTPickerReviewsNonFirstWithoutEffects (0.23s)
+=== RUN   TestTUIProviderDistinguishesActiveAccountFromPinnedWithoutNetworkOrSecrets
+--- PASS: TestTUIProviderDistinguishesActiveAccountFromPinnedWithoutNetworkOrSecrets (0.34s)
+=== RUN   TestTUIProviderSelectionCreatesPinnedSessionWithoutInheritingAutoWrite
+--- PASS: TestTUIProviderSelectionCreatesPinnedSessionWithoutInheritingAutoWrite (0.47s)
+=== RUN   TestTUIProviderInvalidChoiceAndEscapeKeepCurrentInvocation
+--- PASS: TestTUIProviderInvalidChoiceAndEscapeKeepCurrentInvocation (0.24s)
+=== RUN   TestTUIProviderIsIdleOnly
+--- PASS: TestTUIProviderIsIdleOnly (0.12s)
+=== RUN   TestTUIProviderSaveRefusesAccountRotationAfterReview
+--- PASS: TestTUIProviderSaveRefusesAccountRotationAfterReview (0.33s)
+=== RUN   TestSetupChatGPTPickerJoinsCancelledDiscoveryBeforeRestore
+=== RUN   TestSetupChatGPTPickerJoinsCancelledDiscoveryBeforeRestore/exit
+=== RUN   TestSetupChatGPTPickerJoinsCancelledDiscoveryBeforeRestore/back_then_API_completion
+--- PASS: TestSetupChatGPTPickerJoinsCancelledDiscoveryBeforeRestore (0.38s)
+    --- PASS: TestSetupChatGPTPickerJoinsCancelledDiscoveryBeforeRestore/exit (0.19s)
+    --- PASS: TestSetupChatGPTPickerJoinsCancelledDiscoveryBeforeRestore/back_then_API_completion (0.19s)
+=== RUN   TestSetupChatGPTPickerRejectsAccountDrift
+=== RUN   TestSetupChatGPTPickerRejectsAccountDrift/discovery
+=== RUN   TestSetupChatGPTPickerRejectsAccountDrift/review
+=== RUN   TestSetupChatGPTPickerRejectsAccountDrift/completion
+--- PASS: TestSetupChatGPTPickerRejectsAccountDrift (0.83s)
+    --- PASS: TestSetupChatGPTPickerRejectsAccountDrift/discovery (0.33s)
+    --- PASS: TestSetupChatGPTPickerRejectsAccountDrift/review (0.25s)
+    --- PASS: TestSetupChatGPTPickerRejectsAccountDrift/completion (0.25s)
+=== RUN   TestSetupChatGPTPickerExitCancelsRequest
+--- PASS: TestSetupChatGPTPickerExitCancelsRequest (0.15s)
+=== RUN   TestSetupChatGPTPickerAfterExplicitLogin
+=== RUN   TestSetupChatGPTPickerAfterExplicitLogin/bare=false
+=== RUN   TestSetupChatGPTPickerAfterExplicitLogin/bare=true
+--- PASS: TestSetupChatGPTPickerAfterExplicitLogin (0.38s)
+    --- PASS: TestSetupChatGPTPickerAfterExplicitLogin/bare=false (0.20s)
+    --- PASS: TestSetupChatGPTPickerAfterExplicitLogin/bare=true (0.17s)
+=== RUN   TestSetupChatGPTPickerLoadingBackRetryAndResize
+--- PASS: TestSetupChatGPTPickerLoadingBackRetryAndResize (0.41s)
+=== RUN   TestSetupChatGPTPickerReauthenticationInvalidatesReviewedModel
+--- PASS: TestSetupChatGPTPickerReauthenticationInvalidatesReviewedModel (0.20s)
+=== RUN   TestSetupChatGPTPickerLongListReviewRemainsVisible
+--- PASS: TestSetupChatGPTPickerLongListReviewRemainsVisible (0.25s)
+=== RUN   TestSetupChatGPTPickerReviewsHighlightedModel
+=== RUN   TestSetupChatGPTPickerReviewsHighlightedModel/bare=false
+=== RUN   TestSetupChatGPTPickerReviewsHighlightedModel/bare=true
+--- PASS: TestSetupChatGPTPickerReviewsHighlightedModel (0.43s)
+    --- PASS: TestSetupChatGPTPickerReviewsHighlightedModel/bare=false (0.28s)
+    --- PASS: TestSetupChatGPTPickerReviewsHighlightedModel/bare=true (0.15s)
+=== RUN   TestStartupChatGPTLoginDrainsBeforeRestoringTerminal
+=== RUN   TestStartupChatGPTLoginDrainsBeforeRestoringTerminal/escape_returns_to_setup
+=== RUN   TestStartupChatGPTLoginDrainsBeforeRestoringTerminal/ctrl-d
+=== RUN   TestStartupChatGPTLoginDrainsBeforeRestoringTerminal/sigterm
+--- PASS: TestStartupChatGPTLoginDrainsBeforeRestoringTerminal (0.36s)
+    --- PASS: TestStartupChatGPTLoginDrainsBeforeRestoringTerminal/escape_returns_to_setup (0.13s)
+    --- PASS: TestStartupChatGPTLoginDrainsBeforeRestoringTerminal/ctrl-d (0.11s)
+    --- PASS: TestStartupChatGPTLoginDrainsBeforeRestoringTerminal/sigterm (0.11s)
+=== RUN   TestStartupChatGPTFailedLoginKeepsReviewedDraft
+--- PASS: TestStartupChatGPTFailedLoginKeepsReviewedDraft (0.36s)
+=== RUN   TestStartupChatGPTRememberedConnection
+--- PASS: TestStartupChatGPTRememberedConnection (0.50s)
+PASS
