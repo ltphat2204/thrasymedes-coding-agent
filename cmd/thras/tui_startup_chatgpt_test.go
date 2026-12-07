@@ -3,6 +3,7 @@
 package main
 
 import (
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -119,13 +120,17 @@ func TestStartupChatGPTFailedLoginKeepsReviewedDraft(t *testing.T) {
 	good := planServer(t, "", nil)
 	loginPlan(t, c, good.URL)
 	bad := planServer(t, "bad-nonce", func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/v1/models" {
+			fmt.Fprint(w, `{"models":[{"slug":"retained-plan-model","visibility":"list"}]}`)
+			return
+		}
 		t.Errorf("unexpected remote operation: %s", r.URL.Path)
 		http.Error(w, "unexpected operation", 400)
 	})
 	p := startStartupChatGPT(t, c, bad.URL)
 	p.see("Draft route: chatgpt")
-	p.see("Model ID >")
-	p.keys("retained-plan-model\r")
+	p.see("> retained-plan-model")
+	p.keys("\r")
 	p.see("Complete setup")
 	p.keys("\x1bOQ")
 	p.seeFlow("ChatGPT sign-in failed")
@@ -141,7 +146,13 @@ func TestStartupChatGPTFailedLoginKeepsReviewedDraft(t *testing.T) {
 
 func TestStartupChatGPTRememberedConnection(t *testing.T) {
 	c := newCLI(t)
+	var catalogs atomic.Int32
 	server := planServer(t, "", func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/v1/models" {
+			catalogs.Add(1)
+			fmt.Fprint(w, `{"models":[{"slug":"offline-plan-model","display_name":"Discovered plan model","visibility":"list"}]}`)
+			return
+		}
 		t.Errorf("unexpected remote operation: %s", r.URL.Path)
 		http.Error(w, "unexpected operation", 400)
 	})
@@ -153,7 +164,7 @@ func TestStartupChatGPTRememberedConnection(t *testing.T) {
 	p.see("> ChatGPT")
 	p.keys("\r")
 	p.seeFlow("ChatGPT sign-in succeeded")
-	p.see("Model ID >")
+	p.see("> offline-plan-model")
 	p.keys("\x04")
 	p.restored(0)
 	assertSetupHasNoResources(t, c)
@@ -165,8 +176,8 @@ func TestStartupChatGPTRememberedConnection(t *testing.T) {
 	p = start()
 	p.see("Draft route: chatgpt")
 	p.seeFlow(id)
-	p.see("Model ID >")
-	p.keys("offline-plan-model\r")
+	p.see("> offline-plan-model")
+	p.keys("\r")
 	p.see("Complete setup")
 	assertSetupHasNoResources(t, c)
 	p.keys("\r")
@@ -184,6 +195,9 @@ func TestStartupChatGPTRememberedConnection(t *testing.T) {
 	p.restored(0)
 	events, _ := c.session(sessionID)
 	pin := events[0]["data"].(obj)
+	if catalogs.Load() != 2 {
+		t.Fatalf("catalog requests outside picker boundary: %d", catalogs.Load())
+	}
 	if len(events) != 1 || pin["provider"] != "chatgpt" || pin["endpoint"] != "https://api.openai.com/v1" || pin["account"] != id || pin["model"] != "offline-plan-model" {
 		t.Fatal("incorrect restart pin or extra events")
 	}
