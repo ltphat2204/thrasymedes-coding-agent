@@ -4,7 +4,7 @@ An open-source, MIT-licensed coding agent for your terminal, written in Go. `thr
 
 Use a full-screen TUI or a line-oriented CLI. Both share the same agent loop, provider routing, file-access rules, approvals and durable session history—not separate permission models.
 
-**Alpha:** `v0.1.0-alpha.3` targets macOS on Apple Silicon (arm64). Start in a trusted, disposable workspace. M9 live TUI acceptance has **not been demonstrated**: the remaining acceptance tickets were administratively closed by a maintainer-requested waiver/deferred live gate, not passing tests. This release exception does not open the developer pilot. [Acceptance disposition](docs/milestones/0011-full-screen-tui.md).
+**Alpha:** `v0.1.0-alpha.4` targets macOS on Apple Silicon (arm64). Start in a trusted, disposable workspace. M9 live TUI acceptance has **not been demonstrated**: the remaining acceptance tickets were administratively closed by a maintainer-requested waiver/deferred live gate, not passing tests. This release exception does not open the developer pilot. [Acceptance disposition](docs/milestones/0011-full-screen-tui.md).
 
 ## What you can do
 
@@ -23,12 +23,12 @@ Requires macOS on Apple Silicon, `tar`, and [GitHub CLI](https://cli.github.com/
 
 ```sh
 mkdir -p thras-download && cd thras-download
-gh release download v0.1.0-alpha.3 \
+gh release download v0.1.0-alpha.4 \
   --repo ltphat2204/thrasymedes-coding-agent \
-  --pattern 'thras_v0.1.0-alpha.3_darwin_arm64.tar.gz' \
+  --pattern 'thras_v0.1.0-alpha.4_darwin_arm64.tar.gz' \
   --pattern 'checksums.txt'
 shasum -a 256 -c checksums.txt &&
-  tar -xzf thras_v0.1.0-alpha.3_darwin_arm64.tar.gz &&
+  tar -xzf thras_v0.1.0-alpha.4_darwin_arm64.tar.gz &&
   mkdir -p "$HOME/.local/bin" &&
   install -m 755 thras "$HOME/.local/bin/thras"
 export PATH="$HOME/.local/bin:$PATH"
@@ -46,7 +46,7 @@ Requires Git, **Go 1.25 or newer**, and the macOS compiler toolchain (Xcode Comm
 ```sh
 git clone https://github.com/ltphat2204/thrasymedes-coding-agent.git
 cd thrasymedes-coding-agent
-git checkout v0.1.0-alpha.3 # requires the release tag
+git checkout v0.1.0-alpha.4 # requires the release tag
 go install ./cmd/thras
 export PATH="$(go env GOPATH)/bin:$PATH"
 thras --help
@@ -54,7 +54,7 @@ thras --help
 
 ## Connect a provider
 
-**Version note:** `v0.1.0-alpha.3` adds a keyboard route menu and skips redundant setup steps when a local connection is ready. In `v0.1.0-alpha.1`, use the explicit `thras tui --provider … --model …` commands instead.
+**Version note:** `v0.1.0-alpha.4` fixes signed-in ChatGPT model selection in setup and `/provider`: entering ChatGPT model selection automatically loads an account-scoped catalog with a visible ↑/↓/Enter picker, loading state, and Retry/Back on empty/error results. Opening `/provider` or highlighting a route alone does not fetch a catalog. API-key/custom model entry is unchanged. Catalog listing contacts the provider but does not run inference or prove tool compatibility. Cancellation and stale results do not change the current session. The keyboard route menu and local-connection setup shortcuts remain available. In `v0.1.0-alpha.1`, use the explicit `thras tui --provider … --model …` commands instead.
 
 Run `thras` with no arguments (or `thras tui`) from your workspace. A locally usable saved route opens a fresh session. If there is no saved default, **Connection setup** goes straight to model selection when it finds a usable remembered ChatGPT account, configured OpenAI API access, or one usable trusted custom endpoint, in that order. Press Esc at model selection to change the route. If there is no clear connection or the saved default no longer works, use ↑/↓ and Enter in the route menu; a broken default is not silently replaced. **Complete setup** saves your choice before opening chat; leaving setup early does not save a default.
 
