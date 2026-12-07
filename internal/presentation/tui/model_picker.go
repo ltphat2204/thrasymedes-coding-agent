@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 
+	"github.com/charmbracelet/bubbles/viewport"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 	management "thrasymedes/internal/usecase/provider"
@@ -19,6 +20,22 @@ type modelPicker struct {
 	loading bool
 	failed  bool
 	cancel  context.CancelFunc
+}
+
+// refreshViewport appends the picker and keeps its selected or status row visible.
+// The caller wraps its own prefix before handing it to the shared list layout.
+func (p *modelPicker) refreshViewport(v *viewport.Model, prefix string) string {
+	list, row := p.content(max(1, v.Width))
+	selectedLine := strings.Count(prefix, "\n") + 1 + row
+	content := prefix + "\n" + list
+	v.SetContent(content)
+	if selectedLine < v.YOffset {
+		v.SetYOffset(selectedLine)
+	}
+	if selectedLine >= v.YOffset+v.Height {
+		v.SetYOffset(selectedLine - v.Height + 1)
+	}
+	return content
 }
 
 type modelsDiscovered struct {

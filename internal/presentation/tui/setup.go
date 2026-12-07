@@ -98,21 +98,11 @@ func (v *setupView) refresh() {
 		content += "\nLocal account: " + safeText(v.selected.Account)
 	}
 	content = ansi.Hardwrap(content, v.viewport.Width, true)
-	selectedLine := -1
 	if v.route == "chatgpt" && v.picker != nil && v.selected.Model == "" {
-		list, row := v.picker.content(width)
-		selectedLine = strings.Count(content, "\n") + 1 + row
-		content += "\n" + list
+		v.picker.refreshViewport(&v.viewport, content)
+		return
 	}
 	v.viewport.SetContent(content)
-	if selectedLine >= 0 {
-		if selectedLine < v.viewport.YOffset {
-			v.viewport.SetYOffset(selectedLine)
-		}
-		if selectedLine >= v.viewport.YOffset+v.viewport.Height {
-			v.viewport.SetYOffset(selectedLine - v.viewport.Height + 1)
-		}
-	}
 }
 
 func (v *setupView) routeLabel(i int) string {

@@ -1,6 +1,6 @@
 # PRD-0002 — Signed-in ChatGPT model picker
 
-Status: implemented; integrated offline verification complete, merger review pending
+Status: implemented; integrated offline verification complete, independent two-axis review complete; review fix validated offline (see [review record](../../../.scratch/chatgpt-model-picker/evidence/04-review.md)); integration merge and milestone signoff remain separate
 
 Version: 1.1 · Delivery: setup and provider picker integrated at `529c26d` · Test seam: user-confirmed production-entrypoint executable PTYs with fake outbound adapters; not standalone-release/live validation
 

@@ -79,16 +79,7 @@ func (v *providerView) refresh() {
 	if v.picker != nil && v.pin.Model == "" {
 		v.content += "\nUp/Down select · Enter review · Esc Back · Ctrl-D exit · R Retry"
 		v.content = ansi.Hardwrap(v.content, max(1, v.viewport.Width), true)
-		list, row := v.picker.content(max(1, v.viewport.Width))
-		selectedLine := strings.Count(v.content, "\n") + 1 + row
-		v.content += "\n" + list
-		v.viewport.SetContent(v.content)
-		if selectedLine < v.viewport.YOffset {
-			v.viewport.SetYOffset(selectedLine)
-		}
-		if selectedLine >= v.viewport.YOffset+v.viewport.Height {
-			v.viewport.SetYOffset(selectedLine - v.viewport.Height + 1)
-		}
+		v.content = v.picker.refreshViewport(&v.viewport, v.content)
 		return
 	}
 	if v.pin.Model == "" {
