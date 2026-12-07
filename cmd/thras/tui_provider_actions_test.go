@@ -3,6 +3,7 @@
 package main
 
 import (
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -22,8 +23,18 @@ func reviewProvider(p *terminal, route, model string) {
 	p.keys("/provider\r")
 	p.see("Provider route")
 	p.keys(route + "\r")
-	p.see("Model ID")
-	p.keys(model + "\r")
+	if route == "chatgpt" {
+		if model == "future-default" {
+			p.see("> open-only")
+			p.keys("\x1b[B")
+		} else {
+			p.see("> " + model)
+		}
+		p.keys("\r")
+	} else {
+		p.see("Model ID")
+		p.keys(model + "\r")
+	}
 	p.see("Save as default")
 	p.see("Open new session")
 }
@@ -106,8 +117,11 @@ func TestTUIProviderCustomAndChatGPTActions(t *testing.T) {
 			} else {
 				c = newCLI(t)
 				server = planServer(t, "", func(w http.ResponseWriter, r *http.Request) {
-					t.Error("local ChatGPT route actions contacted provider")
-					planReply(w)
+					if r.URL.Path != "/v1/models" || r.Header.Get("Authorization") != "Bearer "+planAccess {
+						t.Errorf("unexpected request %s", r.URL.Path)
+						return
+					}
+					fmt.Fprint(w, `{"models":[{"slug":"open-only","visibility":"list"},{"slug":"future-default","visibility":"list"}]}`)
 				})
 				loginPlan(t, c, server.URL)
 				route, provider, endpoint, account = "chatgpt", "chatgpt", "https://api.openai.com/v1", activeProviderAccount(t, c, server.URL)

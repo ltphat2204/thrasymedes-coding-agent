@@ -127,6 +127,12 @@ func (m *model) exit() tea.Cmd {
 	if m.setup != nil && m.setup.picker != nil {
 		m.setup.picker.cancel()
 	}
+	if v, ok := m.secondary.(*providerView); ok {
+		if v.picker != nil {
+			v.picker.cancel()
+		}
+		m.secondary = nil
+	}
 	if m.discoveryWorkers > 0 {
 		if m.cancelSetup != nil {
 			m.cancelSetup()
@@ -173,6 +179,7 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		<-v.done
 		v.picker.cancel()
 		m.discoveryWorkers--
+		m.finishProviderDiscovery(v)
 		if m.closing && m.discoveryWorkers == 0 && !m.active && m.cancelSetup == nil && m.accountAction == nil {
 			return m, tea.Quit
 		}
@@ -216,13 +223,13 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		if m.secondary != nil {
+			if provider, ok := m.secondary.(*providerView); ok {
+				return m, m.providerKey(provider, v)
+			}
 			if v.Type == tea.KeyEsc {
 				m.cancelAccount()
 				m.secondary = nil
 				return m, nil
-			}
-			if provider, ok := m.secondary.(*providerView); ok {
-				return m, m.providerKey(provider, v)
 			}
 			return m, m.secondary.Update(msg)
 		}
