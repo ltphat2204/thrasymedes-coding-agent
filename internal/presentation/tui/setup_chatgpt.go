@@ -22,6 +22,12 @@ func (m *model) startSetupLogin() {
 		v.refresh()
 		return
 	}
+	if v.picker != nil && v.picker.loading {
+		v.picker.cancel()
+		// Sign-in dismisses this discovery generation. A failed sign-in
+		// leaves an explicit Retry, not an automatic catalog retry.
+		v.picker = &modelPicker{account: v.planAccount, failed: true, cancel: func() {}}
+	}
 	v.planLoginPending = true
 	v.pending = "Waiting for ChatGPT browser sign-in · Esc cancels"
 	m.runSetup(func(ctx context.Context) tea.Msg {
@@ -45,6 +51,7 @@ func (v *setupView) finishLogin(account string, err error) {
 		if v.selected.Model != "" {
 			v.input.SetValue(v.selected.Model)
 		}
+		v.picker = nil
 		v.selected, v.save = core.PinnedModelRoute{}, nil
 		v.planAccount = account
 		v.reason = "ChatGPT sign-in succeeded. Connection remembered; default unchanged."
