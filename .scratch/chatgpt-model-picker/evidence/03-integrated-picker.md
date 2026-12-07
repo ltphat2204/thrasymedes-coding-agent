@@ -1,0 +1,63 @@
+# Ticket 03 — integrated offline model-picker verification
+
+Status: scoped offline verification complete; MC-01–MC-07 supported at the requested production-entrypoint PTY seam. Not standalone-release or live acceptance; no milestone signoff.
+
+## Identity and reproducibility
+
+- Assigned worktree: `/tmp/thras-chatgpt-picker-03`; branch `feat/chatgpt-model-picker-03`.
+- Verified clean base and integration HEAD: `529c26d135d6aee2e9218e924195a4b1ec1e6794` (tickets 01 and 02 integrated). All runs below use that exact code/test revision; this ticket changes documentation/evidence only.
+- Platform: Darwin arm64; `go version go1.25.5 darwin/arm64`.
+- Compiled executable: `/tmp/thras-chatgpt-picker-03/.scratch/chatgpt-model-picker/evidence/03-thras.test`.
+- SHA-256: `703d80168d5ec7a189b893ac6a05889ea679256bfcac50b5065fcbc0bd697057`. Build once, reused for the repeated picker PTYs and the entire command-package run. Binary removed after verification, not committed.
+- This is a Go **test executable invoking the production entrypoint**, dispatch, TUI, application, provider and persistence code. Child processes use real PTYs with deterministic loopback HTTP and fake browser/account adapters. It is not the released/installed standalone artifact. Some existing startup regressions separately build standalone production binaries; they do not establish standalone catalog validation.
+
+Every shell invocation was prefixed with `rtk`; commands below are the payload of `rtk proxy bash -lc`, with cwd at the assigned worktree except where stated.
+
+| Command | Observed result / retained log |
+|---|---|
+| `graphify extract . --code-only --no-cluster`; `graphify query "ChatGPT model picker discovery account cancellation" --budget 2200` | Local AST-only graph navigation; important relationships verified in source. No LLM/API call. Generated graph/log not committed. |
+| `go test ./... -count=1` | Passed; cmd/thras 246.543s. [Full suite](03-full-suite.log). |
+| `go test -c -o .scratch/chatgpt-model-picker/evidence/03-thras.test ./cmd/thras`; `shasum -a 256 .scratch/chatgpt-model-picker/evidence/03-thras.test` | Built once; identity above. |
+| Absolute executable with `-test.run='^TestProviderChatGPTPicker\|^TestTUIProvider\|^TestSetupChatGPTPicker\|^TestStartupChatGPT' -test.count=3 -test.v` (the shell argument uses literal regex alternation `|`, without backslashes) | All three repetitions passed. [Named PTY results](03-pty-repeat.log). Both setup and provider execute from the same compiled file. |
+| `go test -race ./cmd/thras ./internal/usecase/provider ./internal/infrastructure/provider -run 'ChatGPT\|TUIProvider\|SetupPicker' -count=1` (literal regex alternation) | Passed; cmd/thras 324.316s. [Focused race](03-race.log). Darwin `LC_DYSYMTAB` linker warning, no race report. Use-case package has no tests; infrastructure package had no matching tests in this filtered invocation, not extra behavioral coverage. |
+| `cd cmd/thras`; absolute executable with `-test.count=1 -test.v` | Passed. [Entire executable suite](03-executable-suite.log), including catalog CLI, authorization, session/lease and startup compatibility regressions. Same hash as picker repetitions. |
+| `go test -race ./internal/infrastructure/provider ./internal/usecase/session -count=1` | Passed (1.925s / 2.106s). [Unfiltered adapter/session race](03-adapter-race.log). Not a whole-repository race run. |
+
+An earlier whole-executable invocation from the repository root failed because several older tests resolve fixtures/build paths relative to `cmd/thras` (e.g. `/evals/bug-04`, missing `testdata`, building the root with no Go files). [Failed invocation retained](03-executable-wrong-cwd.log). Rerunning the **unchanged executable** from `cmd/thras` passed. This is an invocation correction, not a product fix or a passing first attempt. The chained adapter race command did not execute after that failed attempt; it was run separately afterward.
+
+The successful whole-executable run explicitly skipped `TestCodeModeStopsWhileAwaitingApproval/timed_out`, `TestDelegatedExplorerDeadline` and `TestM4TS01IndependentGate`. These are not claimed passed; none supplies required picker evidence. No private evaluation or live gate was run.
+
+## Scenario-level reconciliation
+
+Test names below refer to `cmd/thras`. All named tests were newly run on this integrated revision; historical ticket 01/02 logs are background only.
+
+| Scenario | Observed offline evidence | Assessment |
+|---|---|---|
+| MC-01 | `TestSetupChatGPTPickerAfterExplicitLogin` covers bare and explicit TUI login; `TestSetupChatGPTPickerReviewsHighlightedModel` covers both remembered-account startup entrypoints. `TestStartupChatGPTRememberedConnection` covers remembered/restart behavior. `TestProviderChatGPTPickerReviewsNonFirstWithoutEffects` checks zero catalog on view opening and one request on selection. `TestProviderChatGPTPickerUsesActiveRegistrationNotCurrentPin` independently distinguishes active B from pinned A. `TestTUIStartupProduction` and saved/explicit-route regressions bypass discovery. HTTP fixtures check `/v1/models` and bearer provenance; the fake transport maps the fixed ChatGPT endpoint to loopback, not a configurable production endpoint. | Supported offline; not real account/endpoint validation. |
+| MC-02 | Setup highlighted-model and provider non-first PTYs select `second-model`; independent session/default checks verify exact IDs. Setup and provider long-list tests navigate 40 rows, resize to 48×12 and review model-32/model-35. Hidden records excluded; IDs/names shown, no manual ChatGPT Model ID input. Selection alone leaves resource/default/current-session checks unchanged. | Supported offline on both surfaces. |
+| MC-03 | Setup/provider loading lifecycle PTYs hold responses, send Enter/action/navigation/resize keys and inspect request counters. Empty → error → explicit Retry produces one request per attempt; safe error feedback, no model substitution/manual fallback. Loading does not save/open. | Supported offline; deterministic delays, not service latency testing. |
+| MC-04 | Setup/provider lifecycle tests cancel Back and reject old outcomes after route change; actual credential-store drift is exercised during discovery and before review/completion/save/open. Drain PTYs prove exit and Back → API completion/open cannot bypass pending discovery; exit-cancel PTYs inspect restored termios. Reauthentication invalidates old reviewed setup model. | Supported offline; intended account checked, no silent activation. |
+| MC-05 | Setup non-first review checks no resources before completion, then exact saved default/session pin after completion. Provider non-first/long-list tests independently check default bytes, session counts, original journal bytes, new pin and per-edit approval; Save does not open/repin, Open does not save. `TestTUIProviderCustomAndChatGPTActions`, startup remembered/default restart and pinned-resume regressions preserve exact routes. | Supported offline; independent disk/journal observations, not UI-only inference. |
+| MC-06 | Newly run entire executable suite includes API/custom startup/manual-entry, saved/explicit precedence, `TestChatGPTModelListIsFreshAndDoesNotInfer`, invalid-route/escape/idle/save-conflict preservation, `TestChatGPTResumeInfersSavedRouteWithoutConsultingCatalog`, `TestResumeFailsClosedOnConcurrentWriterOrTruncatedTail`, TUI busy-controller/resume tests and auto-write/direct/nested/child/command/Git approval regressions. Full repository suite additionally covers configuration publication and session use cases. | Supported offline; reused meaningful regressions, not duplicated tests. Explicit tool-probe/inference fixtures are ordinary offline tests, not picker-triggered operations. |
+| MC-07 | Setup/provider catalog fixtures include access-token plus ESC/control canaries in names, hidden records and raw error canaries. Lifecycle tests reject raw error text; secret assertions inspect terminal output; provider long-list tests also inspect saved defaults and selected journal. Unexpected HTTP paths fail fixtures, separating discovery from probe/inference. Visible shared picker states listing does not verify tool support. Security source review below confirms control filtering before presentation/persistence. | Supported for the exercised canaries plus source review; not an exhaustive adversarial security audit or proof for every encoding. |
+
+## Review of races, security and cancellation
+
+Graph findings were verified against current source:
+
+- `internal/usecase/provider/management.go`: `DiscoverChatGPT` checks intended active registration before and after `ChatGPTAccount`. It does not activate accounts or call login/probe/inference. CLI `ListModels` retains its separate unbound explicit catalog behavior.
+- `internal/infrastructure/provider/chatgpt_refresh.go`: `acquireChatGPTCredential` compares the expected account under the credential lock **before renewal**; `chatGPTDispatch` holds that lock through dispatch, releases it before response consumption, and uses once-only unlock. Account drift while a response body is pending is therefore possible and intentionally rejected by subsequent management/UI checks. This is not a guarantee that logout cancels an already-dispatched request or that transient A→B→A changes are detected as a monotonic generation change.
+- `internal/presentation/tui/model_picker.go`, `provider_picker.go`, `model.go`: picker pointer identity makes stale results inert; route/account checks precede accepting results/review/actions. Back invalidates/cancels; worker results carry a completion channel which is joined before decrementing outstanding discovery and allowing exit. Pending worker exclusion also prevents completing an unrelated API draft early. No claim that arbitrary uncooperative transports can be forcibly killed; the UI intentionally waits for work to drain.
+- Existing setup completion and provider save/open retain shared trusted configuration publication/session-opening checks. Account checks are fail-closed identity checks at the defined boundaries, not a global transaction locking an account forever across all later filesystem/session effects.
+- `internal/infrastructure/provider/catalog.go`: only `visibility=list` rows are returned. Secret-bearing, empty, non-graphic or whitespace-containing IDs reject the result rather than becoming selectable/persisted IDs. Labels are credential-redacted and non-graphic characters mapped to spaces. Raw failure bodies are not displayed. `modelPicker.content` also applies shared safe presentation text. Control-canary coverage uses ESC sequences; this does not establish all terminal-emulator behavior or all possible malicious Unicode cases.
+- Discovery has no default/session mutation. Fixtures inspect request counters, original/current journal bytes, session inventory, credential account identities and no-resource inventory independently. Fake browser calls occur only in explicit login paths; unexpected provider requests fail fixtures. Same-registration renewal remains permitted and is separately regressed, including concurrent rotating refresh.
+
+No uncovered scoped behavioral defect was found requiring new production code or a new TDD slice. Existing highest-seam PTYs already exercise the requested races and lifecycle boundaries, so no duplicate tests, private-field assertions, or invented red/green claim were added. Security conclusions are limited to these concrete observations and source checks, not a fresh independent review.
+
+## Disposition and remaining limits
+
+Ticket 03's **offline evidence scope** is complete. MC-01–MC-07 have scenario-level support on the integrated build at the user-requested seam; this is not historical evidence being retroactively passed. Maintained ATS/PRD/tracker/milestone notes link this record.
+
+Final integration synchronization: `git merge --no-edit feat/chatgpt-model-picker` returned `Already up to date`; integration remained `529c26d135d6aee2e9218e924195a4b1ec1e6794`. `git diff --check` passed. No reset, integration-branch write or changes outside the assigned worktree were needed.
+
+Still unvalidated: released/installed standalone catalog flow, real credentials/browser/OpenAI catalog or inference, Linux execution, whole-repository race coverage, exhaustive malicious-input analysis, independent fresh review and milestone signoff. No real credential/service calls, paid probes, live inference, private evaluation, release publication or pilot activity was performed or authorized. M9 live criteria remain unpassed and its release waiver is unchanged; M9.1 remains in progress pending merger review.

@@ -1,6 +1,6 @@
 # Load the signed-in ChatGPT catalog on entering model selection
 
-Status: accepted · Revision: 1 · Implementation: pending
+Status: accepted · Revision: 2 · Implementation: integrated at `529c26d`; [offline verification and limits](../../.scratch/chatgpt-model-picker/evidence/03-integrated-picker.md), no standalone/live or milestone signoff
 
 For initial setup and `/provider`, entering model selection for the signed-in ChatGPT connection automatically loads its live account-scoped catalog and presents a keyboard picker instead of hidden Model ID entry. Empty/error states offer Retry and Back, not manual fallback. OpenAI API-key and custom-endpoint model entry remain unchanged.
 

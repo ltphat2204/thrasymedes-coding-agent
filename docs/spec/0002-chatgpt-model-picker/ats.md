@@ -1,10 +1,10 @@
 # ATS-0002 — Signed-in ChatGPT model picker
 
-Status: planned · Version: 1.0 · Evidence: not run
+Status: offline verification complete; standalone/live validation not claimed · Version: 1.1 · Evidence: integrated revision `529c26d`
 
 Source: [PRD-0002](prd.md) · [M9.1](../../milestones/0013-tui-startup-and-saved-default-routes.md) · [ADR 0026](../../adr/0026-load-chatgpt-catalog-on-model-selection.md).
 
-Use the proposed existing production-executable PTY seam with fake account/browser adapters, deterministic catalog HTTP responses, independent stores/journal inspection and operation counters. No real login, OpenAI catalog call, probe or inference is needed. This feature has no acceptance pass yet.
+The user-confirmed production-entrypoint executable PTY seam was run with fake account/browser adapters, deterministic catalog HTTP responses, independent stores/journal inspection and operation counters. MC-01–MC-07 are supported offline on one compiled test executable; this is not a released/installed standalone catalog pass, live acceptance or milestone signoff. See [ticket 03 evidence](../../../.scratch/chatgpt-model-picker/evidence/03-integrated-picker.md) for scenario-level observations, commands, executable hash and limits. No real login, OpenAI catalog call, probe or inference was performed.
 
 | ID | Observable scenario and required evidence | PRD stories | M9.1 mapping |
 |---|---|---|---|
@@ -16,4 +16,8 @@ Use the proposed existing production-executable PTY seam with fake account/brows
 | MC-06 | API-key and custom routes retain current manual input and no automatic catalog requests. CLI catalog behavior remains unchanged. Existing approvals, leases, current-session failure handling and saved-route precedence regressions pass. | 22–23, 25, 28 | AC-01/02/05/06 |
 | MC-07 | Catalog labels and failures containing credential/control-sequence canaries cannot leak secrets or inject terminal actions into UI/artifacts. Counters distinguish permitted discovery/ordinary same-account renewal from forbidden inference/probe/browser activity. Listed models are not advertised as capability-verified. | 11, 17, 24, 27 | AC-03/06 |
 
-Historical startup/provider PTYs predate these scenarios and do not establish MC acceptance. Future evidence must record commands, source revision, executable identity, platform and coverage limits. No M9 waiver, live gate, pilot status or release status changes here.
+## Integrated offline outcomes
+
+All seven rows above have bounded offline support in [the integrated reconciliation](../../../.scratch/chatgpt-model-picker/evidence/03-integrated-picker.md#scenario-level-reconciliation). Setup and provider PTYs passed three repetitions using the same compiled executable, and its whole command suite passed from `cmd/thras`; the full Go suite and targeted race runs also passed. The evidence retains an initial wrong-working-directory whole-executable failure and the corrected run, records explicit skips, and distinguishes source-reviewed security properties from tested canaries.
+
+Historical startup/provider PTYs alone do not establish MC acceptance; the cited runs were newly executed on integrated revision `529c26d`. No new product defect or scoped behavioral coverage gap requiring a TDD slice was identified. Remaining limits include standalone-release catalog validation, live services, Linux, whole-repository race execution, exhaustive security analysis and independent fresh review. No M9 waiver, live gate, pilot status, milestone pass or release status changes here.

@@ -24,6 +24,6 @@ Use `NNNN-short-title.md` with the next unused four-digit number for new files. 
 | M7 | [Lightweight coding delegation B](0008-lightweight-delegation.md) |
 | M8 | [Level 1 internal pre-pilot benchmark and core stabilization](0009-internal-benchmark.md) — passed |
 | M9 | [Required full-screen TUI](0011-full-screen-tui.md) — administratively closed for alpha release by maintainer waiver; live acceptance not demonstrated, M9-AC-01/02 pending validation; no pilot opening |
-| M9.1 | [TUI startup and saved default routes](0013-tui-startup-and-saved-default-routes.md) — post-alpha follow-up in progress; integrated offline evidence pending merger review; signed-in ChatGPT model-picker scope specified with implementation/evidence pending, not a substitute for M9 live acceptance |
+| M9.1 | [TUI startup and saved default routes](0013-tui-startup-and-saved-default-routes.md) — post-alpha follow-up in progress; integrated offline evidence pending merger review; signed-in ChatGPT model picker implemented with integrated offline MC-01–MC-07 evidence at the production-entrypoint test-executable PTY seam; standalone catalog/live validation not claimed, not a substitute for M9 live acceptance |
 | M8.5 | [Level 2 small developer pilot (TUI first)](0010-developer-pilot.md) |
 | M10+ | [Explicit target C: parallel coding agents](0012-parallel-coding-agents.md) |
