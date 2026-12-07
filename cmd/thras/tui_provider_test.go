@@ -3,6 +3,7 @@
 package main
 
 import (
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -98,6 +99,13 @@ func TestTUIProviderSelectionCreatesPinnedSessionWithoutInheritingAutoWrite(t *t
 	c.file("selected.txt", "original\n")
 	var requests atomic.Int32
 	server := planServer(t, "", func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/v1/models" {
+			if r.Header.Get("Authorization") != "Bearer "+planAccess {
+				t.Error("wrong catalog account")
+			}
+			fmt.Fprint(w, `{"models":[{"slug":"chosen-plan-model","visibility":"list"}]}`)
+			return
+		}
 		body, err := io.ReadAll(r.Body)
 		if err != nil {
 			t.Error(err)
@@ -122,8 +130,8 @@ func TestTUIProviderSelectionCreatesPinnedSessionWithoutInheritingAutoWrite(t *t
 	p.keys("/provider\r")
 	p.see("Provider route")
 	p.keys("chatgpt\r")
-	p.see("Model ID")
-	p.keys("chosen-plan-model\r")
+	p.see("> chosen-plan-model")
+	p.keys("\r")
 	p.see("Open new session")
 	p.keys(openProviderKey)
 	screen := p.see("New session: ")
@@ -247,8 +255,11 @@ func TestTUIProviderSaveRefusesAccountRotationAfterReview(t *testing.T) {
 	var operations atomic.Int32
 	server := planServer(t, "", func(w http.ResponseWriter, r *http.Request) {
 		operations.Add(1)
-		t.Error("route choice must not infer")
-		planReply(w)
+		if r.URL.Path != "/v1/models" {
+			t.Error("route choice must not infer")
+			return
+		}
+		fmt.Fprint(w, `{"models":[{"slug":"new-model","visibility":"list"}]}`)
 	})
 	loginPlan(t, c, server.URL)
 	p := startTUI(t, c, server.URL, providerTUIArgs("tui", "--provider", "chatgpt", "--model", "original-model", "--workflow", "direct"))
@@ -270,7 +281,7 @@ func TestTUIProviderSaveRefusesAccountRotationAfterReview(t *testing.T) {
 	}
 	expectExit(t, c.chatGPT(other.URL, "", "", "accounts", "use", "openai", "--account", second), 0)
 	p.keys(saveProviderKey)
-	p.seeFlow("reviewed ChatGPT account is no longer locally ready")
+	p.seeFlow("ChatGPT connection changed")
 	assertProviderSessionCount(t, c, 1)
 	if _, err := os.Stat(filepath.Join(c.home, ".config", "thras", "config.yaml")); !os.IsNotExist(err) {
 		t.Fatal("stale ChatGPT review created a config", err)
@@ -278,7 +289,7 @@ func TestTUIProviderSaveRefusesAccountRotationAfterReview(t *testing.T) {
 	assertResumeRefused(t, c.chatGPT(server.URL, "", "", "resume", id), "lock session log")
 	p.keys("\x04")
 	p.restored(0)
-	if _, after := c.session(id); after != before || operations.Load() != 0 {
+	if _, after := c.session(id); after != before || operations.Load() != 1 {
 		t.Fatal("refusal altered original evidence or performed remote operation")
 	}
 }

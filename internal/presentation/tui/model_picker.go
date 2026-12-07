@@ -30,14 +30,14 @@ type modelsDiscovered struct {
 type discoverSetupModels struct{}
 
 func (p *modelPicker) content(width int) (string, int) {
-	content := "Live ChatGPT models · listing does not verify tool support."
+	content := ansi.Truncate("Live ChatGPT models · listing does not verify tool support.", width, "")
 	switch {
 	case p.loading:
-		return content + "\nLoading models…", 0
+		return content + "\nLoading models…", 1
 	case p.failed:
-		return content + "\nCould not load models safely. Retry or Back.", 0
+		return content + "\nCould not load models safely. Retry or Back.", 1
 	case len(p.models) == 0:
-		return content + "\nNo listable models returned. Retry or Back.", 0
+		return content + "\nNo listable models returned. Retry or Back.", 1
 	}
 	for i, model := range p.models {
 		marker := "  "
@@ -55,11 +55,16 @@ func (p *modelPicker) content(width int) (string, int) {
 
 func (m *model) startSetupDiscovery() {
 	v := m.setup
-	p := &modelPicker{account: v.planAccount, loading: true}
+	v.picker = m.discoverModels(v.planAccount)
+	v.refresh()
+}
+
+// discoverModels is the shared asynchronous discovery lifecycle for both
+// surfaces. Pointer identity binds every outcome to one picker generation.
+func (m *model) discoverModels(account string) *modelPicker {
+	p := &modelPicker{account: account, loading: true}
 	ctx, cancel := context.WithCancel(m.ctx)
 	p.cancel = cancel
-	v.picker = p
-	v.refresh()
 	m.discoveryWorkers++
 	m.work.Add(1)
 	done := make(chan struct{})
@@ -69,6 +74,7 @@ func (m *model) startSetupDiscovery() {
 		models, err := m.providers.DiscoverChatGPT(ctx, p.account)
 		m.bridge.send(modelsDiscovered{p, models, err, done})
 	}()
+	return p
 }
 
 func (m *model) updateSetup(msg tea.Msg) tea.Cmd {
@@ -111,16 +117,14 @@ func (m *model) updateSetup(msg tea.Msg) tea.Cmd {
 	return cmd
 }
 
-func (v *setupView) pickerKey(key tea.KeyMsg) {
-	p := v.picker
+// choose keeps loading suppression, navigation and explicit retry identical
+// across setup and provider; callers own review and persistence boundaries.
+func (p *modelPicker) choose(key tea.KeyMsg) (model string, retry bool) {
 	if p == nil || p.loading {
-		return
+		return "", false
 	}
 	if p.failed || len(p.models) == 0 {
-		if key.Type == tea.KeyEnter || (key.Type == tea.KeyRunes && strings.EqualFold(string(key.Runes), "r")) {
-			v.picker = nil
-		}
-		return
+		return "", key.Type == tea.KeyEnter || (key.Type == tea.KeyRunes && strings.EqualFold(string(key.Runes), "r"))
 	}
 	switch key.Type {
 	case tea.KeyUp:
@@ -128,7 +132,18 @@ func (v *setupView) pickerKey(key tea.KeyMsg) {
 	case tea.KeyDown:
 		p.cursor = min(len(p.models)-1, p.cursor+1)
 	case tea.KeyEnter:
-		v.input.SetValue(p.models[p.cursor].ID)
+		return p.models[p.cursor].ID, false
+	}
+	return "", false
+}
+
+func (v *setupView) pickerKey(key tea.KeyMsg) {
+	model, retry := v.picker.choose(key)
+	if retry {
+		v.picker = nil
+	}
+	if model != "" {
+		v.input.SetValue(model)
 		v.reviewModel()
 	}
 	v.refresh()
